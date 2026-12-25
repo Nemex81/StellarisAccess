@@ -346,6 +346,7 @@ def main(argv: list[str] | None = None) -> int:
         reader=backend,
         schema=schema,
         include_raw=bool(args.dump_raw),
+        skip_hidden_subtrees=not bool(args.include_hidden),
     )
     try:
         if args.activate is not None:

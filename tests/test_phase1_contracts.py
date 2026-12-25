@@ -99,6 +99,31 @@ class TestPhase1Contracts(unittest.TestCase):
         self.assertTrue((_REPO_ROOT / "scripts" / "deploy_nvda_addon.ps1").is_file())
         self.assertTrue((_REPO_ROOT / "scripts" / "build_nvda_addon_package.ps1").is_file())
 
+    def test_nvda_package_import_simulation(self) -> None:
+        """Simulate NVDA importing appModules.stellaris without addon/appModules on sys.path."""
+        import subprocess
+        import sys
+
+        addon_dir = str(_REPO_ROOT / "addon")
+        code = (
+            "import sys, types; "
+            f"sys.path[:] = [{addon_dir!r}, *[p for p in sys.path if 'appModules' not in p]]; "
+            "mod_amh = types.ModuleType('appModuleHandler'); mod_amh.AppModule = object; "
+            "sys.modules['appModuleHandler'] = mod_amh; "
+            "mod_api = types.ModuleType('api'); mod_api.getForegroundObject = lambda: None; "
+            "sys.modules['api'] = mod_api; "
+            "mod_gui = types.ModuleType('gui'); mod_gui.mainFrame = None; sys.modules['gui'] = mod_gui; "
+            "mod_log = types.ModuleType('logHandler'); mod_log.log = types.SimpleNamespace(info=lambda *a,**k:None, warning=lambda *a,**k:None, error=lambda *a,**k:None); "
+            "sys.modules['logHandler'] = mod_log; "
+            "mod_obj = types.ModuleType('NVDAObjects'); mod_obj.NVDAObject = object; sys.modules['NVDAObjects'] = mod_obj; "
+            "mod_scr = types.ModuleType('scriptHandler'); mod_scr.script = (lambda **kw: (lambda f: f)); sys.modules['scriptHandler'] = mod_scr; "
+            "mod_wx = types.ModuleType('wx'); mod_wx.Timer = object; mod_wx.EVT_TIMER = 1; mod_wx.CallAfter = lambda *a,**k:None; sys.modules['wx'] = mod_wx; "
+            "import importlib; m = importlib.import_module('appModules.stellaris'); "
+            "assert hasattr(m, 'AppModule')"
+        )
+        proc = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, f"NVDA import failed:\n{proc.stdout}\n{proc.stderr}")
+
 
 if __name__ == "__main__":
     unittest.main()

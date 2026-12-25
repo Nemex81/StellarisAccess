@@ -8,7 +8,10 @@ from pathlib import Path
 import struct
 from typing import Any
 
-from stellaris_core.models import GuiRect, ViewportInfo
+try:
+    from ..stellaris_core.models import GuiRect, ViewportInfo
+except ImportError:
+    from stellaris_core.models import GuiRect, ViewportInfo
 
 from .win32_memory_backend import MAX_USER_ADDR, MIN_USER_ADDR, MemoryReader
 

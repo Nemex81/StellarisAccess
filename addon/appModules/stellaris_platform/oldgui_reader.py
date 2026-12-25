@@ -5,16 +5,28 @@ from __future__ import annotations
 import time
 from typing import Any, Callable
 
-from stellaris_core.models import (
-    GuiRect,
-    ProbeSnapshot,
-    ProviderStatus,
-    RawWidgetNode,
-    ViewportInfo,
-    WidgetKind,
-    WindowSnapshot,
-)
-from stellaris_core.text_cleaner import clean_stellaris_text
+try:
+    from ..stellaris_core.models import (
+        GuiRect,
+        ProbeSnapshot,
+        ProviderStatus,
+        RawWidgetNode,
+        ViewportInfo,
+        WidgetKind,
+        WindowSnapshot,
+    )
+    from ..stellaris_core.text_cleaner import clean_stellaris_text
+except ImportError:
+    from stellaris_core.models import (
+        GuiRect,
+        ProbeSnapshot,
+        ProviderStatus,
+        RawWidgetNode,
+        ViewportInfo,
+        WidgetKind,
+        WindowSnapshot,
+    )
+    from stellaris_core.text_cleaner import clean_stellaris_text
 
 from .oldgui_structures import (
     compute_widget_rect,
@@ -61,11 +73,13 @@ class OldGuiMemoryProvider:
         schema: dict[str, Any] | None = None,
         clock: Callable[[], float] = time.monotonic,
         include_raw: bool = False,
+        skip_hidden_subtrees: bool = False,
     ) -> None:
         self._reader = reader
         self._schema = schema if schema is not None else load_oldgui_schema()
         self._clock = clock
         self._include_raw = bool(include_raw)
+        self._skip_hidden_subtrees = bool(skip_hidden_subtrees)
         self._validated_identity: tuple[int, int] | None = None
         self._last_validation_error: str = ""
 
@@ -463,6 +477,8 @@ class OldGuiMemoryProvider:
             return
         _transparent, own_visible, _locked, _enabled = flags
         effective_visible = ancestor_visible and own_visible
+        if self._skip_hidden_subtrees and not effective_visible:
+            return
 
         if raw_nodes is not None and len(raw_nodes) < 16:
             gfx_node = read_u64(self._reader, win_ptr + parse_int(cw_cfg["graphics_node"]))
@@ -589,6 +605,18 @@ class OldGuiMemoryProvider:
         template_name = self._read_container_template_name(win_ptr)
         name = fallback_name or template_name or f"window_0x{win_ptr:X}"
         z_index = zmap.get(sub_obj, zmap.get(win_ptr, -1))
+        if self._skip_hidden_subtrees and not visible:
+            return WindowSnapshot(
+                name=name,
+                template_name=template_name,
+                address=win_ptr,
+                source=source,
+                visible=False,
+                enabled=(gui_enabled and not locked),
+                active=False,
+                z_index=z_index,
+                widgets=(),
+            )
         widgets: list[RawWidgetNode] = []
         self._traverse_container(
             win_ptr=win_ptr,
