@@ -161,6 +161,16 @@
       "gui_object_offset": "0x00",
       "value_float": "0x13C",
       "thumb_button": "0x320"
+    },
+    "smooth_listbox": {
+      "gui_object_offset": "0x08",
+      "list_head": "0x100",
+      "list_tail": "0x108",
+      "list_count": "0x110",
+      "node_item": "0x00",
+      "node_next": "0x10",
+      "scrollbar_ptr": "0x288",
+      "max_rows": 128
     }
   },
   "cfrontend": {
@@ -171,8 +181,16 @@
     "view_container_window": "0x78",
     "known_view_indices": {
       "0": "frontendgui",
-      "12": "settings_view"
+      "4": "game_setup",
+      "11": "loadgame_view",
+      "12": "settings_view",
+      "13": "credits",
+      "16": "additional_content"
     }
+  },
+  "ingame": {
+    "pause_view_offset": "0xB88",
+    "view_container_window": "0x78"
   },
   "limits": {
     "max_array_count": 512,

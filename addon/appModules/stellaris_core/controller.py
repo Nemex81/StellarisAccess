@@ -283,6 +283,27 @@ class AccessibilityController:
         view = self._nav.current_view
         if view is None or not view.escape_closes:
             return False
+        before_id = view.view_id
+        # Prefer explicit Back/Cancel button on views where raw ESC is ignored by Stellaris (e.g. game_setup).
+        if before_id in ("game_setup", "loadgame_view"):
+            back_item = next(
+                (
+                    i
+                    for i in view.items
+                    if i.kind == VirtualItemKind.BUTTON
+                    and i.enabled
+                    and i.target_point is not None
+                    and any(k in i.label.lower() for k in ("torna al menu", "indietro", "annulla", "back", "cancel"))
+                ),
+                None,
+            )
+            if back_item is not None and back_item.target_point is not None:
+                ok, reason = self._executor.click_client(back_item.target_point.x, back_item.target_point.y)
+                if not ok:
+                    self._speech.say(f"Impossibile tornare indietro: {reason}.", priority=SpeechPriority.USER_ACTION)
+                    return True
+                self.poll_once()
+                return True
         ok, reason = self._executor.send_escape()
         if not ok:
             self._speech.say(

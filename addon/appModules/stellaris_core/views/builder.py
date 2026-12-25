@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
 from .frontend_view import build_frontend_view
+from .game_setup_view import build_game_setup_view
+from .loadgame_view import build_loadgame_view
 from .models import VirtualItem, VirtualItemKind, VirtualView
+from .pause_menu_view import build_pause_menu_view
 from .settings_view import build_settings_view
 
 
@@ -65,4 +68,10 @@ def build_virtual_view(snapshot: ProbeSnapshot) -> VirtualView | None:
         return build_frontend_view(snapshot, active)
     if active.name == "settings_view" or active.source == "settings_view":
         return build_settings_view(snapshot, active)
+    if active.name == "game_setup" or active.source == "game_setup":
+        return build_game_setup_view(snapshot, active)
+    if active.name == "loadgame_view" or active.source == "loadgame_view":
+        return build_loadgame_view(snapshot, active)
+    if active.name == "pause_menu" or active.source == "pause_menu":
+        return build_pause_menu_view(snapshot, active)
     return _build_generic_view(active)

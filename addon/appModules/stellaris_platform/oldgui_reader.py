@@ -237,6 +237,7 @@ class OldGuiMemoryProvider:
         focused_addr: int,
         zmap: dict[int, int],
         container_path: str,
+        collection_name: str = "",
     ) -> RawWidgetNode | None:
         widgets_cfg = self._schema["widgets"]
         gui_obj_offset = 0
@@ -248,6 +249,9 @@ class OldGuiMemoryProvider:
             gui_obj_offset = parse_int(widgets_cfg["checkbox"]["gui_object_offset"])
         elif kind == WidgetKind.EDITBOX:
             gui_obj_offset = parse_int(widgets_cfg["edit_box"]["gui_object_offset"])
+        elif kind == WidgetKind.LIST and collection_name == "smoothListboxType":
+            slb_cfg = widgets_cfg.get("smooth_listbox", {})
+            gui_obj_offset = parse_int(slb_cfg.get("gui_object_offset", "0x08"))
 
         gui_obj_ptr = widget_ptr + gui_obj_offset
         flags = self._read_gui_object_flags(gui_obj_ptr, gui_ptr, module_base)
@@ -447,6 +451,72 @@ class OldGuiMemoryProvider:
             ]
         return local_widgets
 
+    def _traverse_smooth_listbox_rows(
+        self,
+        list_ptr: int,
+        list_path: str,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        ancestor_visible: bool,
+        focused_addr: int,
+        zmap: dict[int, int],
+        visited: set[int],
+        depth: int,
+        out_widgets: list[RawWidgetNode],
+        raw_nodes: list[dict[str, Any]] | None,
+    ) -> None:
+        slb_cfg = self._schema["widgets"].get("smooth_listbox")
+        if not isinstance(slb_cfg, dict) or not ancestor_visible:
+            return
+        max_rows = int(slb_cfg.get("max_rows", 128))
+        max_widgets = int(self._schema["limits"]["max_widgets_per_window"])
+        head = read_u64(self._reader, list_ptr + parse_int(slb_cfg["list_head"]))
+        raw_count = read_i32(self._reader, list_ptr + parse_int(slb_cfg["list_count"]))
+        if head is None or not is_valid_user_ptr(head):
+            return
+        limit = max_rows if (raw_count is None or raw_count <= 0) else min(int(raw_count), max_rows)
+        node_item_off = parse_int(slb_cfg["node_item"])
+        node_next_off = parse_int(slb_cfg["node_next"])
+        cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
+
+        node = head
+        seen_nodes: set[int] = set()
+        row_idx = 0
+        while node and is_valid_user_ptr(node) and node not in seen_nodes and row_idx < limit:
+            if len(out_widgets) >= max_widgets:
+                break
+            seen_nodes.add(node)
+            item_ptr = read_u64(self._reader, node + node_item_off)
+            if item_ptr is not None and is_valid_user_ptr(item_ptr):
+                row_path = f"{list_path}/row_{row_idx}"
+                if self._is_valid_container(item_ptr, gui_ptr, module_base):
+                    self._traverse_container(
+                        win_ptr=item_ptr, container_path=row_path, gui_ptr=gui_ptr,
+                        module_base=module_base, viewport=viewport, ancestor_visible=True,
+                        focused_addr=focused_addr, zmap=zmap, visited=visited,
+                        depth=depth + 1, out_widgets=out_widgets, raw_nodes=raw_nodes,
+                    )
+                elif self._is_valid_container(item_ptr - cw_sub, gui_ptr, module_base):
+                    self._traverse_container(
+                        win_ptr=item_ptr - cw_sub, container_path=row_path, gui_ptr=gui_ptr,
+                        module_base=module_base, viewport=viewport, ancestor_visible=True,
+                        focused_addr=focused_addr, zmap=zmap, visited=visited,
+                        depth=depth + 1, out_widgets=out_widgets, raw_nodes=raw_nodes,
+                    )
+                else:
+                    leaf = self._read_widget_entry(
+                        widget_ptr=item_ptr, widget_name=f"row_{row_idx}",
+                        kind=WidgetKind.BUTTON, gui_ptr=gui_ptr, module_base=module_base,
+                        viewport=viewport, ancestor_visible=True, focused_addr=focused_addr,
+                        zmap=zmap, container_path=list_path,
+                    )
+                    if leaf is not None:
+                        out_widgets.append(leaf)
+            next_node = read_u64(self._reader, node + node_next_off)
+            node = next_node if next_node is not None else 0
+            row_idx += 1
+
     def _traverse_container(
         self,
         win_ptr: int,
@@ -533,9 +603,25 @@ class OldGuiMemoryProvider:
                         focused_addr=focused_addr,
                         zmap=zmap,
                         container_path=container_path,
+                        collection_name=col_name,
                     )
                     if widget is not None:
                         local_widgets.append(widget)
+                        if col_name == "smoothListboxType" and widget.visible:
+                            self._traverse_smooth_listbox_rows(
+                                list_ptr=child_ptr,
+                                list_path=widget.container_path,
+                                gui_ptr=gui_ptr,
+                                module_base=module_base,
+                                viewport=viewport,
+                                ancestor_visible=effective_visible,
+                                focused_addr=focused_addr,
+                                zmap=zmap,
+                                visited=visited,
+                                depth=depth,
+                                out_widgets=out_widgets,
+                                raw_nodes=raw_nodes,
+                            )
                         if kind == WidgetKind.SPINNER:
                             sp_cfg = self._schema["widgets"].get("spinner", {})
                             for suffix, key in (("prev", "prev_button"), ("next", "next_button")):
@@ -657,9 +743,9 @@ class OldGuiMemoryProvider:
             return ("", tuple(windows))
 
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int]:
-            # Prefer explicit modal/secondary view (e.g. settings_view) over base frontendgui.
-            is_secondary = 1 if win.source == "settings_view" else 0
-            return (win.z_index, is_secondary, 1 if win.enabled else 0)
+            # Prefer secondary/overlay views over the base frontendgui.
+            is_secondary = 1 if win.source not in ("frontendgui", "zorder") else 0
+            return (is_secondary, win.z_index, 1 if win.enabled else 0)
 
         active_win = max(visible_windows, key=_window_priority)
         active_name = active_win.name
@@ -669,7 +755,10 @@ class OldGuiMemoryProvider:
             covered_window = (
                 win.visible
                 and not is_active
-                and (win.z_index < active_win.z_index or active_win.source == "settings_view")
+                and (
+                    win.z_index < active_win.z_index
+                    or active_win.source not in ("frontendgui", "zorder")
+                )
             )
             if covered_window:
                 new_widgets = tuple(
@@ -707,6 +796,70 @@ class OldGuiMemoryProvider:
                 )
             )
         return (active_name, tuple(updated))
+
+    def _collect_zorder_widgets(
+        self,
+        window_name: str,
+        ordered_z_owners: list[int],
+        exclude_addrs: set[int],
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+    ) -> list[RawWidgetNode]:
+        """Collect visible leaf widgets directly from CGuiGraphics Z-order (handles empty root containers like game_setup)."""
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        vt_chk_sub = module_base + parse_int(vts["CCheckBox_gui_object"])
+        vt_edit = module_base + parse_int(vts["CEditBox"])
+        chk_off = parse_int(self._schema["widgets"]["checkbox"]["gui_object_offset"])
+        max_widgets = int(self._schema["limits"]["max_widgets_per_window"])
+
+        out: list[RawWidgetNode] = []
+        seen: set[int] = set()
+        for idx, owner in enumerate(ordered_z_owners):
+            if len(out) >= max_widgets or owner in seen or owner in exclude_addrs:
+                continue
+            vt = read_u64(self._reader, owner)
+            if vt is None or not is_in_rdata(vt, module_base, self._schema):
+                continue
+            widget_ptr = owner
+            kind: WidgetKind | None = None
+            wname = f"z_{idx}"
+            if vt == vt_btn:
+                kind = WidgetKind.BUTTON
+                wname = f"btn_{idx}"
+            elif vt == vt_txt:
+                kind = WidgetKind.TEXT
+                wname = f"txt_{idx}"
+            elif vt == vt_chk_sub:
+                widget_ptr = owner - chk_off
+                kind = WidgetKind.CHECKBOX
+                wname = f"chk_{idx}"
+            elif vt == vt_edit:
+                kind = WidgetKind.EDITBOX
+                wname = f"edit_{idx}"
+            if kind is None or widget_ptr in exclude_addrs or widget_ptr in seen:
+                continue
+            seen.add(owner)
+            seen.add(widget_ptr)
+            node = self._read_widget_entry(
+                widget_ptr=widget_ptr,
+                widget_name=wname,
+                kind=kind,
+                gui_ptr=gui_ptr,
+                module_base=module_base,
+                viewport=viewport,
+                ancestor_visible=True,
+                focused_addr=focused_addr,
+                zmap=zmap,
+                container_path=f"{window_name}/zorder",
+            )
+            if node is not None and node.visible:
+                out.append(node)
+        return out
 
     def read_snapshot(self) -> ProbeSnapshot:
         """Perform one complete, fail-closed, read-only pass over pdx_oldgui."""
@@ -796,6 +949,31 @@ class OldGuiMemoryProvider:
                         seen_windows.add(win_ptr)
                         windows.append(snap)
 
+        # Detect in-game pause menu view (g_pIngameIdler + pause_view_offset) when available.
+        ingame_cfg = self._schema.get("ingame", {})
+        ingame_rva = globals_rva.get("g_pIngameIdler")
+        if ingame_rva and isinstance(ingame_cfg, dict):
+            ingame_ptr = read_u64(self._reader, module_base + parse_int(ingame_rva))
+            if ingame_ptr is not None and is_valid_user_ptr(ingame_ptr):
+                pause_view = read_u64(
+                    self._reader,
+                    ingame_ptr + parse_int(ingame_cfg.get("pause_view_offset", "0xB88")),
+                )
+                if pause_view is not None and is_valid_user_ptr(pause_view):
+                    pause_win = read_u64(
+                        self._reader,
+                        pause_view + parse_int(ingame_cfg.get("view_container_window", "0x78")),
+                    )
+                    if pause_win is not None and is_valid_user_ptr(pause_win) and pause_win not in seen_windows:
+                        psnap = self._build_window_snapshot(
+                            win_ptr=pause_win, fallback_name="pause_menu", source="pause_menu",
+                            gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                            focused_addr=focused_addr, zmap=zmap, raw_nodes=raw_nodes,
+                        )
+                        if psnap is not None and psnap.visible:
+                            seen_windows.add(pause_win)
+                            windows.append(psnap)
+
         # Fallback: detect any visible CContainerWindow in z-order if frontend views are empty.
         if not any(w.visible for w in windows):
             cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
@@ -820,6 +998,38 @@ class OldGuiMemoryProvider:
                         windows.append(snap)
                         if len(windows) >= 8:
                             break
+
+        # Populate empty active overlay views (e.g. game_setup/main.gui, loadgame_view) from Z-order.
+        base_addrs: set[int] = set()
+        for win in windows:
+            if win.source == "frontendgui":
+                for item in win.widgets:
+                    base_addrs.add(item.address)
+        for i, win in enumerate(windows):
+            if win.visible and not win.widgets and win.source not in ("frontendgui", "zorder"):
+                z_widgets = self._collect_zorder_widgets(
+                    window_name=win.name,
+                    ordered_z_owners=ordered_z_owners,
+                    exclude_addrs=base_addrs,
+                    gui_ptr=gui_ptr,
+                    module_base=module_base,
+                    viewport=viewport,
+                    focused_addr=focused_addr,
+                    zmap=zmap,
+                )
+                if z_widgets:
+                    eff_z = max([win.z_index] + [w.z_index for w in z_widgets if w.z_index >= 0])
+                    windows[i] = WindowSnapshot(
+                        name=win.name,
+                        template_name=win.template_name,
+                        address=win.address,
+                        source=win.source,
+                        visible=win.visible,
+                        enabled=win.enabled,
+                        active=win.active,
+                        z_index=eff_z,
+                        widgets=tuple(z_widgets),
+                    )
 
         active_name, final_windows = self._apply_active_and_coverage(windows)
         widgets_total = sum(len(w.widgets) for w in final_windows)
