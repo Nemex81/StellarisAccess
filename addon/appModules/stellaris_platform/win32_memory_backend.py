@@ -370,11 +370,12 @@ def send_single_left_click(
     expected_pid: int | None = None,
     *,
     source_viewport: tuple[int, int] | None = None,
+    repeat: int = 1,
     hover_delay_s: float = 0.045,
     hold_delay_s: float = 0.055,
     post_delay_s: float = 0.060,
 ) -> tuple[bool, str]:
-    """Send a single Clausewitz-safe foreground left-click, scaling for Per-Monitor DPI."""
+    """Send 1..15 Clausewitz-safe foreground left-clicks, scaling for Per-Monitor DPI."""
     if not hwnd or not _U32.IsWindow(hwnd) or not _U32.IsWindowVisible(hwnd):
         return (False, "target_window_unavailable")
 
@@ -418,33 +419,38 @@ def send_single_left_click(
     if not _U32.SetCursorPos(screen_x, screen_y):
         return (False, "set_cursor_pos_failed")
 
+    clicks = max(1, min(15, int(repeat)))
     ax, ay, abs_flag = _to_virtual_abs(screen_x, screen_y)
     _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_MOVE)
     if hover_delay_s > 0:
         time.sleep(hover_delay_s)
 
-    sent_down = _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_LEFTDOWN)
-    if hold_delay_s > 0:
-        time.sleep(hold_delay_s)
-    sent_up = _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_LEFTUP)
-
-    if sent_down == 1 and sent_up == 1:
-        method = "sendinput"
-    elif sent_down == 0 and sent_up == 0:
-        lparam = ((phys_y & 0xFFFF) << 16) | (phys_x & 0xFFFF)
-        _U32.PostMessageW(hwnd, WM_MOUSEMOVE, 0, lparam)
-        ok_down = bool(_U32.PostMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lparam))
+    lparam = ((phys_y & 0xFFFF) << 16) | (phys_x & 0xFFFF)
+    method = "sendinput"
+    for idx in range(clicks):
+        sent_down = _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_LEFTDOWN)
         if hold_delay_s > 0:
             time.sleep(hold_delay_s)
-        ok_up = bool(_U32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lparam))
-        if not (ok_down and ok_up):
-            return (False, f"postmessage_incomplete:{int(ok_down)}:{int(ok_up)}")
-        method = "postmessage"
-    else:
-        if sent_down == 1 and sent_up == 0:
-            lparam = ((phys_y & 0xFFFF) << 16) | (phys_x & 0xFFFF)
-            _U32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lparam)
-        return (False, f"send_input_incomplete:{sent_down}:{sent_up}")
+        sent_up = _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_LEFTUP)
+
+        if sent_down == 1 and sent_up == 1:
+            method = "sendinput"
+        elif sent_down == 0 and sent_up == 0:
+            _U32.PostMessageW(hwnd, WM_MOUSEMOVE, 0, lparam)
+            ok_down = bool(_U32.PostMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lparam))
+            if hold_delay_s > 0:
+                time.sleep(hold_delay_s)
+            ok_up = bool(_U32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lparam))
+            if not (ok_down and ok_up):
+                return (False, f"postmessage_incomplete:{int(ok_down)}:{int(ok_up)}")
+            method = "postmessage"
+        else:
+            if sent_down == 1 and sent_up == 0:
+                _U32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lparam)
+            return (False, f"send_input_incomplete:{sent_down}:{sent_up}")
+
+        if idx + 1 < clicks:
+            time.sleep(0.025)
 
     if post_delay_s > 0:
         time.sleep(post_delay_s)

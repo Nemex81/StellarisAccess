@@ -59,6 +59,8 @@ def _build_option_tab_items(
     spinner_prev: dict[str, RawWidgetNode] = {}
     spinner_next: dict[str, RawWidgetNode] = {}
     sliders: dict[str, RawWidgetNode] = {}
+    slider_prev: dict[str, RawWidgetNode] = {}
+    slider_next: dict[str, RawWidgetNode] = {}
     editboxes: list[RawWidgetNode] = []
 
     for w in widgets:
@@ -75,6 +77,10 @@ def _build_option_tab_items(
             spinner_next[_stem(low, "_spinner_next")] = w
         elif w.kind == WidgetKind.SCROLLBAR and low.endswith("_slider"):
             sliders[_stem(low, "_slider")] = w
+        elif w.kind == WidgetKind.BUTTON and low.endswith("_slider_prev"):
+            slider_prev[_stem(low, "_slider_prev")] = w
+        elif w.kind == WidgetKind.BUTTON and low.endswith("_slider_next"):
+            slider_next[_stem(low, "_slider_next")] = w
         elif w.kind == WidgetKind.EDITBOX:
             editboxes.append(w)
 
@@ -82,24 +88,31 @@ def _build_option_tab_items(
     label_map = dict(labels)
 
     for stem, label_node in labels:
-        # 1. Audio sliders (settings_audio)
-        if sub_name == "settings_audio":
-            sb = sliders.get(stem)
+        # 1. Sliders across all option tabs (settings_audio, settings_video, settings_gameplay)
+        sb = sliders.get(stem)
+        if sb is not None or sub_name == "settings_audio":
+            p_btn = slider_prev.get(stem)
+            n_btn = slider_next.get(stem)
+            prev_en = bool(p_btn.enabled and not p_btn.covered) if p_btn is not None else False
+            next_en = bool(n_btn.enabled and not n_btn.covered) if n_btn is not None else False
+            prev_pt = p_btn.rect.client_center if (p_btn is not None and p_btn.rect is not None) else None
+            next_pt = n_btn.rect.client_center if (n_btn is not None and n_btn.rect is not None) else None
+            sb_pt = sb.rect.client_center if (sb is not None and sb.rect is not None) else None
             items.append(
                 VirtualItem(
                     item_id=f"{sub_name}:{stem}",
                     label=label_node.text or stem,
                     value=sb.text if sb is not None else "",
                     kind=VirtualItemKind.SLIDER,
-                    enabled=bool(sb.enabled) if sb is not None else True,
+                    enabled=(prev_en or next_en or (bool(sb.enabled) if sb is not None else True)),
                     checked=None,
                     focused=bool(sb.focused) if sb is not None else False,
                     section="Opzioni",
-                    target_point=(
-                        sb.rect.client_center
-                        if (sb is not None and sb.rect is not None)
-                        else None
-                    ),
+                    target_point=(next_pt or sb_pt),
+                    prev_point=prev_pt,
+                    next_point=next_pt,
+                    prev_enabled=prev_en,
+                    next_enabled=next_en,
                     raw_path=sb.container_path if sb is not None else label_node.container_path,
                 )
             )

@@ -370,14 +370,18 @@ class OldGuiMemoryProvider:
             sb_cfg = widgets_cfg.get("scrollbar", {})
             if "value_float" in sb_cfg:
                 val = read_f32(self._reader, widget_ptr + parse_int(sb_cfg["value_float"]))
-                if val is not None and 0.0 <= val <= 1000.0:
-                    text = str(int(round(val)))
-            if "thumb_button" in sb_cfg:
-                thumb_ptr = read_u64(self._reader, widget_ptr + parse_int(sb_cfg["thumb_button"]))
-                if thumb_ptr is not None and is_valid_user_ptr(thumb_ptr):
+                if val is not None and -1000.0 <= val <= 10000.0:
+                    if abs(val - round(val)) < 1e-3:
+                        text = str(int(round(val)))
+                    else:
+                        text = f"{val:.1f}"
+            btn_key = "left_button" if "left_button" in sb_cfg else "thumb_button"
+            if btn_key in sb_cfg:
+                btn_ptr = read_u64(self._reader, widget_ptr + parse_int(sb_cfg[btn_key]))
+                if btn_ptr is not None and is_valid_user_ptr(btn_ptr):
                     gfx_node = read_u64(
                         self._reader,
-                        thumb_ptr + parse_int(widgets_cfg["button"]["graphics_node"]),
+                        btn_ptr + parse_int(widgets_cfg["button"]["graphics_node"]),
                     )
                     if gfx_node is not None:
                         sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
@@ -628,6 +632,31 @@ class OldGuiMemoryProvider:
                                 out_widgets=out_widgets,
                                 raw_nodes=raw_nodes,
                             )
+                        if kind == WidgetKind.SCROLLBAR and child_name.lower().endswith("_slider"):
+                            sb_cfg = self._schema["widgets"].get("scrollbar", {})
+                            for suffix, key in (("prev", "left_button"), ("next", "right_button")):
+                                if key not in sb_cfg:
+                                    continue
+                                btn_ptr = read_u64(
+                                    self._reader,
+                                    child_ptr + parse_int(sb_cfg[key]),
+                                )
+                                if btn_ptr is None or not is_valid_user_ptr(btn_ptr):
+                                    continue
+                                child_btn = self._read_widget_entry(
+                                    widget_ptr=btn_ptr,
+                                    widget_name=f"{child_name}_{suffix}",
+                                    kind=WidgetKind.BUTTON,
+                                    gui_ptr=gui_ptr,
+                                    module_base=module_base,
+                                    viewport=viewport,
+                                    ancestor_visible=widget.visible,
+                                    focused_addr=focused_addr,
+                                    zmap=zmap,
+                                    container_path=widget.container_path,
+                                )
+                                if child_btn is not None:
+                                    local_widgets.append(child_btn)
                         if kind == WidgetKind.SPINNER:
                             sp_cfg = self._schema["widgets"].get("spinner", {})
                             for suffix, key in (("prev", "prev_button"), ("next", "next_button")):

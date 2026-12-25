@@ -70,7 +70,7 @@ class Win32ActionExecutor:
             hwnd = int(find_process_hwnd(pid) or 0) if pid > 0 else 0
         return (hwnd if hwnd > 0 else None, pid)
 
-    def click_client(self, x: int, y: int) -> tuple[bool, str]:
+    def click_client(self, x: int, y: int, *, repeat: int = 1) -> tuple[bool, str]:
         hwnd, pid = self._resolve_hwnd()
         if hwnd is None:
             return (False, "target_window_unavailable")
@@ -78,7 +78,12 @@ class Win32ActionExecutor:
         raw_vp = self._viewport_getter() if self._viewport_getter is not None else None
         src_vp = raw_vp if (raw_vp is not None and raw_vp[0] > 0 and raw_vp[1] > 0) else None
         cx, cy = int(x), int(y)
+        clicks = max(1, min(15, int(repeat)))
         if not self._async_mode:
+            if clicks > 1:
+                return send_single_left_click(
+                    hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp, repeat=clicks
+                )
             return send_single_left_click(
                 hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
             )
@@ -90,9 +95,14 @@ class Win32ActionExecutor:
                 time.sleep(0.03)
                 if self._closed:
                     return
-                ok, reason = send_single_left_click(
-                    hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
-                )
+                if clicks > 1:
+                    ok, reason = send_single_left_click(
+                        hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp, repeat=clicks
+                    )
+                else:
+                    ok, reason = send_single_left_click(
+                        hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
+                    )
             self._emit_done(ok, reason)
 
         threading.Thread(target=_worker, daemon=True).start()

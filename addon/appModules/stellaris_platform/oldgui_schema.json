@@ -159,7 +159,9 @@
     },
     "scrollbar": {
       "gui_object_offset": "0x00",
-      "value_float": "0x13C",
+      "value_float": "0x520",
+      "left_button": "0x320",
+      "right_button": "0x3F8",
       "thumb_button": "0x320"
     },
     "smooth_listbox": {

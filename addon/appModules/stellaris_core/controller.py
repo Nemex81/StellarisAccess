@@ -18,7 +18,8 @@ from .views.models import VirtualItemKind, VirtualView
 HELP_TEXT_IT = (
     "Comandi StellarisAccess: "
     "Su e Giù o Numpad 8 e 2 per navigare. "
-    "Sinistra e Destra o Numpad 4 e 6 per cambiare valore o scheda. "
+    "Sinistra e Destra o Numpad 4 e 6 per regolare selettori e cursori. "
+    "Pagina Su e Pagina Giù o Shift Sinistra e Shift Destra per regolazione rapida dei cursori o salto di 5 voci. "
     "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
     "Invio o Spazio per attivare. "
     "Escape per chiudere le impostazioni. "
@@ -279,7 +280,7 @@ class AccessibilityController:
             priority=SpeechPriority.NAVIGATION,
         )
 
-    def _adjust_spinner(self, direction: int) -> None:
+    def _adjust_adjustable(self, direction: int, *, steps: int = 1) -> None:
         item = self._nav.current_item()
         if item is None:
             self._announce_unavailable()
@@ -294,7 +295,14 @@ class AccessibilityController:
             )
             return
         before_val = item.value
-        ok, reason = self._executor.click_client(pt.x, pt.y)
+        clicks = max(1, min(15, int(steps)))
+        if clicks > 1:
+            try:
+                ok, reason = self._executor.click_client(pt.x, pt.y, repeat=clicks)
+            except TypeError:
+                ok, reason = self._executor.click_client(pt.x, pt.y)
+        else:
+            ok, reason = self._executor.click_client(pt.x, pt.y)
         if not ok:
             self._speech.say(
                 f"Azione non eseguita: {reason}.",
@@ -314,8 +322,8 @@ class AccessibilityController:
         if item is None:
             self._announce_unavailable()
             return
-        if item.kind == VirtualItemKind.SPIN_OPTION:
-            self._adjust_spinner(-1)
+        if item.kind in (VirtualItemKind.SPIN_OPTION, VirtualItemKind.SLIDER):
+            self._adjust_adjustable(-1, steps=1)
             return
         self.navigate_prev()
 
@@ -324,10 +332,44 @@ class AccessibilityController:
         if item is None:
             self._announce_unavailable()
             return
-        if item.kind == VirtualItemKind.SPIN_OPTION:
-            self._adjust_spinner(1)
+        if item.kind in (VirtualItemKind.SPIN_OPTION, VirtualItemKind.SLIDER):
+            self._adjust_adjustable(1, steps=1)
             return
         self.navigate_next()
+
+    def adjust_coarse_prev(self) -> None:
+        item = self._nav.current_item()
+        if item is None:
+            self._announce_unavailable()
+            return
+        if item.kind == VirtualItemKind.SLIDER:
+            self._adjust_adjustable(-1, steps=5)
+            return
+        if item.kind == VirtualItemKind.SPIN_OPTION:
+            self._adjust_adjustable(-1, steps=1)
+            return
+        moved, wrapped = self._nav.move(-5)
+        if moved is not None:
+            if wrapped:
+                self._speech.beep(420.0, 25, volume=24)
+            self._announce_current_item(SpeechPriority.NAVIGATION)
+
+    def adjust_coarse_next(self) -> None:
+        item = self._nav.current_item()
+        if item is None:
+            self._announce_unavailable()
+            return
+        if item.kind == VirtualItemKind.SLIDER:
+            self._adjust_adjustable(1, steps=5)
+            return
+        if item.kind == VirtualItemKind.SPIN_OPTION:
+            self._adjust_adjustable(1, steps=1)
+            return
+        moved, wrapped = self._nav.move(5)
+        if moved is not None:
+            if wrapped:
+                self._speech.beep(520.0, 25, volume=24)
+            self._announce_current_item(SpeechPriority.NAVIGATION)
 
     def activate_current(self) -> None:
         item = self._nav.current_item()
@@ -341,8 +383,8 @@ class AccessibilityController:
                 priority=SpeechPriority.USER_ACTION,
             )
             return
-        if item.kind == VirtualItemKind.SPIN_OPTION:
-            self._adjust_spinner(1)
+        if item.kind in (VirtualItemKind.SPIN_OPTION, VirtualItemKind.SLIDER):
+            self._adjust_adjustable(1, steps=1)
             return
         if item.target_point is None:
             self._log(f"activate skip no_target: item={item.item_id} label={item.label!r}")
