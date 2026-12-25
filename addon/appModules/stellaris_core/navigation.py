@@ -39,7 +39,12 @@ class NavigationState:
         prev_view = self._current_view
         prev_item = self.current_item()
         view_changed = prev_view is None or prev_view.view_id != view.view_id
-        subtitle_changed = prev_view is not None and prev_view.subtitle != view.subtitle
+        # Do not treat daily date subtitle changes on the in-game HUD as a full window change.
+        subtitle_changed = (
+            prev_view is not None
+            and prev_view.subtitle != view.subtitle
+            and view.view_id != "maingui"
+        )
 
         if view_changed and prev_view is not None:
             self._remember_current()

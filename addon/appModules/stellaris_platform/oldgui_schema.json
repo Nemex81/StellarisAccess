@@ -164,6 +164,14 @@
       "right_button": "0x3F8",
       "thumb_button": "0x320"
     },
+    "dropdown": {
+      "gui_object_offset": "0x00",
+      "expanded_window": "0x2F0",
+      "header_window": "0x2F8"
+    },
+    "button_type_name_std_string": "0x48",
+    "button_owner_obj": "0x28",
+    "message_owner_key_std_string": "0x28",
     "smooth_listbox": {
       "gui_object_offset": "0x08",
       "list_head": "0x100",
@@ -191,7 +199,11 @@
     }
   },
   "ingame": {
+    "main_view_offset": "0xB58",
     "pause_view_offset": "0xB88",
+    "savegame_view_offset": "0xC18",
+    "loadgame_view_offset": "0xC20",
+    "start_screen_view_offset": "0xC78",
     "view_container_window": "0x78"
   },
   "limits": {

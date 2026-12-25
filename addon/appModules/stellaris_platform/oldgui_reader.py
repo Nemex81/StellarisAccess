@@ -247,7 +247,10 @@ class OldGuiMemoryProvider:
     ) -> RawWidgetNode | None:
         widgets_cfg = self._schema["widgets"]
         gui_obj_offset = 0
-        if kind == WidgetKind.BUTTON:
+        if kind == WidgetKind.DROPDOWN:
+            dd_cfg = widgets_cfg.get("dropdown", {})
+            gui_obj_offset = parse_int(dd_cfg.get("gui_object_offset", "0x00"))
+        elif kind == WidgetKind.BUTTON:
             gui_obj_offset = parse_int(widgets_cfg["button"]["gui_object_offset"])
         elif kind == WidgetKind.TEXT:
             gui_obj_offset = parse_int(widgets_cfg["instant_text_box"]["gui_object_offset"])
@@ -270,7 +273,10 @@ class OldGuiMemoryProvider:
         text = ""
         rect: GuiRect | None = None
 
-        if kind == WidgetKind.BUTTON:
+        if kind == WidgetKind.DROPDOWN:
+            dd_cfg = widgets_cfg.get("dropdown", {})
+            gui_obj_offset = parse_int(dd_cfg.get("gui_object_offset", "0x00"))
+        elif kind == WidgetKind.BUTTON:
             bcfg = widgets_cfg["button"]
             state = read_i32(self._reader, widget_ptr + parse_int(bcfg["state"]))
             if state is not None and state == int(bcfg["disabled_state_value"]):
@@ -617,6 +623,25 @@ class OldGuiMemoryProvider:
                     )
                     if widget is not None:
                         local_widgets.append(widget)
+                        if col_name == "dropDownBoxType" and widget.visible:
+                            dd_cfg = self._schema["widgets"].get("dropdown", {})
+                            hdr_off = parse_int(dd_cfg.get("header_window", "0x2F8"))
+                            hdr_ptr = read_u64(self._reader, child_ptr + hdr_off)
+                            if hdr_ptr is not None and is_valid_user_ptr(hdr_ptr):
+                                self._traverse_container(
+                                    win_ptr=hdr_ptr,
+                                    container_path=widget.container_path,
+                                    gui_ptr=gui_ptr,
+                                    module_base=module_base,
+                                    viewport=viewport,
+                                    ancestor_visible=widget.visible,
+                                    focused_addr=focused_addr,
+                                    zmap=zmap,
+                                    visited=visited,
+                                    depth=depth + 1,
+                                    out_widgets=out_widgets,
+                                    raw_nodes=raw_nodes,
+                                )
                         if col_name == "smoothListboxType" and widget.visible:
                             self._traverse_smooth_listbox_rows(
                                 list_ptr=child_ptr,
@@ -778,8 +803,8 @@ class OldGuiMemoryProvider:
             return ("", tuple(windows))
 
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int]:
-            # Prefer secondary/overlay views over the base frontendgui.
-            is_secondary = 1 if win.source not in ("frontendgui", "zorder") else 0
+            # Prefer secondary/modal overlays over base views (frontendgui, maingui, zorder).
+            is_secondary = 1 if win.source not in ("frontendgui", "maingui", "zorder") else 0
             return (is_secondary, win.z_index, 1 if win.enabled else 0)
 
         active_win = max(visible_windows, key=_window_priority)
@@ -792,7 +817,7 @@ class OldGuiMemoryProvider:
                 and not is_active
                 and (
                     win.z_index < active_win.z_index
-                    or active_win.source not in ("frontendgui", "zorder")
+                    or active_win.source not in ("frontendgui", "maingui", "zorder")
                 )
             )
             if covered_window:
@@ -896,6 +921,86 @@ class OldGuiMemoryProvider:
                 out.append(node)
         return out
 
+    def _collect_hud_alerts_and_messages(
+        self,
+        ordered_z_owners: list[int],
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+    ) -> list[RawWidgetNode]:
+        """Collect live visible alerticon_banner and message_icon_button nodes from Z-order."""
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        widgets_cfg = self._schema["widgets"]
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        type_name_off = parse_int(widgets_cfg.get("button_type_name_std_string", "0x48"))
+        owner_off = parse_int(widgets_cfg.get("button_owner_obj", "0x28"))
+        msg_key_off = parse_int(widgets_cfg.get("message_owner_key_std_string", "0x28"))
+        max_len = int(self._schema["limits"]["max_string_len"])
+
+        out: list[RawWidgetNode] = []
+        alert_idx = 0
+        msg_idx = 0
+        for owner in ordered_z_owners:
+            if not is_valid_user_ptr(owner):
+                continue
+            if read_u64(self._reader, owner) != vt_btn:
+                continue
+            if (read_u8(self._reader, owner + parse_int(self._schema["cgui_object"]["visible"])) or 0) == 0:
+                continue
+            type_ptr = read_u64(self._reader, owner + go_type_off)
+            if type_ptr is None or not is_valid_user_ptr(type_ptr):
+                continue
+            tname = read_std_string(self._reader, type_ptr + type_name_off, max_len=64)
+            if tname not in ("alerticon_banner", "message_icon_button"):
+                continue
+            node = self._read_widget_entry(
+                widget_ptr=owner,
+                widget_name=(f"alert_{alert_idx}" if tname == "alerticon_banner" else f"message_{msg_idx}"),
+                kind=WidgetKind.BUTTON,
+                gui_ptr=gui_ptr,
+                module_base=module_base,
+                viewport=viewport,
+                ancestor_visible=True,
+                focused_addr=focused_addr,
+                zmap=zmap,
+                container_path=("maingui/alerts" if tname == "alerticon_banner" else "maingui/messages"),
+            )
+            if node is None or not node.visible:
+                continue
+            if tname == "alerticon_banner":
+                alert_idx += 1
+                label = f"Avviso attivo {alert_idx}"
+            else:
+                msg_idx += 1
+                msg_key = ""
+                parent_obj = read_u64(self._reader, owner + owner_off)
+                if parent_obj is not None and is_valid_user_ptr(parent_obj):
+                    raw_key = read_std_string(self._reader, parent_obj + msg_key_off, max_len=min(128, max_len))
+                    if raw_key:
+                        msg_key = clean_stellaris_text(raw_key)
+                label = msg_key if msg_key else f"Notifica {msg_idx}"
+            out.append(
+                RawWidgetNode(
+                    address=node.address,
+                    name=node.name,
+                    kind=node.kind,
+                    text=label,
+                    visible=node.visible,
+                    enabled=node.enabled,
+                    transparent=node.transparent,
+                    checked=node.checked,
+                    focused=node.focused,
+                    covered=False,
+                    z_index=node.z_index,
+                    rect=node.rect,
+                    container_path=node.container_path,
+                )
+            )
+        return out
+
     def read_snapshot(self) -> ProbeSnapshot:
         """Perform one complete, fail-closed, read-only pass over pdx_oldgui."""
         start_time = self._clock()
@@ -986,30 +1091,65 @@ class OldGuiMemoryProvider:
                         seen_windows.add(win_ptr)
                         windows.append(snap)
 
-        # Detect in-game pause menu view (g_pIngameIdler + pause_view_offset) when available.
+        # Detect in-game views via g_pIngameIdler (maingui, start_screen, pause_menu, savegame, loadgame).
         ingame_cfg = self._schema.get("ingame", {})
         ingame_rva = globals_rva.get("g_pIngameIdler")
         if ingame_rva and isinstance(ingame_cfg, dict):
             ingame_ptr = read_u64(self._reader, module_base + parse_int(ingame_rva))
             if ingame_ptr is not None and is_valid_user_ptr(ingame_ptr):
-                pause_view = read_u64(
-                    self._reader,
-                    ingame_ptr + parse_int(ingame_cfg.get("pause_view_offset", "0xB88")),
+                vw_off = parse_int(ingame_cfg.get("view_container_window", "0x78"))
+                ig_specs = (
+                    ("main_view_offset", "maingui", True),
+                    ("start_screen_view_offset", "start_screen", False),
+                    ("pause_view_offset", "pause_menu", False),
+                    ("savegame_view_offset", "savegame_view", False),
+                    ("loadgame_view_offset", "loadgame_view", False),
                 )
-                if pause_view is not None and is_valid_user_ptr(pause_view):
-                    pause_win = read_u64(
-                        self._reader,
-                        pause_view + parse_int(ingame_cfg.get("view_container_window", "0x78")),
+                for cfg_key, win_name, attach_alerts in ig_specs:
+                    off_str = ingame_cfg.get(cfg_key)
+                    if not off_str:
+                        continue
+                    view_ptr = read_u64(self._reader, ingame_ptr + parse_int(off_str))
+                    if view_ptr is None or not is_valid_user_ptr(view_ptr):
+                        continue
+                    win_ptr = read_u64(self._reader, view_ptr + vw_off)
+                    if win_ptr is None or not is_valid_user_ptr(win_ptr) or win_ptr in seen_windows:
+                        continue
+                    ig_snap = self._build_window_snapshot(
+                        win_ptr=win_ptr,
+                        fallback_name=win_name,
+                        source=win_name,
+                        gui_ptr=gui_ptr,
+                        module_base=module_base,
+                        viewport=viewport,
+                        focused_addr=focused_addr,
+                        zmap=zmap,
+                        raw_nodes=raw_nodes,
                     )
-                    if pause_win is not None and is_valid_user_ptr(pause_win) and pause_win not in seen_windows:
-                        psnap = self._build_window_snapshot(
-                            win_ptr=pause_win, fallback_name="pause_menu", source="pause_menu",
-                            gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
-                            focused_addr=focused_addr, zmap=zmap, raw_nodes=raw_nodes,
-                        )
-                        if psnap is not None and psnap.visible:
-                            seen_windows.add(pause_win)
-                            windows.append(psnap)
+                    if ig_snap is not None and ig_snap.visible:
+                        if attach_alerts:
+                            extra = self._collect_hud_alerts_and_messages(
+                                ordered_z_owners=ordered_z_owners,
+                                gui_ptr=gui_ptr,
+                                module_base=module_base,
+                                viewport=viewport,
+                                focused_addr=focused_addr,
+                                zmap=zmap,
+                            )
+                            if extra:
+                                ig_snap = WindowSnapshot(
+                                    name=ig_snap.name,
+                                    template_name=ig_snap.template_name,
+                                    address=ig_snap.address,
+                                    source=ig_snap.source,
+                                    visible=ig_snap.visible,
+                                    enabled=ig_snap.enabled,
+                                    active=ig_snap.active,
+                                    z_index=ig_snap.z_index,
+                                    widgets=ig_snap.widgets + tuple(extra),
+                                )
+                        seen_windows.add(win_ptr)
+                        windows.append(ig_snap)
 
         # Fallback: detect any visible CContainerWindow in z-order if frontend views are empty.
         if not any(w.visible for w in windows):

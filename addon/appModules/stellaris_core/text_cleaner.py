@@ -49,8 +49,9 @@ _INLINE_ICON_MAP: dict[str, str] = {
     "produces": "Produzione",
 }
 
-_COLOR_HEX_RE = re.compile(r"§#[0-9A-Fa-f]{6}")
-_COLOR_CODE_RE = re.compile(r"§[A-Za-z!]")
+_COLOR_HEX_RE = re.compile(r"(?:§|\x11)#[0-9A-Fa-f]{6}")
+_COLOR_CODE_RE = re.compile(r"(?:§|\x11)[A-Za-z!]")
+_CTRL_BYTE_RE = re.compile(r"[\x01-\x08\x0b\x0c\x0e-\x1f]")
 _ICON_TOKEN_RE = re.compile(r"£([A-Za-z0-9_.\-]+)£")
 _WHITESPACE_RE = re.compile(r"[ \t\r\n]+")
 _SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([,.;:!?\)\]])")
@@ -73,6 +74,7 @@ def clean_stellaris_text(raw: str) -> str:
     cleaned = raw.replace("\x00", "")
     cleaned = _COLOR_HEX_RE.sub("", cleaned)
     cleaned = _COLOR_CODE_RE.sub("", cleaned)
+    cleaned = _CTRL_BYTE_RE.sub("", cleaned)
     cleaned = _ICON_TOKEN_RE.sub(_translate_icon, cleaned)
     cleaned = _WHITESPACE_RE.sub(" ", cleaned)
     cleaned = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", cleaned)

@@ -13,6 +13,11 @@ from .speech_pipeline import SpeechPipeline
 from .speech_priority import SpeechPriority
 from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
+from .views.ingame_hud_view import (
+    format_alerts_summary,
+    format_resources_summary,
+    format_time_summary,
+)
 from .views.models import VirtualItemKind, VirtualView
 
 HELP_TEXT_IT = (
@@ -21,8 +26,9 @@ HELP_TEXT_IT = (
     "Sinistra e Destra o Numpad 4 e 6 per regolare selettori e cursori. "
     "Pagina Su e Pagina Giù o Shift Sinistra e Shift Destra per regolazione rapida dei cursori o salto di 5 voci. "
     "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
-    "Invio o Spazio per attivare. "
-    "Escape per chiudere le impostazioni. "
+    "Invio per attivare. Spazio mette in pausa in partita. "
+    "Escape per chiudere le finestre. "
+    "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
     "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
     "Numpad punto per silenzio. "
     "NVDA Shift S per lo stato. NVDA Shift E per sospendere o riattivare. "
@@ -66,6 +72,8 @@ class AccessibilityController:
         self._pending_action_kind: str = ""
         self._pending_item_id: str = ""
         self._pending_before_val: str = ""
+        self._last_hud_speed: str = ""
+        self._last_hud_msg_ids: set[str] = set()
 
     @property
     def enabled(self) -> bool:
@@ -147,13 +155,73 @@ class AccessibilityController:
 
         view_changed, _item_changed = self._nav.apply_view(view)
         if view_changed:
+            if view.view_id == "maingui":
+                self._last_hud_speed = self._extract_speed_label(view)
+                self._last_hud_msg_ids = {
+                    i.item_id for i in view.items if i.item_id.startswith("hud:msg:")
+                }
             self._speech.say(
                 self._announce_view_header(view),
                 priority=SpeechPriority.WINDOW_CHANGE,
                 interrupt=True,
                 dedup_key=f"view:{view.view_id}:{view.subtitle}",
             )
+        elif view.view_id == "maingui":
+            speed_now = self._extract_speed_label(view)
+            if speed_now and self._last_hud_speed and speed_now != self._last_hud_speed:
+                self._last_hud_speed = speed_now
+                self._speech.say(
+                    speed_now,
+                    priority=SpeechPriority.STATUS,
+                    interrupt=False,
+                    dedup_key=f"hud_speed:{speed_now}",
+                )
+            elif speed_now:
+                self._last_hud_speed = speed_now
+            msg_items = [i for i in view.items if i.item_id.startswith("hud:msg:")]
+            msg_ids_now = {i.item_id for i in msg_items}
+            new_msgs = [i for i in msg_items if i.item_id not in self._last_hud_msg_ids]
+            self._last_hud_msg_ids = msg_ids_now
+            if new_msgs:
+                self._speech.say(
+                    f"Nuova notifica: {new_msgs[0].label}.",
+                    priority=SpeechPriority.STATUS,
+                    interrupt=False,
+                    dedup_key=f"hud_msg:{new_msgs[0].item_id}:{new_msgs[0].label}",
+                )
         return snap
+
+    @staticmethod
+    def _extract_speed_label(view: VirtualView) -> str:
+        if "," in view.subtitle:
+            return view.subtitle.split(",", 1)[1].strip()
+        return view.subtitle.strip()
+
+    def should_passthrough_space(self) -> bool:
+        """Let Space natively pause/unpause Stellaris when on the main in-game HUD."""
+        view = self._nav.current_view
+        return bool(view is not None and view.view_id == "maingui")
+
+    def read_hud_time(self) -> None:
+        view = self._nav.current_view
+        if view is None or view.view_id != "maingui":
+            self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
+            return
+        self._speech.say(format_time_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+
+    def read_hud_resources(self) -> None:
+        view = self._nav.current_view
+        if view is None or view.view_id != "maingui":
+            self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
+            return
+        self._speech.say(format_resources_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+
+    def read_hud_alerts(self) -> None:
+        view = self._nav.current_view
+        if view is None or view.view_id != "maingui":
+            self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
+            return
+        self._speech.say(format_alerts_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def _announce_unavailable(self) -> None:
         snap = self._last_snapshot
@@ -418,8 +486,22 @@ class AccessibilityController:
         if view is None or not view.escape_closes:
             return False
         before_id = view.view_id
-        # Prefer explicit action:backbutton first, then safe Back/Cancel/Resume labels (never Apply/Save).
-        back_keywords = ("torna al menu", "indietro", "annulla", "riprendi", "back", "cancel", "resume")
+        if view.view_id == "start_screen":
+            btn = next((i for i in view.items if i.item_id == "start_screen:close" and i.enabled and i.target_point), None)
+            if btn is not None and btn.target_point is not None:
+                ok, reason = self._executor.click_client(btn.target_point.x, btn.target_point.y)
+                self._log(f"go_back start_screen close ok={ok} reason={reason}")
+                if not ok:
+                    self._speech.say(f"Impossibile chiudere schermata iniziale: {reason}.", priority=SpeechPriority.USER_ACTION)
+                    return True
+                if reason == "dispatched_async":
+                    self._pending_action_kind = "go_back"
+                    self._pending_item_id = btn.item_id
+                    self._pending_before_val = ""
+                    return True
+                self.poll_once()
+                return True
+        # Prefer explicit action:backbutton first, then Riprendi/Resume, then safe Back/Cancel (never Apply/Save/Resign).
         back_item = next(
             (
                 i
@@ -439,7 +521,20 @@ class AccessibilityController:
                     if i.kind == VirtualItemKind.BUTTON
                     and i.enabled
                     and i.target_point is not None
-                    and i.item_id != "action:applybutton"
+                    and any(k in i.label.lower() for k in ("riprendi", "resume"))
+                ),
+                None,
+            )
+        if back_item is None:
+            back_keywords = ("torna al menu", "indietro", "annulla", "back", "cancel")
+            back_item = next(
+                (
+                    i
+                    for i in view.items
+                    if i.kind == VirtualItemKind.BUTTON
+                    and i.enabled
+                    and i.target_point is not None
+                    and i.item_id not in ("action:applybutton", "pause:resign")
                     and (
                         i.label.strip().lower() in ("chiudi", "close")
                         or any(k in i.label.lower() for k in back_keywords)
@@ -486,6 +581,10 @@ class AccessibilityController:
         view = self._nav.current_view
         if view is None:
             self._speech.say("Nessuna finestra attiva.", priority=SpeechPriority.USER_ACTION)
+            return
+        if view.view_id == "maingui":
+            msg = f"{format_time_summary(view)} {format_resources_summary(view)} {format_alerts_summary(view)}"
+            self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         self._speech.say(
             self._announce_view_header(view),

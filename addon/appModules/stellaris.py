@@ -203,8 +203,17 @@ class AppModule(appModuleHandler.AppModule):
     def script_nextSection(self, g) -> None: self._handle_or_pass(g, self._controller.next_section, nav_ready=True)
     @script(gestures=["kb:shift+tab", "kb:numpad7"], description="Sezione precedente")
     def script_prevSection(self, g) -> None: self._handle_or_pass(g, self._controller.prev_section, nav_ready=True)
-    @script(gestures=["kb:enter", "kb:numpadEnter", "kb:space"], description="Attiva il controllo corrente")
-    def script_activate(self, g) -> None: self._handle_or_pass(g, self._controller.activate_current, respect_edit=True)
+    @script(gestures=["kb:enter", "kb:numpadEnter", "kb:space"], description="Attiva il controllo corrente (Spazio pausa in partita)")
+    def script_activate(self, g) -> None:
+        if str(getattr(g, "mainKeyName", "")).lower() == "space" and self._controller.should_passthrough_space():
+            g.send(); return
+        self._handle_or_pass(g, self._controller.activate_current, respect_edit=True)
+    @script(gestures=["kb:alt+t", "kb:NVDA+shift+t"], description="Legge data, pausa e velocità in partita")
+    def script_readHudTime(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_time, respect_edit=False)
+    @script(gestures=["kb:alt+r", "kb:NVDA+shift+r"], description="Legge le risorse principali in partita")
+    def script_readHudResources(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_resources, respect_edit=False)
+    @script(gestures=["kb:alt+a", "kb:NVDA+shift+a"], description="Legge avvisi e notifiche attive in partita")
+    def script_readHudAlerts(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_alerts, respect_edit=False)
     @script(gesture="kb:escape", description="Chiude la finestra secondaria con Escape")
     def script_goBack(self, g) -> None:
         if not self._controller.enabled: g.send(); return
