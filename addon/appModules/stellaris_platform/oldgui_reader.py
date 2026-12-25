@@ -1,0 +1,808 @@
+"""Read-only pdx_oldgui memory provider for Stellaris 4.6.2."""
+
+from __future__ import annotations
+
+import time
+from typing import Any, Callable
+
+from stellaris_core.models import (
+    GuiRect,
+    ProbeSnapshot,
+    ProviderStatus,
+    RawWidgetNode,
+    ViewportInfo,
+    WidgetKind,
+    WindowSnapshot,
+)
+from stellaris_core.text_cleaner import clean_stellaris_text
+
+from .oldgui_structures import (
+    compute_widget_rect,
+    is_in_rdata,
+    is_valid_user_ptr,
+    load_oldgui_schema,
+    parse_int,
+    read_carray_cstrings,
+    read_carray_ptrs,
+    read_cstring,
+    read_graphics_node_raw,
+    read_i32,
+    read_sprite_size,
+    read_std_string,
+    read_std_u32string,
+    read_u8,
+    read_u64,
+    read_viewport,
+    validate_pe_header,
+)
+from .win32_memory_backend import MemoryReader
+
+_KIND_MAP: dict[str, WidgetKind] = {
+    "container": WidgetKind.CONTAINER,
+    "button": WidgetKind.BUTTON,
+    "text": WidgetKind.TEXT,
+    "checkbox": WidgetKind.CHECKBOX,
+    "editbox": WidgetKind.EDITBOX,
+    "list": WidgetKind.LIST,
+    "dropdown": WidgetKind.DROPDOWN,
+    "spinner": WidgetKind.SPINNER,
+    "scrollbar": WidgetKind.SCROLLBAR,
+    "icon": WidgetKind.ICON,
+}
+
+
+class OldGuiMemoryProvider:
+    """Fail-closed external reader for Clausewitz pdx_oldgui widget trees."""
+
+    def __init__(
+        self,
+        reader: MemoryReader,
+        schema: dict[str, Any] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        include_raw: bool = False,
+    ) -> None:
+        self._reader = reader
+        self._schema = schema if schema is not None else load_oldgui_schema()
+        self._clock = clock
+        self._include_raw = bool(include_raw)
+        self._validated_identity: tuple[int, int] | None = None
+        self._last_validation_error: str = ""
+
+    def _invalidate_cache(self) -> None:
+        self._validated_identity = None
+        self._last_validation_error = ""
+
+    def _empty_snapshot(
+        self,
+        status: ProviderStatus,
+        reason: str,
+        start_time: float,
+        pid: int = 0,
+    ) -> ProbeSnapshot:
+        elapsed_ms = max(0.0, (self._clock() - start_time) * 1000.0)
+        return ProbeSnapshot(
+            status=status,
+            reason=reason,
+            timestamp=self._clock(),
+            process_id=pid,
+            build_version=str(self._schema.get("game_version", "unknown")),
+            active_window_name="",
+            focused_widget_addr=0,
+            viewport=None,
+            windows=(),
+            read_duration_ms=elapsed_ms,
+            stats={
+                "windows_count": 0,
+                "widgets_total": 0,
+                "widgets_visible": 0,
+                "buttons_actionable": 0,
+            },
+        )
+
+    def _read_zorder_map(
+        self,
+        gfx_ptr: int,
+        module_base: int,
+    ) -> tuple[dict[int, int], list[int]]:
+        """Return (gui_obj_addr -> z_index, ordered_gui_objects_bottom_to_top)."""
+        cfg = self._schema["cgui_graphics"]
+        go_owner_off = parse_int(self._schema["cgraphics_object"]["owner_gui_object"])
+        max_z = int(self._schema["limits"]["max_zorder_count"])
+
+        zmap: dict[int, int] = {}
+        ordered_owners: list[int] = []
+        rank = 0
+        for key in ("zorder_primary_array", "zorder_secondary_array"):
+            arr_addr = gfx_ptr + parse_int(cfg[key])
+            nodes = read_carray_ptrs(self._reader, arr_addr, self._schema, max_count=max_z)
+            if not nodes:
+                continue
+            for node_ptr in nodes:
+                if not is_valid_user_ptr(node_ptr):
+                    continue
+                owner = read_u64(self._reader, node_ptr + go_owner_off)
+                if owner is None or not is_valid_user_ptr(owner):
+                    continue
+                vtable = read_u64(self._reader, owner)
+                if vtable is None or not is_in_rdata(vtable, module_base, self._schema):
+                    continue
+                zmap[owner] = rank
+                ordered_owners.append(owner)
+                rank += 1
+        return (zmap, ordered_owners)
+
+    def _is_valid_container(
+        self,
+        win_ptr: int,
+        gui_ptr: int,
+        module_base: int,
+    ) -> bool:
+        if not is_valid_user_ptr(win_ptr):
+            return False
+        vtable = read_u64(self._reader, win_ptr)
+        if vtable is None or not is_in_rdata(vtable, module_base, self._schema):
+            return False
+        cw_cfg = self._schema["ccontainer_window"]
+        owner_gui = read_u64(self._reader, win_ptr + parse_int(cw_cfg["gui_ptr"]))
+        return owner_gui == gui_ptr
+
+    def _read_gui_object_flags(
+        self,
+        gui_obj_ptr: int,
+        gui_ptr: int,
+        module_base: int,
+    ) -> tuple[bool, bool, bool, bool] | None:
+        """Validate a CGuiObject and return (always_transparent, visible, locked, enabled)."""
+        if not is_valid_user_ptr(gui_obj_ptr):
+            return None
+        vtable = read_u64(self._reader, gui_obj_ptr)
+        if vtable is None or not is_in_rdata(vtable, module_base, self._schema):
+            return None
+        go_cfg = self._schema["cgui_object"]
+        owner_gui = read_u64(self._reader, gui_obj_ptr + parse_int(go_cfg["gui_ptr"]))
+        if owner_gui != gui_ptr:
+            return None
+        trans_b = read_u8(self._reader, gui_obj_ptr + parse_int(go_cfg["always_transparent"]))
+        vis_b = read_u8(self._reader, gui_obj_ptr + parse_int(go_cfg["visible"]))
+        locked_b = read_u8(self._reader, gui_obj_ptr + parse_int(go_cfg["locked"]))
+        enabled_b = read_u8(self._reader, gui_obj_ptr + parse_int(go_cfg["enabled"]))
+        if trans_b is None or vis_b is None or locked_b is None or enabled_b is None:
+            return None
+        return (trans_b != 0, vis_b != 0, locked_b != 0, enabled_b != 0)
+
+    def _read_container_template_name(self, win_ptr: int) -> str:
+        cw_cfg = self._schema["ccontainer_window"]
+        type_ptr = read_u64(self._reader, win_ptr + parse_int(cw_cfg["type_ptr"]))
+        if type_ptr is None or not is_valid_user_ptr(type_ptr):
+            return ""
+        name = read_cstring(
+            self._reader,
+            type_ptr + parse_int(cw_cfg["type_name_cstring"]),
+            self._schema,
+        )
+        return name if name is not None else ""
+
+    def _read_instant_text_box_string(self, widget_ptr: int) -> str:
+        cfg = self._schema["widgets"]["instant_text_box"]
+        alt_flag = read_u8(self._reader, widget_ptr + parse_int(cfg["alt_text_flag"]))
+        if alt_flag is not None and alt_flag != 0:
+            alt_text = read_std_string(
+                self._reader,
+                widget_ptr + parse_int(cfg["alt_text_std_string"]),
+                max_len=int(self._schema["limits"]["max_string_len"]),
+            )
+            if alt_text:
+                return clean_stellaris_text(alt_text)
+        text = read_cstring(
+            self._reader,
+            widget_ptr + parse_int(cfg["text_cstring"]),
+            self._schema,
+        )
+        return clean_stellaris_text(text) if text else ""
+
+    def _read_edit_box_string(self, widget_ptr: int) -> str:
+        cfg = self._schema["widgets"]["edit_box"]
+        text = read_std_u32string(
+            self._reader,
+            widget_ptr + parse_int(cfg["utf32_text_string"]),
+            sso_max=int(cfg.get("utf32_sso_max", 3)),
+            max_len=int(self._schema["limits"]["max_string_len"]),
+        )
+        return clean_stellaris_text(text) if text else ""
+
+    def _read_widget_entry(
+        self,
+        widget_ptr: int,
+        widget_name: str,
+        kind: WidgetKind,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        ancestor_visible: bool,
+        focused_addr: int,
+        zmap: dict[int, int],
+        container_path: str,
+    ) -> RawWidgetNode | None:
+        widgets_cfg = self._schema["widgets"]
+        gui_obj_offset = 0
+        if kind == WidgetKind.BUTTON:
+            gui_obj_offset = parse_int(widgets_cfg["button"]["gui_object_offset"])
+        elif kind == WidgetKind.TEXT:
+            gui_obj_offset = parse_int(widgets_cfg["instant_text_box"]["gui_object_offset"])
+        elif kind == WidgetKind.CHECKBOX:
+            gui_obj_offset = parse_int(widgets_cfg["checkbox"]["gui_object_offset"])
+        elif kind == WidgetKind.EDITBOX:
+            gui_obj_offset = parse_int(widgets_cfg["edit_box"]["gui_object_offset"])
+
+        gui_obj_ptr = widget_ptr + gui_obj_offset
+        flags = self._read_gui_object_flags(gui_obj_ptr, gui_ptr, module_base)
+        if flags is None:
+            return None
+        transparent, own_visible, locked, gui_enabled = flags
+        effective_visible = ancestor_visible and own_visible
+        enabled = gui_enabled and not locked
+        checked: bool | None = None
+        text = ""
+        rect: GuiRect | None = None
+
+        if kind == WidgetKind.BUTTON:
+            bcfg = widgets_cfg["button"]
+            state = read_i32(self._reader, widget_ptr + parse_int(bcfg["state"]))
+            if state is not None and state == int(bcfg["disabled_state_value"]):
+                enabled = False
+            raw_text = read_cstring(
+                self._reader,
+                widget_ptr + parse_int(bcfg["text_cstring"]),
+                self._schema,
+            )
+            text = clean_stellaris_text(raw_text) if raw_text else ""
+            gfx_node = read_u64(self._reader, widget_ptr + parse_int(bcfg["graphics_node"]))
+            if gfx_node is not None:
+                sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
+                rect = compute_widget_rect(
+                    self._reader,
+                    gfx_node,
+                    viewport,
+                    self._schema,
+                    override_size=sprite_size,
+                    centered_cartesian=True,
+                )
+
+        elif kind == WidgetKind.TEXT:
+            tcfg = widgets_cfg["instant_text_box"]
+            text = self._read_instant_text_box_string(widget_ptr)
+            gfx_node = read_u64(self._reader, widget_ptr + parse_int(tcfg["graphics_node"]))
+            if gfx_node is not None:
+                bt_w = read_i32(
+                    self._reader,
+                    gfx_node + parse_int(self._schema["cgraphics_object"]["bitmap_text_width"]),
+                )
+                bt_h = read_i32(
+                    self._reader,
+                    gfx_node + parse_int(self._schema["cgraphics_object"]["bitmap_text_height"]),
+                )
+                override = (bt_w, bt_h) if (bt_w and bt_h and bt_w > 0 and bt_h > 0) else None
+                rect = compute_widget_rect(
+                    self._reader,
+                    gfx_node,
+                    viewport,
+                    self._schema,
+                    override_size=override,
+                    centered_cartesian=False,
+                )
+
+        elif kind == WidgetKind.CHECKBOX:
+            ccfg = widgets_cfg["checkbox"]
+            state_val = read_i32(self._reader, widget_ptr + parse_int(ccfg["state"]))
+            checked = (
+                bool(state_val == int(ccfg["checked_state_value"]))
+                if state_val is not None
+                else None
+            )
+            raw_text = read_cstring(
+                self._reader,
+                widget_ptr + parse_int(ccfg["text_cstring"]),
+                self._schema,
+            )
+            text = clean_stellaris_text(raw_text) if raw_text else ""
+            gfx_node = read_u64(self._reader, widget_ptr + parse_int(ccfg["graphics_node"]))
+            if gfx_node is not None:
+                sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
+                rect = compute_widget_rect(
+                    self._reader,
+                    gfx_node,
+                    viewport,
+                    self._schema,
+                    override_size=sprite_size,
+                    centered_cartesian=True,
+                )
+
+        elif kind == WidgetKind.EDITBOX:
+            ecfg = widgets_cfg["edit_box"]
+            read_only = read_u8(self._reader, widget_ptr + parse_int(ecfg["read_only"]))
+            if read_only is not None and read_only != 0:
+                enabled = False
+            text = self._read_edit_box_string(widget_ptr)
+            width = read_i32(self._reader, widget_ptr + parse_int(ecfg["width"]))
+            height = read_i32(self._reader, widget_ptr + parse_int(ecfg["height"]))
+            override = (
+                (width, height)
+                if (width and height and width > 0 and height > 0)
+                else None
+            )
+            gfx_node = read_u64(self._reader, widget_ptr + parse_int(ecfg["graphics_node"]))
+            if gfx_node is not None:
+                rect = compute_widget_rect(
+                    self._reader,
+                    gfx_node,
+                    viewport,
+                    self._schema,
+                    override_size=override,
+                    centered_cartesian=True,
+                )
+
+        z_index = zmap.get(gui_obj_ptr, zmap.get(widget_ptr, -1))
+        full_path = f"{container_path}/{widget_name}" if widget_name else container_path
+        return RawWidgetNode(
+            address=widget_ptr,
+            name=widget_name,
+            kind=kind,
+            text=text,
+            visible=effective_visible,
+            enabled=enabled,
+            transparent=transparent,
+            checked=checked,
+            focused=(focused_addr != 0 and (focused_addr == gui_obj_ptr or focused_addr == widget_ptr)),
+            covered=False,
+            z_index=z_index,
+            rect=rect,
+            container_path=full_path,
+        )
+
+    def _pair_sibling_button_labels(
+        self,
+        local_widgets: list[RawWidgetNode],
+    ) -> list[RawWidgetNode]:
+        """Pair generic unlabeled buttons with transparent sibling text nodes."""
+        if not local_widgets:
+            return local_widgets
+        text_candidates = [
+            w
+            for w in local_widgets
+            if w.kind == WidgetKind.TEXT and w.text.strip()
+        ]
+        if not text_candidates:
+            return local_widgets
+
+        preferred = [
+            w for w in text_candidates if w.name.lower() in ("text", "label", "title", "name")
+        ]
+        pool = preferred if preferred else text_candidates
+        buttons = [w for w in local_widgets if w.kind == WidgetKind.BUTTON and not w.text.strip()]
+        if not buttons:
+            return local_widgets
+
+        if len(buttons) == 1 and len(pool) >= 1:
+            label_node = pool[0]
+            btn = buttons[0]
+            return [
+                RawWidgetNode(
+                    address=w.address,
+                    name=w.name,
+                    kind=w.kind,
+                    text=label_node.text,
+                    visible=w.visible,
+                    enabled=w.enabled,
+                    transparent=w.transparent,
+                    checked=w.checked,
+                    focused=w.focused,
+                    covered=w.covered,
+                    z_index=w.z_index,
+                    rect=w.rect,
+                    container_path=w.container_path,
+                    paired_text_name=label_node.name or "text",
+                )
+                if w is btn
+                else w
+                for w in local_widgets
+            ]
+        return local_widgets
+
+    def _traverse_container(
+        self,
+        win_ptr: int,
+        container_path: str,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        ancestor_visible: bool,
+        focused_addr: int,
+        zmap: dict[int, int],
+        visited: set[int],
+        depth: int,
+        out_widgets: list[RawWidgetNode],
+        raw_nodes: list[dict[str, Any]] | None,
+    ) -> None:
+        max_depth = int(self._schema["limits"]["max_tree_depth"])
+        max_widgets = int(self._schema["limits"]["max_widgets_per_window"])
+        if depth > max_depth or len(out_widgets) >= max_widgets or win_ptr in visited:
+            return
+        if not self._is_valid_container(win_ptr, gui_ptr, module_base):
+            return
+        visited.add(win_ptr)
+
+        cw_cfg = self._schema["ccontainer_window"]
+        sub_offset = parse_int(cw_cfg["gui_object_offset"])
+        flags = self._read_gui_object_flags(win_ptr + sub_offset, gui_ptr, module_base)
+        if flags is None:
+            return
+        _transparent, own_visible, _locked, _enabled = flags
+        effective_visible = ancestor_visible and own_visible
+
+        if raw_nodes is not None and len(raw_nodes) < 16:
+            gfx_node = read_u64(self._reader, win_ptr + parse_int(cw_cfg["graphics_node"]))
+            if gfx_node is not None:
+                raw_info = read_graphics_node_raw(self._reader, gfx_node, self._schema)
+                if raw_info is not None:
+                    raw_info["container_path"] = container_path
+                    raw_info["visible"] = effective_visible
+                    raw_nodes.append(raw_info)
+
+        collections = cw_cfg["collections"]
+        local_widgets: list[RawWidgetNode] = []
+        child_containers: list[tuple[int, str]] = []
+
+        for col_name, col_def in collections.items():
+            if len(out_widgets) + len(local_widgets) >= max_widgets:
+                break
+            kind_str = str(col_def["kind"])
+            kind = _KIND_MAP.get(kind_str, WidgetKind.UNKNOWN)
+            if kind in (WidgetKind.ICON, WidgetKind.SCROLLBAR):
+                continue
+            ptrs = read_carray_ptrs(
+                self._reader, win_ptr + parse_int(col_def["objects"]), self._schema
+            )
+            names = read_carray_cstrings(
+                self._reader, win_ptr + parse_int(col_def["names"]), self._schema
+            )
+            if not ptrs or names is None:
+                continue
+            count = min(len(ptrs), len(names))
+            for idx in range(count):
+                child_ptr = ptrs[idx]
+                child_name = names[idx]
+                if not is_valid_user_ptr(child_ptr):
+                    continue
+                if col_name == "containerWindowType":
+                    child_path = f"{container_path}/{child_name}" if child_name else container_path
+                    child_containers.append((child_ptr, child_path))
+                else:
+                    if len(out_widgets) + len(local_widgets) >= max_widgets:
+                        break
+                    widget = self._read_widget_entry(
+                        widget_ptr=child_ptr,
+                        widget_name=child_name,
+                        kind=kind,
+                        gui_ptr=gui_ptr,
+                        module_base=module_base,
+                        viewport=viewport,
+                        ancestor_visible=effective_visible,
+                        focused_addr=focused_addr,
+                        zmap=zmap,
+                        container_path=container_path,
+                    )
+                    if widget is not None:
+                        local_widgets.append(widget)
+                        if kind == WidgetKind.SPINNER:
+                            sp_cfg = self._schema["widgets"].get("spinner", {})
+                            for suffix, key in (("prev", "prev_button"), ("next", "next_button")):
+                                if key not in sp_cfg:
+                                    continue
+                                btn_ptr = read_u64(
+                                    self._reader,
+                                    child_ptr + parse_int(sp_cfg[key]),
+                                )
+                                if btn_ptr is None or not is_valid_user_ptr(btn_ptr):
+                                    continue
+                                child_btn = self._read_widget_entry(
+                                    widget_ptr=btn_ptr,
+                                    widget_name=f"{child_name}_{suffix}" if child_name else suffix,
+                                    kind=WidgetKind.BUTTON,
+                                    gui_ptr=gui_ptr,
+                                    module_base=module_base,
+                                    viewport=viewport,
+                                    ancestor_visible=widget.visible,
+                                    focused_addr=focused_addr,
+                                    zmap=zmap,
+                                    container_path=widget.container_path,
+                                )
+                                if child_btn is not None:
+                                    local_widgets.append(child_btn)
+
+        out_widgets.extend(self._pair_sibling_button_labels(local_widgets))
+
+        for child_ptr, child_path in child_containers:
+            if len(out_widgets) >= max_widgets:
+                break
+            self._traverse_container(
+                win_ptr=child_ptr,
+                container_path=child_path,
+                gui_ptr=gui_ptr,
+                module_base=module_base,
+                viewport=viewport,
+                ancestor_visible=effective_visible,
+                focused_addr=focused_addr,
+                zmap=zmap,
+                visited=visited,
+                depth=depth + 1,
+                out_widgets=out_widgets,
+                raw_nodes=raw_nodes,
+            )
+
+    def _build_window_snapshot(
+        self,
+        win_ptr: int,
+        fallback_name: str,
+        source: str,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+        raw_nodes: list[dict[str, Any]] | None,
+    ) -> WindowSnapshot | None:
+        if not self._is_valid_container(win_ptr, gui_ptr, module_base):
+            return None
+        cw_cfg = self._schema["ccontainer_window"]
+        sub_obj = win_ptr + parse_int(cw_cfg["gui_object_offset"])
+        flags = self._read_gui_object_flags(sub_obj, gui_ptr, module_base)
+        if flags is None:
+            return None
+        _transparent, visible, locked, gui_enabled = flags
+        template_name = self._read_container_template_name(win_ptr)
+        name = fallback_name or template_name or f"window_0x{win_ptr:X}"
+        z_index = zmap.get(sub_obj, zmap.get(win_ptr, -1))
+        widgets: list[RawWidgetNode] = []
+        self._traverse_container(
+            win_ptr=win_ptr,
+            container_path=name,
+            gui_ptr=gui_ptr,
+            module_base=module_base,
+            viewport=viewport,
+            ancestor_visible=visible,
+            focused_addr=focused_addr,
+            zmap=zmap,
+            visited=set(),
+            depth=0,
+            out_widgets=widgets,
+            raw_nodes=raw_nodes,
+        )
+        effective_z = max(
+            [z_index] + [w.z_index for w in widgets if w.visible and w.z_index >= 0]
+        )
+        return WindowSnapshot(
+            name=name,
+            template_name=template_name,
+            address=win_ptr,
+            source=source,
+            visible=visible,
+            enabled=(gui_enabled and not locked),
+            active=False,
+            z_index=effective_z,
+            widgets=tuple(widgets),
+        )
+
+    def _apply_active_and_coverage(
+        self,
+        windows: list[WindowSnapshot],
+    ) -> tuple[str, tuple[WindowSnapshot, ...]]:
+        """Identify the topmost active window and mark obscured underlying controls."""
+        visible_windows = [w for w in windows if w.visible]
+        if not visible_windows:
+            return ("", tuple(windows))
+
+        def _window_priority(win: WindowSnapshot) -> tuple[int, int, int]:
+            # Prefer explicit modal/secondary view (e.g. settings_view) over base frontendgui.
+            is_secondary = 1 if win.source == "settings_view" else 0
+            return (win.z_index, is_secondary, 1 if win.enabled else 0)
+
+        active_win = max(visible_windows, key=_window_priority)
+        active_name = active_win.name
+        updated: list[WindowSnapshot] = []
+        for win in windows:
+            is_active = win.address == active_win.address and win.visible
+            covered_window = (
+                win.visible
+                and not is_active
+                and (win.z_index < active_win.z_index or active_win.source == "settings_view")
+            )
+            if covered_window:
+                new_widgets = tuple(
+                    RawWidgetNode(
+                        address=w.address,
+                        name=w.name,
+                        kind=w.kind,
+                        text=w.text,
+                        visible=w.visible,
+                        enabled=w.enabled,
+                        transparent=w.transparent,
+                        checked=w.checked,
+                        focused=w.focused,
+                        covered=True,
+                        z_index=w.z_index,
+                        rect=w.rect,
+                        container_path=w.container_path,
+                        paired_text_name=w.paired_text_name,
+                    )
+                    for w in win.widgets
+                )
+            else:
+                new_widgets = win.widgets
+            updated.append(
+                WindowSnapshot(
+                    name=win.name,
+                    template_name=win.template_name,
+                    address=win.address,
+                    source=win.source,
+                    visible=win.visible,
+                    enabled=win.enabled,
+                    active=is_active,
+                    z_index=win.z_index,
+                    widgets=new_widgets,
+                )
+            )
+        return (active_name, tuple(updated))
+
+    def read_snapshot(self) -> ProbeSnapshot:
+        """Perform one complete, fail-closed, read-only pass over pdx_oldgui."""
+        start_time = self._clock()
+        if not self._reader.is_attached():
+            self._invalidate_cache()
+            return self._empty_snapshot(
+                ProviderStatus.DETACHED,
+                "process_not_running",
+                start_time,
+            )
+
+        pid = self._reader.get_process_id()
+        module_base = self._reader.get_module_base()
+        identity = (pid, module_base)
+        if self._validated_identity != identity:
+            ok, reason = validate_pe_header(self._reader, module_base, self._schema)
+            if not ok:
+                self._validated_identity = None
+                self._last_validation_error = reason
+                return self._empty_snapshot(
+                    ProviderStatus.SCHEMA_MISMATCH,
+                    reason,
+                    start_time,
+                    pid=pid,
+                )
+            self._validated_identity = identity
+            self._last_validation_error = ""
+
+        globals_rva = self._schema["globals_rva"]
+        gui_ptr = read_u64(self._reader, module_base + parse_int(globals_rva["g_pGui"]))
+        if gui_ptr is None or not is_valid_user_ptr(gui_ptr):
+            return self._empty_snapshot(
+                ProviderStatus.READ_ERROR,
+                "invalid_g_pGui",
+                start_time,
+                pid=pid,
+            )
+
+        cgui_cfg = self._schema["cgui"]
+        gfx_ptr = read_u64(self._reader, gui_ptr + parse_int(cgui_cfg["graphics"]))
+        viewport = (
+            read_viewport(self._reader, gfx_ptr, self._schema)
+            if gfx_ptr is not None and is_valid_user_ptr(gfx_ptr)
+            else None
+        )
+        focused_addr = read_u64(self._reader, gui_ptr + parse_int(cgui_cfg["focus_object"])) or 0
+        zmap, ordered_z_owners = (
+            self._read_zorder_map(gfx_ptr, module_base)
+            if gfx_ptr is not None and is_valid_user_ptr(gfx_ptr)
+            else ({}, [])
+        )
+
+        raw_nodes: list[dict[str, Any]] | None = [] if self._include_raw else None
+        windows: list[WindowSnapshot] = []
+        seen_windows: set[int] = set()
+
+        fe_cfg = self._schema["cfrontend"]
+        fe_ptr = read_u64(self._reader, module_base + parse_int(globals_rva["g_pFrontEnd"]))
+        if fe_ptr is not None and is_valid_user_ptr(fe_ptr):
+            views = read_carray_ptrs(
+                self._reader, fe_ptr + parse_int(fe_cfg["views_array"]), self._schema, max_count=64
+            )
+            if views:
+                known = fe_cfg["known_view_indices"]
+                view_win_off = parse_int(fe_cfg["view_container_window"])
+                for idx, view_ptr in enumerate(views):
+                    if not is_valid_user_ptr(view_ptr):
+                        continue
+                    win_ptr = read_u64(self._reader, view_ptr + view_win_off)
+                    if win_ptr is None or not is_valid_user_ptr(win_ptr) or win_ptr in seen_windows:
+                        continue
+                    known_name = known.get(str(idx), "")
+                    source = known_name if known_name else f"frontend_view_{idx}"
+                    snap = self._build_window_snapshot(
+                        win_ptr=win_ptr,
+                        fallback_name=known_name,
+                        source=source,
+                        gui_ptr=gui_ptr,
+                        module_base=module_base,
+                        viewport=viewport,
+                        focused_addr=focused_addr,
+                        zmap=zmap,
+                        raw_nodes=raw_nodes,
+                    )
+                    if snap is not None and (snap.visible or known_name in ("frontendgui", "settings_view")):
+                        seen_windows.add(win_ptr)
+                        windows.append(snap)
+
+        # Fallback: detect any visible CContainerWindow in z-order if frontend views are empty.
+        if not any(w.visible for w in windows):
+            cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
+            for owner in reversed(ordered_z_owners):
+                candidate = owner - cw_sub
+                if candidate in seen_windows:
+                    continue
+                if self._is_valid_container(candidate, gui_ptr, module_base):
+                    snap = self._build_window_snapshot(
+                        win_ptr=candidate,
+                        fallback_name="",
+                        source="zorder",
+                        gui_ptr=gui_ptr,
+                        module_base=module_base,
+                        viewport=viewport,
+                        focused_addr=focused_addr,
+                        zmap=zmap,
+                        raw_nodes=raw_nodes,
+                    )
+                    if snap is not None and snap.visible:
+                        seen_windows.add(candidate)
+                        windows.append(snap)
+                        if len(windows) >= 8:
+                            break
+
+        active_name, final_windows = self._apply_active_and_coverage(windows)
+        widgets_total = sum(len(w.widgets) for w in final_windows)
+        widgets_visible = sum(1 for w in final_windows for item in w.widgets if item.visible)
+        buttons_actionable = sum(
+            1
+            for w in final_windows
+            for item in w.widgets
+            if item.kind == WidgetKind.BUTTON and item.actionable
+        )
+        raw_debug: dict[str, Any] | None = None
+        if self._include_raw:
+            raw_debug = {
+                "module_base": f"0x{module_base:X}",
+                "g_pGui": f"0x{gui_ptr:X}",
+                "m_pGraphics": f"0x{gfx_ptr:X}" if gfx_ptr else "0x0",
+                "g_pFrontEnd": f"0x{fe_ptr:X}" if fe_ptr else "0x0",
+                "zorder_entries": len(ordered_z_owners),
+                "sample_nodes": raw_nodes if raw_nodes is not None else [],
+            }
+
+        elapsed_ms = max(0.0, (self._clock() - start_time) * 1000.0)
+        return ProbeSnapshot(
+            status=ProviderStatus.READY,
+            reason="ok",
+            timestamp=self._clock(),
+            process_id=pid,
+            build_version=str(self._schema.get("game_version", "unknown")),
+            active_window_name=active_name,
+            focused_widget_addr=focused_addr,
+            viewport=viewport,
+            windows=final_windows,
+            read_duration_ms=elapsed_ms,
+            stats={
+                "windows_count": len(final_windows),
+                "widgets_total": widgets_total,
+                "widgets_visible": widgets_visible,
+                "buttons_actionable": buttons_actionable,
+            },
+            raw_debug=raw_debug,
+        )

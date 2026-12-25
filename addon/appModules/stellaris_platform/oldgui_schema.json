@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "process_name": "stellaris.exe",
+  "game_version": "4.6.2",
+  "game_codename": "Corona Borealis",
+  "game_checksum": "9281",
+  "steam_build_id": "27144646",
+  "exe_sha256": "acacab222b23eac42b350ce6f0eb951b036cde3c6f282625dee33b2b3e710f38",
+  "pe": {
+    "image_base_default": "0x140000000",
+    "time_date_stamp": "0x6B12A621",
+    "size_of_image": "0x3A68000",
+    "entry_point_rva": "0x21ECD14",
+    "rdata_rva": "0x23FD000",
+    "rdata_size": "0x61F10C",
+    "data_rva": "0x2A1D000",
+    "data_size": "0xE2E96C"
+  },
+  "globals_rva": {
+    "g_pGui": "0x339B5A8",
+    "g_pFrontEnd": "0x335A3B8",
+    "g_pCurrentIdler": "0x335A3D0",
+    "g_pIngameIdler": "0x335A3D8"
+  },
+  "vtables_rva": {
+    "CContainerWindow_primary": "0x2789D50",
+    "CContainerWindow_gui_object": "0x2789AD0",
+    "CButton": "0x278F378",
+    "CInstantTextBox": "0x2788DE8",
+    "CCheckBox_primary": "0x278D6A0",
+    "CCheckBox_gui_object": "0x278D420",
+    "CEditBox": "0x278D140"
+  },
+  "clausewitz": {
+    "carray_size": "0x18",
+    "carray_data_ptr": "0x08",
+    "carray_capacity": "0x10",
+    "carray_count": "0x14",
+    "cstring_size": "0x30",
+    "cstring_std_string": "0x10",
+    "std_string_buf": "0x00",
+    "std_string_size": "0x10",
+    "std_string_cap": "0x18",
+    "std_string_sso_max": 15
+  },
+  "cgui": {
+    "graphics": "0x108",
+    "root_objects_array": "0x188",
+    "focus_object": "0x1F8"
+  },
+  "cgui_graphics": {
+    "logical_width": "0x28",
+    "logical_height": "0x2C",
+    "scale_x": "0x84",
+    "scale_y": "0x88",
+    "viewport_height": "0x2F0",
+    "viewport_width": "0x2F4",
+    "viewport_offset_x": "0x300",
+    "viewport_offset_y": "0x304",
+    "zorder_primary_array": "0x360",
+    "zorder_secondary_array": "0x378"
+  },
+  "cgraphics_object": {
+    "raw_x": "0x68",
+    "raw_y": "0x6C",
+    "owner_gui_object": "0x98",
+    "sprite_scale": "0xC4",
+    "ref_width": "0xD4",
+    "ref_height": "0xD6",
+    "size_width": "0x10C",
+    "size_height": "0x110",
+    "sprite_type_ptr": "0x160",
+    "bitmap_text_width": "0x1C0",
+    "bitmap_text_height": "0x1C4"
+  },
+  "csprite_type": {
+    "num_frames": "0xE0",
+    "tex_width": "0xF0",
+    "tex_height": "0xF4",
+    "is_vertical_frames": "0x139",
+    "crop_flag_b": "0x178",
+    "crop_x1": "0x17C",
+    "crop_y1": "0x180",
+    "crop_flag_a": "0x184",
+    "crop_x2": "0x188",
+    "crop_y2": "0x18C"
+  },
+  "cgui_object": {
+    "vtable": "0x00",
+    "always_transparent": "0x08",
+    "visible": "0x09",
+    "locked": "0x12",
+    "enabled": "0x15",
+    "type_ptr": "0x38",
+    "gui_ptr": "0x40"
+  },
+  "ccontainer_window": {
+    "size": "0xC10",
+    "gui_object_offset": "0x38",
+    "gui_ptr": "0xB10",
+    "type_ptr": "0xB18",
+    "type_name_cstring": "0x68",
+    "unified_children_array": "0xB28",
+    "graphics_node": "0xB50",
+    "parent_size_ref": "0xB60",
+    "collections": {
+      "buttonType": { "objects": "0x660", "names": "0x678", "kind": "button" },
+      "iconType": { "objects": "0x690", "names": "0x6A8", "kind": "icon" },
+      "textBoxType": { "objects": "0x6C0", "names": "0x6D8", "kind": "text" },
+      "instantTextBoxType": { "objects": "0x6F0", "names": "0x708", "kind": "text" },
+      "overlappingElementsBoxType": { "objects": "0x720", "names": "0x738", "kind": "container" },
+      "editBoxType": { "objects": "0x750", "names": "0x768", "kind": "editbox" },
+      "checkboxType": { "objects": "0x780", "names": "0x798", "kind": "checkbox" },
+      "listboxType": { "objects": "0x7B0", "names": "0x7C8", "kind": "list" },
+      "smoothListboxType": { "objects": "0x7E0", "names": "0x7F8", "kind": "list" },
+      "scrollbarType": { "objects": "0x810", "names": "0x828", "kind": "scrollbar" },
+      "spinnerType": { "objects": "0x840", "names": "0x858", "kind": "spinner" },
+      "containerWindowType": { "objects": "0x870", "names": "0x888", "kind": "container" },
+      "gridBoxType": { "objects": "0x8A0", "names": "0x8B8", "kind": "list" },
+      "extendedScrollbarType": { "objects": "0x8D8", "names": "0x8F0", "kind": "scrollbar" },
+      "dropDownBoxType": { "objects": "0x908", "names": "0x920", "kind": "dropdown" }
+    }
+  },
+  "widgets": {
+    "button": {
+      "gui_object_offset": "0x00",
+      "state": "0x11C",
+      "disabled_state_value": 3,
+      "graphics_node": "0x190",
+      "text_cstring": "0x258"
+    },
+    "instant_text_box": {
+      "gui_object_offset": "0x00",
+      "graphics_node": "0x128",
+      "text_cstring": "0x158",
+      "alt_text_flag": "0x188",
+      "alt_text_std_string": "0x1A0"
+    },
+    "checkbox": {
+      "gui_object_offset": "0x08",
+      "state": "0x118",
+      "checked_state_value": 2,
+      "graphics_node": "0x128",
+      "text_cstring": "0x160"
+    },
+    "edit_box": {
+      "gui_object_offset": "0x00",
+      "utf32_text_string": "0x110",
+      "utf32_sso_max": 3,
+      "graphics_node": "0x210",
+      "width": "0x2A0",
+      "height": "0x2A4",
+      "read_only": "0x2A9"
+    },
+    "spinner": {
+      "gui_object_offset": "0x00",
+      "prev_button": "0x150",
+      "next_button": "0x228"
+    }
+  },
+  "cfrontend": {
+    "views_array": "0x748",
+    "views_data_ptr": "0x750",
+    "views_capacity": "0x758",
+    "views_count": "0x75C",
+    "view_container_window": "0x78",
+    "known_view_indices": {
+      "0": "frontendgui",
+      "12": "settings_view"
+    }
+  },
+  "limits": {
+    "max_array_count": 512,
+    "max_string_len": 1024,
+    "max_tree_depth": 12,
+    "max_widgets_per_window": 512,
+    "max_zorder_count": 2048
+  }
+}

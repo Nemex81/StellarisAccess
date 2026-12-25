@@ -1,0 +1,87 @@
+"""Architectural contract tests for Phase 1 (AST purity, schema, read-only, encoding)."""
+
+from __future__ import annotations
+
+import ast
+import json
+from pathlib import Path
+import unittest
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_CORE_DIR = _REPO_ROOT / "addon" / "appModules" / "stellaris_core"
+_PLATFORM_DIR = _REPO_ROOT / "addon" / "appModules" / "stellaris_platform"
+_TOOLS_DIR = _REPO_ROOT / "tools"
+_TESTS_DIR = _REPO_ROOT / "tests"
+
+_FORBIDDEN_CORE_IMPORTS = (
+    "ctypes",
+    "win32",
+    "wx",
+    "api",
+    "ui",
+    "speech",
+    "nvda",
+    "globalVars",
+    "appModuleHandler",
+    "stellaris_platform",
+)
+
+
+class TestPhase1Contracts(unittest.TestCase):
+    def test_stellaris_core_ast_purity(self) -> None:
+        py_files = sorted(_CORE_DIR.glob("*.py"))
+        self.assertGreaterEqual(len(py_files), 3)
+        for path in py_files:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        for bad in _FORBIDDEN_CORE_IMPORTS:
+                            self.assertFalse(
+                                alias.name == bad or alias.name.startswith(f"{bad}."),
+                                f"Forbidden import {alias.name} in {path}",
+                            )
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    for bad in _FORBIDDEN_CORE_IMPORTS:
+                        self.assertFalse(
+                            node.module == bad or node.module.startswith(f"{bad}."),
+                            f"Forbidden from-import {node.module} in {path}",
+                        )
+
+    def test_oldgui_schema_single_source_of_truth(self) -> None:
+        schema_path = _PLATFORM_DIR / "oldgui_schema.json"
+        data = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["process_name"], "stellaris.exe")
+        self.assertEqual(data["game_version"], "4.6.2")
+        self.assertEqual(data["pe"]["time_date_stamp"], "0x6B12A621")
+        self.assertEqual(data["pe"]["size_of_image"], "0x3A68000")
+        self.assertEqual(data["globals_rva"]["g_pGui"], "0x339B5A8")
+        self.assertEqual(data["globals_rva"]["g_pFrontEnd"], "0x335A3B8")
+        self.assertEqual(data["widgets"]["checkbox"]["gui_object_offset"], "0x08")
+        self.assertEqual(data["ccontainer_window"]["gui_object_offset"], "0x38")
+
+    def test_win32_backend_is_strictly_read_only_memory(self) -> None:
+        backend_path = _PLATFORM_DIR / "win32_memory_backend.py"
+        text = backend_path.read_text(encoding="utf-8")
+        for forbidden in ("WriteProcessMemory", "PROCESS_VM_WRITE", "PROCESS_ALL_ACCESS", "VirtualProtectEx"):
+            self.assertNotIn(forbidden, text, f"Forbidden write API token {forbidden}")
+
+    def test_new_files_utf8_no_bom_and_crlf(self) -> None:
+        targets = (
+            list(_CORE_DIR.glob("*.py"))
+            + list(_PLATFORM_DIR.glob("*.py"))
+            + list(_PLATFORM_DIR.glob("*.json"))
+            + list(_TOOLS_DIR.glob("*.py"))
+            + list(_TESTS_DIR.glob("*.py"))
+        )
+        self.assertGreater(len(targets), 8)
+        for path in targets:
+            raw = path.read_bytes()
+            self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), f"BOM found in {path}")
+            # Normalize check: no bare LF outside CRLF pairs
+            bare_lf = raw.replace(b"\r\n", b"").find(b"\n")
+            self.assertEqual(bare_lf, -1, f"Non-CRLF line ending found in {path}")
+
+
+if __name__ == "__main__":
+    unittest.main()
