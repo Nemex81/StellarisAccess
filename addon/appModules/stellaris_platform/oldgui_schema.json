@@ -156,6 +156,11 @@
       "gui_object_offset": "0x00",
       "prev_button": "0x150",
       "next_button": "0x228"
+    },
+    "scrollbar": {
+      "gui_object_offset": "0x00",
+      "value_float": "0x13C",
+      "thumb_button": "0x320"
     }
   },
   "cfrontend": {

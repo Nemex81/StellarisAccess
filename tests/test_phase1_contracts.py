@@ -20,17 +20,20 @@ _FORBIDDEN_CORE_IMPORTS = (
     "api",
     "ui",
     "speech",
+    "braille",
+    "tones",
     "nvda",
     "globalVars",
     "appModuleHandler",
+    "scriptHandler",
     "stellaris_platform",
 )
 
 
 class TestPhase1Contracts(unittest.TestCase):
     def test_stellaris_core_ast_purity(self) -> None:
-        py_files = sorted(_CORE_DIR.glob("*.py"))
-        self.assertGreaterEqual(len(py_files), 3)
+        py_files = sorted(_CORE_DIR.rglob("*.py"))
+        self.assertGreaterEqual(len(py_files), 8)
         for path in py_files:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             for node in ast.walk(tree):
@@ -68,19 +71,33 @@ class TestPhase1Contracts(unittest.TestCase):
 
     def test_new_files_utf8_no_bom_and_crlf(self) -> None:
         targets = (
-            list(_CORE_DIR.glob("*.py"))
-            + list(_PLATFORM_DIR.glob("*.py"))
-            + list(_PLATFORM_DIR.glob("*.json"))
+            list(_CORE_DIR.rglob("*.py"))
+            + list(_PLATFORM_DIR.rglob("*.py"))
+            + list(_PLATFORM_DIR.rglob("*.json"))
+            + [_REPO_ROOT / "addon" / "appModules" / "stellaris.py"]
+            + [_REPO_ROOT / "addon" / "manifest.ini"]
+            + list((_REPO_ROOT / "scripts").glob("*.ps1"))
             + list(_TOOLS_DIR.glob("*.py"))
             + list(_TESTS_DIR.glob("*.py"))
         )
-        self.assertGreater(len(targets), 8)
+        self.assertGreater(len(targets), 18)
         for path in targets:
             raw = path.read_bytes()
             self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), f"BOM found in {path}")
-            # Normalize check: no bare LF outside CRLF pairs
             bare_lf = raw.replace(b"\r\n", b"").find(b"\n")
             self.assertEqual(bare_lf, -1, f"Non-CRLF line ending found in {path}")
+
+    def test_appmodule_router_line_budget(self) -> None:
+        router = _REPO_ROOT / "addon" / "appModules" / "stellaris.py"
+        lines = router.read_text(encoding="utf-8").splitlines()
+        self.assertLessEqual(len(lines), 250, f"Router exceeded 250 lines: {len(lines)}")
+
+    def test_manifest_and_scripts_present(self) -> None:
+        self.assertTrue((_REPO_ROOT / "addon" / "manifest.ini").is_file())
+        self.assertTrue((_REPO_ROOT / "addon" / "doc" / "it" / "readme.html").is_file())
+        self.assertTrue((_REPO_ROOT / "addon" / "doc" / "en" / "readme.html").is_file())
+        self.assertTrue((_REPO_ROOT / "scripts" / "deploy_nvda_addon.ps1").is_file())
+        self.assertTrue((_REPO_ROOT / "scripts" / "build_nvda_addon_package.ps1").is_file())
 
 
 if __name__ == "__main__":

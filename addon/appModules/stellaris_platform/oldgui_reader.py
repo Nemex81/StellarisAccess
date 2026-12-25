@@ -25,6 +25,7 @@ from .oldgui_structures import (
     read_carray_cstrings,
     read_carray_ptrs,
     read_cstring,
+    read_f32,
     read_graphics_node_raw,
     read_i32,
     read_sprite_size,
@@ -341,6 +342,30 @@ class OldGuiMemoryProvider:
                     centered_cartesian=True,
                 )
 
+        elif kind == WidgetKind.SCROLLBAR:
+            sb_cfg = widgets_cfg.get("scrollbar", {})
+            if "value_float" in sb_cfg:
+                val = read_f32(self._reader, widget_ptr + parse_int(sb_cfg["value_float"]))
+                if val is not None and 0.0 <= val <= 1000.0:
+                    text = str(int(round(val)))
+            if "thumb_button" in sb_cfg:
+                thumb_ptr = read_u64(self._reader, widget_ptr + parse_int(sb_cfg["thumb_button"]))
+                if thumb_ptr is not None and is_valid_user_ptr(thumb_ptr):
+                    gfx_node = read_u64(
+                        self._reader,
+                        thumb_ptr + parse_int(widgets_cfg["button"]["graphics_node"]),
+                    )
+                    if gfx_node is not None:
+                        sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
+                        rect = compute_widget_rect(
+                            self._reader,
+                            gfx_node,
+                            viewport,
+                            self._schema,
+                            override_size=sprite_size,
+                            centered_cartesian=True,
+                        )
+
         z_index = zmap.get(gui_obj_ptr, zmap.get(widget_ptr, -1))
         full_path = f"{container_path}/{widget_name}" if widget_name else container_path
         return RawWidgetNode(
@@ -457,7 +482,7 @@ class OldGuiMemoryProvider:
                 break
             kind_str = str(col_def["kind"])
             kind = _KIND_MAP.get(kind_str, WidgetKind.UNKNOWN)
-            if kind in (WidgetKind.ICON, WidgetKind.SCROLLBAR):
+            if kind == WidgetKind.ICON:
                 continue
             ptrs = read_carray_ptrs(
                 self._reader, win_ptr + parse_int(col_def["objects"]), self._schema
@@ -472,6 +497,8 @@ class OldGuiMemoryProvider:
                 child_ptr = ptrs[idx]
                 child_name = names[idx]
                 if not is_valid_user_ptr(child_ptr):
+                    continue
+                if kind == WidgetKind.SCROLLBAR and not child_name.lower().endswith("_slider"):
                     continue
                 if col_name == "containerWindowType":
                     child_path = f"{container_path}/{child_name}" if child_name else container_path

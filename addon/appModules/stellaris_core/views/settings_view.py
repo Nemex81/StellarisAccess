@@ -1,0 +1,372 @@
+"""Virtualized view builder for Stellaris settings_view (all 5 tabs)."""
+
+from __future__ import annotations
+
+from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from .models import VirtualItem, VirtualItemKind, VirtualView
+
+_TAB_ORDER = (
+    "video_button",
+    "audio_button",
+    "gameplay_button",
+    "message_tab_button",
+    "accessibility_button",
+)
+
+_ACTION_ORDER = ("applybutton", "resetbutton", "backbutton")
+
+_SPINNER_TAB_LABELS = {
+    "settings_video": "Grafica",
+    "settings_gameplay": "Gioco",
+    "settings_accessibility": "Accessibilità",
+}
+
+# Known mismatches between *_label, *_value, and *_spinner stems in settings_view.gui.
+_VALUE_ALIASES: dict[str, tuple[str, ...]] = {
+    "stt_shortcut": ("use_stt_shortcut", "stt_shortcut"),
+    "portrait_substitution_mode": ("portrait_substitution_mode", "portrait_substitution"),
+    "guiscale": ("guiscale", "gui_scale"),
+}
+
+_SPINNER_ALIASES: dict[str, tuple[str, ...]] = {
+    "guiscale": ("gui_scale", "guiscale"),
+    "stt_shortcut": ("use_stt_shortcut", "stt_shortcut"),
+    "portrait_substitution_mode": ("portrait_substitution", "portrait_substitution_mode"),
+}
+
+
+def _stem(name: str, suffix: str) -> str:
+    low = name.lower()
+    if low.endswith(suffix):
+        return low[: -len(suffix)]
+    return low
+
+
+def _lookup_first(mapping: dict[str, RawWidgetNode], keys: tuple[str, ...]) -> RawWidgetNode | None:
+    for key in keys:
+        if key in mapping:
+            return mapping[key]
+    return None
+
+
+def _build_option_tab_items(
+    sub_name: str,
+    widgets: list[RawWidgetNode],
+) -> list[VirtualItem]:
+    labels: list[tuple[str, RawWidgetNode]] = []
+    values: dict[str, RawWidgetNode] = {}
+    spinners: dict[str, RawWidgetNode] = {}
+    spinner_prev: dict[str, RawWidgetNode] = {}
+    spinner_next: dict[str, RawWidgetNode] = {}
+    sliders: dict[str, RawWidgetNode] = {}
+    editboxes: list[RawWidgetNode] = []
+
+    for w in widgets:
+        low = w.name.lower()
+        if w.kind == WidgetKind.TEXT and low.endswith("_label"):
+            labels.append((_stem(low, "_label"), w))
+        elif w.kind == WidgetKind.TEXT and low.endswith("_value"):
+            values[_stem(low, "_value")] = w
+        elif w.kind == WidgetKind.SPINNER and low.endswith("_spinner"):
+            spinners[_stem(low, "_spinner")] = w
+        elif w.kind == WidgetKind.BUTTON and low.endswith("_spinner_prev"):
+            spinner_prev[_stem(low, "_spinner_prev")] = w
+        elif w.kind == WidgetKind.BUTTON and low.endswith("_spinner_next"):
+            spinner_next[_stem(low, "_spinner_next")] = w
+        elif w.kind == WidgetKind.SCROLLBAR and low.endswith("_slider"):
+            sliders[_stem(low, "_slider")] = w
+        elif w.kind == WidgetKind.EDITBOX:
+            editboxes.append(w)
+
+    items: list[VirtualItem] = []
+    label_map = dict(labels)
+
+    for stem, label_node in labels:
+        # 1. Audio sliders (settings_audio)
+        if sub_name == "settings_audio":
+            sb = sliders.get(stem)
+            items.append(
+                VirtualItem(
+                    item_id=f"{sub_name}:{stem}",
+                    label=label_node.text or stem,
+                    value=sb.text if sb is not None else "",
+                    kind=VirtualItemKind.SLIDER,
+                    enabled=bool(sb.enabled) if sb is not None else True,
+                    checked=None,
+                    focused=bool(sb.focused) if sb is not None else False,
+                    section="Opzioni",
+                    target_point=(
+                        sb.rect.client_center
+                        if (sb is not None and sb.rect is not None)
+                        else None
+                    ),
+                    raw_path=sb.container_path if sb is not None else label_node.container_path,
+                )
+            )
+            continue
+
+        # 2. Match spinner + value + label
+        val_keys = _VALUE_ALIASES.get(stem, (stem,))
+        sp_keys = _SPINNER_ALIASES.get(stem, (stem,))
+        val_node = _lookup_first(values, val_keys)
+        prev_btn = _lookup_first(spinner_prev, sp_keys)
+        next_btn = _lookup_first(spinner_next, sp_keys)
+        sp_node = _lookup_first(spinners, sp_keys)
+
+        if sp_node is not None or prev_btn is not None or next_btn is not None:
+            prev_en = bool(prev_btn.enabled and not prev_btn.covered) if prev_btn is not None else False
+            next_en = bool(next_btn.enabled and not next_btn.covered) if next_btn is not None else False
+            items.append(
+                VirtualItem(
+                    item_id=f"{sub_name}:{stem}",
+                    label=label_node.text or stem,
+                    value=val_node.text if val_node is not None else "",
+                    kind=VirtualItemKind.SPIN_OPTION,
+                    enabled=(prev_en or next_en),
+                    checked=None,
+                    focused=False,
+                    section="Opzioni",
+                    target_point=(
+                        next_btn.rect.client_center
+                        if (next_btn is not None and next_btn.rect is not None)
+                        else None
+                    ),
+                    prev_point=(
+                        prev_btn.rect.client_center
+                        if (prev_btn is not None and prev_btn.rect is not None)
+                        else None
+                    ),
+                    next_point=(
+                        next_btn.rect.client_center
+                        if (next_btn is not None and next_btn.rect is not None)
+                        else None
+                    ),
+                    prev_enabled=prev_en,
+                    next_enabled=next_en,
+                    raw_path=sp_node.container_path if sp_node is not None else label_node.container_path,
+                )
+            )
+            continue
+
+        # 3. Skip label if it pairs directly with an editbox emitted below
+        if any(e.name.lower().startswith(stem) for e in editboxes):
+            continue
+
+        # 4. Standalone label (e.g. Hyperlane Opacity / Mouse Wheel Speed sliders)
+        items.append(
+            VirtualItem(
+                item_id=f"{sub_name}:{stem}",
+                label=label_node.text or stem,
+                value=val_node.text if val_node is not None else "",
+                kind=VirtualItemKind.SLIDER if sub_name in ("settings_video", "settings_gameplay") else VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section="Opzioni",
+                target_point=(
+                    label_node.rect.client_center if label_node.rect is not None else None
+                ),
+                raw_path=label_node.container_path,
+            )
+        )
+
+    for edit in editboxes:
+        stem = _stem(edit.name.lower(), "_value")
+        lbl = label_map.get(stem)
+        items.append(
+            VirtualItem(
+                item_id=f"{sub_name}:{edit.name.lower()}",
+                label=(lbl.text if lbl is not None and lbl.text else edit.name),
+                value=edit.text,
+                kind=VirtualItemKind.EDITBOX,
+                enabled=bool(edit.enabled and not edit.covered),
+                checked=None,
+                focused=bool(edit.focused),
+                section="Opzioni",
+                target_point=edit.rect.client_center if edit.rect is not None else None,
+                raw_path=edit.container_path,
+            )
+        )
+
+    return items
+
+
+def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]:
+    items: list[VirtualItem] = []
+    by_name = {w.name.lower(): w for w in widgets}
+
+    for key in ("messages_sub_tab", "alerts_sub_tab", "reset_message_settings_button"):
+        w = by_name.get(key)
+        if w is not None:
+            items.append(
+                VirtualItem(
+                    item_id=f"settings_messages:{key}",
+                    label=w.text or key,
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(w.enabled and not w.covered),
+                    checked=None,
+                    focused=bool(w.focused),
+                    section="Opzioni",
+                    target_point=w.rect.client_center if w.rect is not None else None,
+                    raw_path=w.container_path,
+                )
+            )
+
+    chk = by_name.get("auto_unpause_value")
+    chk_lbl = by_name.get("auto_unpause_label")
+    if chk is not None:
+        items.append(
+            VirtualItem(
+                item_id="settings_messages:auto_unpause_value",
+                label=(chk_lbl.text if chk_lbl is not None and chk_lbl.text else "Auto-Unpause"),
+                value="",
+                kind=VirtualItemKind.CHECKBOX,
+                enabled=bool(chk.enabled and not chk.covered),
+                checked=chk.checked,
+                focused=bool(chk.focused),
+                section="Opzioni",
+                target_point=chk.rect.client_center if chk.rect is not None else None,
+                raw_path=chk.container_path,
+            )
+        )
+
+    edit = by_name.get("search_box")
+    if edit is not None:
+        items.append(
+            VirtualItem(
+                item_id="settings_messages:search_box",
+                label="Cerca",
+                value=edit.text,
+                kind=VirtualItemKind.EDITBOX,
+                enabled=bool(edit.enabled and not edit.covered),
+                checked=None,
+                focused=bool(edit.focused),
+                section="Opzioni",
+                target_point=edit.rect.client_center if edit.rect is not None else None,
+                raw_path=edit.container_path,
+            )
+        )
+
+    for w in widgets:
+        low = w.name.lower()
+        if w.kind == WidgetKind.BUTTON and low.startswith("filter_") and low.endswith("_button"):
+            items.append(
+                VirtualItem(
+                    item_id=f"settings_messages:{low}",
+                    label=w.text or low,
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(w.enabled and not w.covered),
+                    checked=None,
+                    focused=bool(w.focused),
+                    section="Opzioni",
+                    target_point=w.rect.client_center if w.rect is not None else None,
+                    raw_path=w.container_path,
+                )
+            )
+    return items
+
+
+def build_settings_view(
+    snapshot: ProbeSnapshot,
+    window: WindowSnapshot | None = None,
+) -> VirtualView:
+    """Build a structured virtual view over Stellaris settings_view (all 5 tabs)."""
+    win = window if window is not None else snapshot.active_window()
+    if win is None:
+        return VirtualView(
+            view_id="settings_view",
+            title="Impostazioni",
+            subtitle="",
+            sections=(),
+            items=(),
+            escape_closes=True,
+        )
+
+    visible_widgets = [w for w in win.widgets if w.visible]
+    by_name = {w.name.lower(): w for w in visible_widgets}
+
+    items: list[VirtualItem] = []
+
+    # 1. Tabs section (stable container button names, language-independent)
+    tab_nodes: list[tuple[int, VirtualItem]] = []
+    for idx, tab_name in enumerate(_TAB_ORDER):
+        w = by_name.get(tab_name)
+        if w is None:
+            continue
+        center = w.rect.client_center if w.rect is not None else None
+        sort_x = center.x if center is not None else idx
+        tab_nodes.append(
+            (
+                sort_x,
+                VirtualItem(
+                    item_id=f"tab:{tab_name}",
+                    label=w.text or tab_name,
+                    value="",
+                    kind=VirtualItemKind.TAB,
+                    enabled=bool(w.enabled and not w.covered),
+                    checked=None,
+                    focused=bool(w.focused),
+                    section="Schede",
+                    target_point=center,
+                    raw_path=w.container_path,
+                ),
+            )
+        )
+    tab_nodes.sort(key=lambda pair: pair[0])
+    items.extend(item for _, item in tab_nodes)
+
+    # 2. Active tab options
+    active_sub = ""
+    for sub in ("settings_video", "settings_audio", "settings_gameplay", "settings_messages", "settings_accessibility"):
+        sub_widgets = [w for w in visible_widgets if f"/{sub}/" in w.container_path.lower()]
+        if sub_widgets:
+            active_sub = sub
+            if sub == "settings_messages":
+                items.extend(_build_messages_tab_items(sub_widgets))
+            else:
+                items.extend(_build_option_tab_items(sub, sub_widgets))
+            break
+
+    # 3. Bottom action buttons
+    for act_name in _ACTION_ORDER:
+        w = by_name.get(act_name)
+        if w is None:
+            continue
+        items.append(
+            VirtualItem(
+                item_id=f"action:{act_name}",
+                label=w.text or act_name,
+                value="",
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(w.enabled and not w.covered),
+                checked=None,
+                focused=bool(w.focused),
+                section="Azioni",
+                target_point=w.rect.client_center if w.rect is not None else None,
+                raw_path=w.container_path,
+            )
+        )
+
+    subtitle = _SPINNER_TAB_LABELS.get(active_sub, "")
+    if active_sub == "settings_audio":
+        subtitle = "Audio"
+    elif active_sub == "settings_messages":
+        subtitle = "Messaggi e Avvisi"
+
+    ordered_sections: list[str] = []
+    for item in items:
+        if item.section not in ordered_sections:
+            ordered_sections.append(item.section)
+
+    title_node = by_name.get("load_label")
+    title = title_node.text if (title_node is not None and title_node.text) else "Impostazioni"
+    return VirtualView(
+        view_id="settings_view",
+        title=title,
+        subtitle=subtitle,
+        sections=tuple(ordered_sections),
+        items=tuple(items),
+        escape_closes=True,
+    )

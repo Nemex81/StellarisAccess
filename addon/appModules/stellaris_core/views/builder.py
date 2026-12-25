@@ -1,0 +1,68 @@
+"""Dispatcher mapping ProbeSnapshot active windows to virtual views."""
+
+from __future__ import annotations
+
+from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
+from .frontend_view import build_frontend_view
+from .models import VirtualItem, VirtualItemKind, VirtualView
+from .settings_view import build_settings_view
+
+
+def _build_generic_view(win: WindowSnapshot) -> VirtualView:
+    items: list[VirtualItem] = []
+    for idx, w in enumerate(win.widgets):
+        if not w.visible or w.covered:
+            continue
+        if w.kind == WidgetKind.BUTTON and w.text:
+            items.append(
+                VirtualItem(
+                    item_id=f"{win.name}:{idx}:{w.name}",
+                    label=w.text,
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=w.enabled,
+                    checked=None,
+                    focused=w.focused,
+                    section="Controlli",
+                    target_point=w.rect.client_center if w.rect is not None else None,
+                    raw_path=w.container_path,
+                )
+            )
+        elif w.kind == WidgetKind.TEXT and w.text:
+            items.append(
+                VirtualItem(
+                    item_id=f"{win.name}:{idx}:{w.name}",
+                    label=w.text,
+                    value="",
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section="Controlli",
+                    target_point=None,
+                    raw_path=w.container_path,
+                )
+            )
+    sections = ("Controlli",) if items else ()
+    return VirtualView(
+        view_id=win.name or "generic",
+        title=win.name or "Finestra",
+        subtitle="",
+        sections=sections,
+        items=tuple(items),
+        escape_closes=True,
+    )
+
+
+def build_virtual_view(snapshot: ProbeSnapshot) -> VirtualView | None:
+    """Return the virtualized view matching the active window, or None if unavailable."""
+    if snapshot.status != ProviderStatus.READY:
+        return None
+    active = snapshot.active_window()
+    if active is None:
+        return None
+    if active.name == "frontendgui" or active.source == "frontendgui":
+        return build_frontend_view(snapshot, active)
+    if active.name == "settings_view" or active.source == "settings_view":
+        return build_settings_view(snapshot, active)
+    return _build_generic_view(active)
