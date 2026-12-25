@@ -257,12 +257,17 @@ class AccessibilityController:
             self._adjust_spinner(1)
             return
         if item.target_point is None:
+            self._log(f"activate skip no_target: item={item.item_id} label={item.label!r}")
             self._speech.say(
                 f"Coordinate non disponibili per {item.label}.",
                 priority=SpeechPriority.USER_ACTION,
             )
             return
         ok, reason = self._executor.click_client(item.target_point.x, item.target_point.y)
+        self._log(
+            f"activate item={item.item_id} kind={item.kind.value} "
+            f"pt=({item.target_point.x},{item.target_point.y}) ok={ok} reason={reason}"
+        )
         if not ok:
             self._speech.say(
                 f"Attivazione rifiutata: {reason}.",
@@ -284,8 +289,20 @@ class AccessibilityController:
         if view is None or not view.escape_closes:
             return False
         before_id = view.view_id
-        # Prefer explicit Back/Cancel button on views where raw ESC is ignored by Stellaris (e.g. game_setup).
-        if before_id in ("game_setup", "loadgame_view"):
+        # Prefer explicit action:backbutton first, then safe Back/Cancel/Resume labels (never Apply/Save).
+        back_keywords = ("torna al menu", "indietro", "annulla", "riprendi", "back", "cancel", "resume")
+        back_item = next(
+            (
+                i
+                for i in view.items
+                if i.kind == VirtualItemKind.BUTTON
+                and i.enabled
+                and i.target_point is not None
+                and i.item_id == "action:backbutton"
+            ),
+            None,
+        )
+        if back_item is None:
             back_item = next(
                 (
                     i
@@ -293,18 +310,27 @@ class AccessibilityController:
                     if i.kind == VirtualItemKind.BUTTON
                     and i.enabled
                     and i.target_point is not None
-                    and any(k in i.label.lower() for k in ("torna al menu", "indietro", "annulla", "back", "cancel"))
+                    and i.item_id != "action:applybutton"
+                    and (
+                        i.label.strip().lower() in ("chiudi", "close")
+                        or any(k in i.label.lower() for k in back_keywords)
+                    )
                 ),
                 None,
             )
-            if back_item is not None and back_item.target_point is not None:
-                ok, reason = self._executor.click_client(back_item.target_point.x, back_item.target_point.y)
-                if not ok:
-                    self._speech.say(f"Impossibile tornare indietro: {reason}.", priority=SpeechPriority.USER_ACTION)
-                    return True
-                self.poll_once()
+        if back_item is not None and back_item.target_point is not None:
+            ok, reason = self._executor.click_client(back_item.target_point.x, back_item.target_point.y)
+            self._log(
+                f"go_back click view={before_id} item={back_item.item_id} "
+                f"pt=({back_item.target_point.x},{back_item.target_point.y}) ok={ok} reason={reason}"
+            )
+            if not ok:
+                self._speech.say(f"Impossibile tornare indietro: {reason}.", priority=SpeechPriority.USER_ACTION)
                 return True
+            self.poll_once()
+            return True
         ok, reason = self._executor.send_escape()
+        self._log(f"go_back escape view={before_id} ok={ok} reason={reason}")
         if not ok:
             self._speech.say(
                 f"Impossibile inviare Escape: {reason}.",

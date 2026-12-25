@@ -4,20 +4,28 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes as wt
+import time
 from typing import Any, Protocol
 
 __all__ = (
+    "INPUT_KEYBOARD",
+    "INPUT_MOUSE",
     "INVALID_HANDLE_VALUE",
+    "KEYEVENTF_KEYUP",
     "LIST_MODULES_ALL",
     "PROCESS_QUERY_INFORMATION",
     "PROCESS_VM_READ",
     "TH32CS_SNAPPROCESS",
     "MemoryReader",
     "Win32MemoryBackend",
+    "_INPUT",
+    "_KEYBDINPUT",
+    "_MOUSEINPUT",
     "find_process_hwnd",
     "find_stellaris_pid",
     "get_client_origin_screen",
     "get_client_rect_size",
+    "is_valid_process_hwnd",
     "send_single_left_click",
 )
 
@@ -27,9 +35,24 @@ TH32CS_SNAPPROCESS = 0x00000002
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 LIST_MODULES_ALL = 0x03
 STILL_ACTIVE = 259
+SM_CXSCREEN = 0
+SM_CYSCREEN = 1
+SM_XVIRTUALSCREEN = 76
+SM_YVIRTUALSCREEN = 77
+SM_CXVIRTUALSCREEN = 78
+SM_CYVIRTUALSCREEN = 79
 INPUT_MOUSE = 0
+INPUT_KEYBOARD = 1
+MOUSEEVENTF_MOVE = 0x0001
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
+MOUSEEVENTF_VIRTUALDESK = 0x4000
+MOUSEEVENTF_ABSOLUTE = 0x8000
+KEYEVENTF_KEYUP = 0x0002
+WM_MOUSEMOVE = 0x0200
+WM_LBUTTONDOWN = 0x0201
+WM_LBUTTONUP = 0x0202
+MK_LBUTTON = 0x0001
 MIN_USER_ADDR = 0x10000
 MAX_USER_ADDR = 0x7FFFFFFFFFFF
 MAX_READ_SIZE = 32 * 1024 * 1024
@@ -75,8 +98,30 @@ class _MOUSEINPUT(ctypes.Structure):
     ]
 
 
+class _KEYBDINPUT(ctypes.Structure):
+    _fields_ = [
+        ("wVk", wt.WORD),
+        ("wScan", wt.WORD),
+        ("dwFlags", wt.DWORD),
+        ("time", wt.DWORD),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class _HARDWAREINPUT(ctypes.Structure):
+    _fields_ = [
+        ("uMsg", wt.DWORD),
+        ("wParamL", wt.WORD),
+        ("wParamH", wt.WORD),
+    ]
+
+
 class _INPUT_UNION(ctypes.Union):
-    _fields_ = [("mi", _MOUSEINPUT)]
+    _fields_ = [
+        ("mi", _MOUSEINPUT),
+        ("ki", _KEYBDINPUT),
+        ("hi", _HARDWAREINPUT),
+    ]
 
 
 class _INPUT(ctypes.Structure):
@@ -167,6 +212,10 @@ def _setup_win32() -> tuple[Any, Any, Any]:
     u32.AttachThreadInput.restype = wt.BOOL
     u32.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
     u32.SetCursorPos.restype = wt.BOOL
+    u32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    u32.GetSystemMetrics.restype = ctypes.c_int
+    u32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+    u32.PostMessageW.restype = wt.BOOL
     u32.SendInput.argtypes = [wt.UINT, ctypes.POINTER(_INPUT), ctypes.c_int]
     u32.SendInput.restype = wt.UINT
     k32.GetCurrentThreadId.argtypes = []
@@ -276,13 +325,53 @@ def _focus_window_strict(hwnd: int) -> bool:
     return _U32.GetForegroundWindow() == hwnd
 
 
+def is_valid_process_hwnd(hwnd: int, expected_pid: int | None = None) -> bool:
+    """Return True if hwnd is a visible window with game-sized client area matching PID."""
+    if not hwnd or not _U32.IsWindow(hwnd) or not _U32.IsWindowVisible(hwnd):
+        return False
+    if expected_pid is not None and expected_pid > 0:
+        proc_id = wt.DWORD()
+        _U32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+        if int(proc_id.value) != int(expected_pid):
+            return False
+    size = get_client_rect_size(hwnd)
+    if size is None:
+        return False
+    return (size[0] * size[1]) >= 40000
+
+
+def _to_virtual_abs(screen_x: int, screen_y: int) -> tuple[int, int, int]:
+    vx = int(_U32.GetSystemMetrics(SM_XVIRTUALSCREEN))
+    vy = int(_U32.GetSystemMetrics(SM_YVIRTUALSCREEN))
+    vw = int(_U32.GetSystemMetrics(SM_CXVIRTUALSCREEN))
+    vh = int(_U32.GetSystemMetrics(SM_CYVIRTUALSCREEN))
+    if vw > 1 and vh > 1:
+        ax = int((screen_x - vx) * 65535 / max(1, vw - 1))
+        ay = int((screen_y - vy) * 65535 / max(1, vh - 1))
+        return (ax, ay, MOUSEEVENTF_VIRTUALDESK | MOUSEEVENTF_ABSOLUTE)
+    sw = max(2, int(_U32.GetSystemMetrics(SM_CXSCREEN)))
+    sh = max(2, int(_U32.GetSystemMetrics(SM_CYSCREEN)))
+    return (int(screen_x * 65535 / (sw - 1)), int(screen_y * 65535 / (sh - 1)), MOUSEEVENTF_ABSOLUTE)
+
+
+def _send_mouse_input(ax: int, ay: int, abs_flag: int, flags: int) -> int:
+    ev = _INPUT()
+    ev.type = INPUT_MOUSE
+    ev.union.mi = _MOUSEINPUT(ax, ay, 0, abs_flag | flags, 0, 0)
+    return int(_U32.SendInput(1, ctypes.byref(ev), ctypes.sizeof(_INPUT)))
+
+
 def send_single_left_click(
     hwnd: int,
     client_x: int,
     client_y: int,
     expected_pid: int | None = None,
+    *,
+    hover_delay_s: float = 0.045,
+    hold_delay_s: float = 0.055,
+    post_delay_s: float = 0.060,
 ) -> tuple[bool, str]:
-    """Send a single foreground left-click inside verified client coordinates."""
+    """Send a single Clausewitz-safe foreground left-click inside verified client coordinates."""
     if not hwnd or not _U32.IsWindow(hwnd) or not _U32.IsWindowVisible(hwnd):
         return (False, "target_window_unavailable")
 
@@ -314,15 +403,37 @@ def send_single_left_click(
     if not _U32.SetCursorPos(screen_x, screen_y):
         return (False, "set_cursor_pos_failed")
 
-    events = (_INPUT * 2)()
-    events[0].type = INPUT_MOUSE
-    events[0].union.mi = _MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTDOWN, 0, 0)
-    events[1].type = INPUT_MOUSE
-    events[1].union.mi = _MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTUP, 0, 0)
-    sent = int(_U32.SendInput(2, events, ctypes.sizeof(_INPUT)))
-    if sent != 2:
-        return (False, f"send_input_incomplete:{sent}")
-    return (True, f"clicked_client({client_x},{client_y})_screen({screen_x},{screen_y})")
+    ax, ay, abs_flag = _to_virtual_abs(screen_x, screen_y)
+    _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_MOVE)
+    if hover_delay_s > 0:
+        time.sleep(hover_delay_s)
+
+    sent_down = _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_LEFTDOWN)
+    if hold_delay_s > 0:
+        time.sleep(hold_delay_s)
+    sent_up = _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_LEFTUP)
+
+    if sent_down == 1 and sent_up == 1:
+        method = "sendinput"
+    elif sent_down == 0 and sent_up == 0:
+        lparam = ((int(client_y) & 0xFFFF) << 16) | (int(client_x) & 0xFFFF)
+        _U32.PostMessageW(hwnd, WM_MOUSEMOVE, 0, lparam)
+        ok_down = bool(_U32.PostMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lparam))
+        if hold_delay_s > 0:
+            time.sleep(hold_delay_s)
+        ok_up = bool(_U32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lparam))
+        if not (ok_down and ok_up):
+            return (False, f"postmessage_incomplete:{int(ok_down)}:{int(ok_up)}")
+        method = "postmessage"
+    else:
+        if sent_down == 1 and sent_up == 0:
+            lparam = ((int(client_y) & 0xFFFF) << 16) | (int(client_x) & 0xFFFF)
+            _U32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lparam)
+        return (False, f"send_input_incomplete:{sent_down}:{sent_up}")
+
+    if post_delay_s > 0:
+        time.sleep(post_delay_s)
+    return (True, f"clicked_client({client_x},{client_y})_screen({screen_x},{screen_y})_via={method}")
 
 
 class Win32MemoryBackend:

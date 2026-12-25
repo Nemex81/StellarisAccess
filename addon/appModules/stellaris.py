@@ -14,6 +14,11 @@ from NVDAObjects import NVDAObject
 from scriptHandler import script
 import wx
 
+try:
+    import keyboardHandler as _kb_handler
+except Exception:
+    _kb_handler = None
+
 from .stellaris_core.controller import AccessibilityController
 from .stellaris_core.speech_pipeline import SpeechPipeline
 from .stellaris_core.version import ADDON_VERSION
@@ -59,6 +64,11 @@ class AppModule(appModuleHandler.AppModule):
         self._executor = Win32ActionExecutor(
             pid_getter=lambda: self._backend.get_process_id() or self._pid,
             hwnd_getter=lambda: self._fg_hwnd,
+            nvda_key_sender=(
+                (lambda key: _kb_handler.KeyboardInputGesture.fromName(key).send())
+                if _kb_handler is not None
+                else None
+            ),
         )
         self._controller = AccessibilityController(
             provider=self._provider, executor=self._executor, speech=self._speech,
