@@ -94,7 +94,9 @@ class TestV022NvdaLifecycleAndAsync(unittest.TestCase):
         done_event = threading.Event()
         notified: list[tuple[bool, str]] = []
 
-        def _fake_click(hwnd: int, x: int, y: int, expected_pid=None) -> tuple[bool, str]:
+        def _fake_click(
+            hwnd: int, x: int, y: int, expected_pid=None, source_viewport=None
+        ) -> tuple[bool, str]:
             worker_tid.append(threading.get_ident())
             return (True, f"clicked({x},{y})")
 
@@ -251,6 +253,80 @@ class TestV022NvdaLifecycleAndAsync(unittest.TestCase):
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
         }
         self.assertIn("_purge_submodules", term_calls)
+
+    def test_send_single_left_click_scales_viewport_to_4k_dpi_client_rect(self) -> None:
+        import ctypes
+
+        events: list[tuple] = []
+        fake_u32 = mock.MagicMock()
+        fake_u32.IsWindow.return_value = True
+        fake_u32.IsWindowVisible.return_value = True
+
+        def _get_pid(hwnd: int, pid_ptr) -> int:
+            ctypes.cast(pid_ptr, ctypes.POINTER(ctypes.wintypes.DWORD)).contents.value = 777
+            return 1
+
+        fake_u32.GetWindowThreadProcessId.side_effect = _get_pid
+        fake_u32.GetSystemMetrics.side_effect = lambda idx: {76: 0, 77: 0, 78: 3840, 79: 2160, 0: 3840, 1: 2160}.get(idx, 0)
+        fake_u32.SetCursorPos.side_effect = lambda x, y: events.append(("cursor", x, y)) or True
+
+        def _si(count: int, ptr, cb_size: int) -> int:
+            ev = ctypes.cast(ptr, ctypes.POINTER(wmb._INPUT)).contents
+            events.append(("si", ev.union.mi.dx, ev.union.mi.dy, ev.union.mi.dwFlags))
+            return 1
+
+        fake_u32.SendInput.side_effect = _si
+        with (
+            mock.patch.object(wmb, "_U32", fake_u32),
+            mock.patch.object(wmb, "get_client_rect_size", return_value=(3840, 2160)),
+            mock.patch.object(wmb, "get_client_origin_screen", return_value=(0, 0)),
+            mock.patch.object(wmb, "_focus_window_strict", return_value=True),
+            mock.patch.object(wmb.time, "sleep"),
+        ):
+            ok, reason = wmb.send_single_left_click(
+                55, 220, 435, expected_pid=777, source_viewport=(1280, 720)
+            )
+
+        self.assertTrue(ok, reason)
+        self.assertIn("clicked_vp(220,435)_client(660,1305)_screen(660,1305)_via=sendinput", reason)
+        self.assertEqual(events[0], ("cursor", 660, 1305))
+        expected_ax = int(660 * 65535 / 3839)
+        expected_ay = int(1305 * 65535 / 2159)
+        self.assertEqual(events[1][1], expected_ax)
+        self.assertEqual(events[1][2], expected_ay)
+
+    def test_executor_forwards_viewport_getter_to_click(self) -> None:
+        ex = ae.Win32ActionExecutor(
+            pid_getter=lambda: 777,
+            hwnd_getter=lambda: 55,
+            viewport_getter=lambda: (1280, 720),
+            async_mode=False,
+        )
+        with (
+            mock.patch.object(ae, "is_valid_process_hwnd", return_value=True),
+            mock.patch.object(ae, "send_single_left_click", return_value=(True, "ok")) as m_click,
+        ):
+            ok, reason = ex.click_client(220, 435)
+        self.assertTrue(ok, reason)
+        m_click.assert_called_once_with(
+            55, 220, 435, expected_pid=777, source_viewport=(1280, 720)
+        )
+
+    def test_oldgui_reader_tracks_last_viewport_size(self) -> None:
+        from fake_oldgui_memory import build_standard_frontend_world
+        from stellaris_platform.oldgui_reader import OldGuiMemoryProvider
+
+        wb, _refs = build_standard_frontend_world(settings_visible=False)
+        provider = OldGuiMemoryProvider(wb.mem, schema=wb.schema, clock=_Clock())
+        self.assertEqual(provider.last_viewport_size(), (0, 0))
+        snap = provider.read_snapshot()
+        self.assertEqual(snap.status, ProviderStatus.READY)
+        self.assertIsNotNone(snap.viewport)
+        assert snap.viewport is not None
+        self.assertEqual(
+            provider.last_viewport_size(),
+            (snap.viewport.viewport_width, snap.viewport.viewport_height),
+        )
 
 
 if __name__ == "__main__":

@@ -35,6 +35,7 @@ class Win32ActionExecutor:
         hwnd_getter: Callable[[], int] | None = None,
         nvda_key_sender: Callable[[str], None] | None = None,
         *,
+        viewport_getter: Callable[[], tuple[int, int]] | None = None,
         async_mode: bool = False,
         notify_fn: Callable[[Callable[..., None], tuple[object, ...]], None] | None = None,
         on_action_done: Callable[[bool, str], None] | None = None,
@@ -42,6 +43,7 @@ class Win32ActionExecutor:
         self._pid_getter = pid_getter
         self._hwnd_getter = hwnd_getter
         self._nvda_key_sender = nvda_key_sender
+        self._viewport_getter = viewport_getter
         self._async_mode = bool(async_mode)
         self._notify_fn = notify_fn
         self._on_action_done = on_action_done
@@ -73,9 +75,13 @@ class Win32ActionExecutor:
         if hwnd is None:
             return (False, "target_window_unavailable")
         expected_pid = pid if pid > 0 else None
+        raw_vp = self._viewport_getter() if self._viewport_getter is not None else None
+        src_vp = raw_vp if (raw_vp is not None and raw_vp[0] > 0 and raw_vp[1] > 0) else None
         cx, cy = int(x), int(y)
         if not self._async_mode:
-            return send_single_left_click(hwnd, cx, cy, expected_pid=expected_pid)
+            return send_single_left_click(
+                hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
+            )
 
         def _worker() -> None:
             with self._lock:
@@ -84,7 +90,9 @@ class Win32ActionExecutor:
                 time.sleep(0.03)
                 if self._closed:
                     return
-                ok, reason = send_single_left_click(hwnd, cx, cy, expected_pid=expected_pid)
+                ok, reason = send_single_left_click(
+                    hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
+                )
             self._emit_done(ok, reason)
 
         threading.Thread(target=_worker, daemon=True).start()

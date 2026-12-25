@@ -60,6 +60,7 @@ class AppModule(appModuleHandler.AppModule):
         self._executor = Win32ActionExecutor(
             pid_getter=lambda: self._backend.get_process_id() or self._pid,
             hwnd_getter=lambda: self._fg_hwnd,
+            viewport_getter=self._provider.last_viewport_size,
             nvda_key_sender=(lambda key: _kb_handler.KeyboardInputGesture.fromName(key).send()) if _kb_handler else None,
             async_mode=True,
             notify_fn=lambda fn, call_args: wx.CallAfter(fn, *call_args),

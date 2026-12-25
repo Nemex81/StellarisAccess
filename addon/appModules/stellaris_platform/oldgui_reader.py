@@ -82,10 +82,16 @@ class OldGuiMemoryProvider:
         self._skip_hidden_subtrees = bool(skip_hidden_subtrees)
         self._validated_identity: tuple[int, int] | None = None
         self._last_validation_error: str = ""
+        self._last_viewport_size: tuple[int, int] = (0, 0)
+
+    def last_viewport_size(self) -> tuple[int, int]:
+        """Return (viewport_width, viewport_height) from the latest valid snapshot."""
+        return self._last_viewport_size
 
     def _invalidate_cache(self) -> None:
         self._validated_identity = None
         self._last_validation_error = ""
+        self._last_viewport_size = (0, 0)
 
     def _empty_snapshot(
         self,
@@ -906,6 +912,8 @@ class OldGuiMemoryProvider:
             if gfx_ptr is not None and is_valid_user_ptr(gfx_ptr)
             else None
         )
+        if viewport is not None and viewport.viewport_width > 0 and viewport.viewport_height > 0:
+            self._last_viewport_size = (int(viewport.viewport_width), int(viewport.viewport_height))
         focused_addr = read_u64(self._reader, gui_ptr + parse_int(cgui_cfg["focus_object"])) or 0
         zmap, ordered_z_owners = (
             self._read_zorder_map(gfx_ptr, module_base)

@@ -369,11 +369,12 @@ def send_single_left_click(
     client_y: int,
     expected_pid: int | None = None,
     *,
+    source_viewport: tuple[int, int] | None = None,
     hover_delay_s: float = 0.045,
     hold_delay_s: float = 0.055,
     post_delay_s: float = 0.060,
 ) -> tuple[bool, str]:
-    """Send a single Clausewitz-safe foreground left-click inside verified client coordinates."""
+    """Send a single Clausewitz-safe foreground left-click, scaling for Per-Monitor DPI."""
     if not hwnd or not _U32.IsWindow(hwnd) or not _U32.IsWindowVisible(hwnd):
         return (False, "target_window_unavailable")
 
@@ -387,11 +388,23 @@ def send_single_left_click(
     if size is None:
         return (False, "client_rect_unavailable")
     client_w, client_h = size
-    if not (0 <= client_x < client_w and 0 <= client_y < client_h):
-        return (
-            False,
-            f"client_point_out_of_bounds: ({client_x},{client_y}) outside ({client_w},{client_h})",
-        )
+
+    if source_viewport is not None and source_viewport[0] > 0 and source_viewport[1] > 0:
+        src_w, src_h = int(source_viewport[0]), int(source_viewport[1])
+        if not (0 <= client_x < src_w and 0 <= client_y < src_h):
+            return (
+                False,
+                f"client_point_out_of_bounds: ({client_x},{client_y}) outside ({src_w},{src_h})",
+            )
+        phys_x = max(0, min(client_w - 1, int(round(client_x * (client_w / float(src_w))))))
+        phys_y = max(0, min(client_h - 1, int(round(client_y * (client_h / float(src_h))))))
+    else:
+        if not (0 <= client_x < client_w and 0 <= client_y < client_h):
+            return (
+                False,
+                f"client_point_out_of_bounds: ({client_x},{client_y}) outside ({client_w},{client_h})",
+            )
+        phys_x, phys_y = int(client_x), int(client_y)
 
     if not _focus_window_strict(hwnd):
         return (False, "target_window_not_foreground")
@@ -399,8 +412,8 @@ def send_single_left_click(
     origin = get_client_origin_screen(hwnd)
     if origin is None:
         return (False, "client_origin_unavailable")
-    screen_x = origin[0] + int(client_x)
-    screen_y = origin[1] + int(client_y)
+    screen_x = origin[0] + phys_x
+    screen_y = origin[1] + phys_y
 
     if not _U32.SetCursorPos(screen_x, screen_y):
         return (False, "set_cursor_pos_failed")
@@ -418,7 +431,7 @@ def send_single_left_click(
     if sent_down == 1 and sent_up == 1:
         method = "sendinput"
     elif sent_down == 0 and sent_up == 0:
-        lparam = ((int(client_y) & 0xFFFF) << 16) | (int(client_x) & 0xFFFF)
+        lparam = ((phys_y & 0xFFFF) << 16) | (phys_x & 0xFFFF)
         _U32.PostMessageW(hwnd, WM_MOUSEMOVE, 0, lparam)
         ok_down = bool(_U32.PostMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lparam))
         if hold_delay_s > 0:
@@ -429,13 +442,13 @@ def send_single_left_click(
         method = "postmessage"
     else:
         if sent_down == 1 and sent_up == 0:
-            lparam = ((int(client_y) & 0xFFFF) << 16) | (int(client_x) & 0xFFFF)
+            lparam = ((phys_y & 0xFFFF) << 16) | (phys_x & 0xFFFF)
             _U32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lparam)
         return (False, f"send_input_incomplete:{sent_down}:{sent_up}")
 
     if post_delay_s > 0:
         time.sleep(post_delay_s)
-    return (True, f"clicked_client({client_x},{client_y})_screen({screen_x},{screen_y})_via={method}")
+    return (True, f"clicked_vp({client_x},{client_y})_client({phys_x},{phys_y})_screen({screen_x},{screen_y})_via={method}")
 
 
 class Win32MemoryBackend:
