@@ -11,6 +11,7 @@ from .models import ProbeSnapshot, ProviderStatus
 from .navigation import NavigationState
 from .speech_pipeline import SpeechPipeline
 from .speech_priority import SpeechPriority
+from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
 from .views.models import VirtualItemKind, VirtualView
 
@@ -23,7 +24,8 @@ HELP_TEXT_IT = (
     "Escape per chiudere le impostazioni. "
     "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
     "Numpad punto per silenzio. "
-    "NVDA Shift D per salvare diagnostica. NVDA Shift S per sospendere."
+    "NVDA Shift S per lo stato. NVDA Shift E per sospendere o riattivare. "
+    "NVDA Shift D per salvare diagnostica."
 )
 
 
@@ -60,6 +62,9 @@ class AccessibilityController:
         self._last_snapshot: ProbeSnapshot | None = None
         self._last_error_key: str = ""
         self._last_poll_ms: float = 0.0
+        self._pending_action_kind: str = ""
+        self._pending_item_id: str = ""
+        self._pending_before_val: str = ""
 
     @property
     def enabled(self) -> bool:
@@ -131,6 +136,8 @@ class AccessibilityController:
                 self._log(f"Provider non pronto: {err_key}")
             return snap
 
+        if self._last_error_key:
+            self._log(f"Provider pronto: active={snap.active_window_name or 'none'}")
         self._last_error_key = ""
         view = build_virtual_view(snap)
         if view is None:
@@ -147,6 +154,81 @@ class AccessibilityController:
             )
         return snap
 
+    def _announce_unavailable(self) -> None:
+        snap = self._last_snapshot
+        if snap is not None and snap.status == ProviderStatus.SCHEMA_MISMATCH:
+            msg = "Versione di Stellaris non compatibile con lo schema attuale. Comandi nativi preservati."
+        elif snap is not None and snap.status == ProviderStatus.DETACHED:
+            msg = "Processo Stellaris non agganciato."
+        elif snap is not None and snap.status == ProviderStatus.READ_ERROR:
+            msg = "Stellaris in caricamento o interfaccia non ancora pronta."
+        else:
+            msg = "Nessun controllo disponibile nella schermata attuale."
+        self._speech.beep(260.0, 40, volume=26)
+        self._speech.say(msg, priority=SpeechPriority.USER_ACTION)
+
+    def ensure_view_ready(self) -> bool:
+        """Return True if a view is already ready; otherwise poll and announce state."""
+        if self._nav.current_view is not None:
+            return True
+        self.poll_once()
+        if self._nav.current_view is not None:
+            return False
+        self._announce_unavailable()
+        return False
+
+    def get_status_text(self) -> str:
+        """Return a concise Italian diagnostic summary for NVDA+Shift+S."""
+        state = "attivo" if self._enabled else "sospeso"
+        snap = self._last_snapshot
+        if snap is None:
+            return f"StellarisAccess {ADDON_VERSION}, {state}. Nessuna lettura ancora eseguita."
+        status_txt = f"{snap.status.value} ({snap.reason})" if snap.reason else snap.status.value
+        view = self._nav.current_view
+        if view is not None:
+            return (
+                f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}. "
+                f"Lettore: {status_txt}. Finestra: {view.title}, {len(view.items)} voci."
+            )
+        return (
+            f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}. "
+            f"Lettore: {status_txt}. Nessuna vista attiva."
+        )
+
+    def _emit_post_action_feedback(self, kind: str, item_id: str, before_val: str) -> None:
+        view = self._nav.current_view
+        if view is None:
+            return
+        updated = self._nav.current_item()
+        if updated is None or (item_id and updated.item_id != item_id):
+            return
+        if kind == "spinner":
+            if updated.value and updated.value != before_val:
+                self._speech.say(f"{updated.label}: {updated.value}", priority=SpeechPriority.USER_ACTION)
+            else:
+                self._speech.say(f"{updated.label}: {updated.value or 'invariato'}", priority=SpeechPriority.USER_ACTION)
+        elif kind == "activate" and updated.kind == VirtualItemKind.CHECKBOX:
+            state = "selezionata" if updated.checked else "non selezionata"
+            self._speech.say(f"{updated.label}, {state}.", priority=SpeechPriority.USER_ACTION)
+
+    def on_async_action_done(self, ok: bool, reason: str) -> None:
+        """Handle completion callback from an asynchronous C-06 Win32 action."""
+        kind = self._pending_action_kind
+        item_id = self._pending_item_id
+        before_val = self._pending_before_val
+        before_view_id = self._nav.current_view.view_id if self._nav.current_view is not None else ""
+        self._pending_action_kind = ""
+        self._pending_item_id = ""
+        self._pending_before_val = ""
+        self._log(f"async_done kind={kind or 'unknown'} ok={ok} reason={reason}")
+        if not ok:
+            self._speech.say(f"Azione non eseguita: {reason}.", priority=SpeechPriority.USER_ACTION)
+            return
+        self.poll_once()
+        after_view_id = self._nav.current_view.view_id if self._nav.current_view is not None else ""
+        if after_view_id == before_view_id:
+            self._emit_post_action_feedback(kind, item_id, before_val)
+
     def is_editing_text(self) -> bool:
         item = self._nav.current_item()
         return bool(item is not None and item.kind == VirtualItemKind.EDITBOX and item.focused)
@@ -159,39 +241,48 @@ class AccessibilityController:
 
     def navigate_next(self) -> None:
         item, wrapped = self._nav.move(1)
+        if item is None:
+            self._announce_unavailable()
+            return
         if wrapped:
             self._speech.beep(520.0, 25, volume=24)
-        if item is not None:
-            self._announce_current_item(SpeechPriority.NAVIGATION)
+        self._announce_current_item(SpeechPriority.NAVIGATION)
 
     def navigate_prev(self) -> None:
         item, wrapped = self._nav.move(-1)
+        if item is None:
+            self._announce_unavailable()
+            return
         if wrapped:
             self._speech.beep(420.0, 25, volume=24)
-        if item is not None:
-            self._announce_current_item(SpeechPriority.NAVIGATION)
+        self._announce_current_item(SpeechPriority.NAVIGATION)
 
     def next_section(self) -> None:
         item = self._nav.jump_section(1)
         view = self._nav.current_view
-        if view is not None and item is not None:
-            self._speech.say(
-                f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items))}",
-                priority=SpeechPriority.NAVIGATION,
-            )
+        if view is None or item is None:
+            self._announce_unavailable()
+            return
+        self._speech.say(
+            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items))}",
+            priority=SpeechPriority.NAVIGATION,
+        )
 
     def prev_section(self) -> None:
         item = self._nav.jump_section(-1)
         view = self._nav.current_view
-        if view is not None and item is not None:
-            self._speech.say(
-                f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items))}",
-                priority=SpeechPriority.NAVIGATION,
-            )
+        if view is None or item is None:
+            self._announce_unavailable()
+            return
+        self._speech.say(
+            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items))}",
+            priority=SpeechPriority.NAVIGATION,
+        )
 
     def _adjust_spinner(self, direction: int) -> None:
         item = self._nav.current_item()
         if item is None:
+            self._announce_unavailable()
             return
         pt = item.prev_point if direction < 0 else item.next_point
         allowed = item.prev_enabled if direction < 0 else item.next_enabled
@@ -210,22 +301,18 @@ class AccessibilityController:
                 priority=SpeechPriority.USER_ACTION,
             )
             return
+        if reason == "dispatched_async":
+            self._pending_action_kind = "spinner"
+            self._pending_item_id = item.item_id
+            self._pending_before_val = before_val
+            return
         self.poll_once()
-        updated = self._nav.current_item()
-        if updated is not None and updated.value and updated.value != before_val:
-            self._speech.say(
-                f"{updated.label}: {updated.value}",
-                priority=SpeechPriority.USER_ACTION,
-            )
-        elif updated is not None:
-            self._speech.say(
-                f"{updated.label}: {updated.value or 'invariato'}",
-                priority=SpeechPriority.USER_ACTION,
-            )
+        self._emit_post_action_feedback("spinner", item.item_id, before_val)
 
     def adjust_prev(self) -> None:
         item = self._nav.current_item()
         if item is None:
+            self._announce_unavailable()
             return
         if item.kind == VirtualItemKind.SPIN_OPTION:
             self._adjust_spinner(-1)
@@ -235,6 +322,7 @@ class AccessibilityController:
     def adjust_next(self) -> None:
         item = self._nav.current_item()
         if item is None:
+            self._announce_unavailable()
             return
         if item.kind == VirtualItemKind.SPIN_OPTION:
             self._adjust_spinner(1)
@@ -244,7 +332,7 @@ class AccessibilityController:
     def activate_current(self) -> None:
         item = self._nav.current_item()
         if item is None:
-            self._speech.say("Nessun controllo selezionato.", priority=SpeechPriority.USER_ACTION)
+            self._announce_unavailable()
             return
         if not item.enabled:
             self._speech.beep(260.0, 40, volume=26)
@@ -275,14 +363,13 @@ class AccessibilityController:
             )
             return
         self._speech.beep(660.0, 20, volume=24)
+        if reason == "dispatched_async":
+            self._pending_action_kind = "activate"
+            self._pending_item_id = item.item_id
+            self._pending_before_val = item.value
+            return
         self.poll_once()
-        updated = self._nav.current_item()
-        if updated is not None and updated.item_id == item.item_id and updated.kind == VirtualItemKind.CHECKBOX:
-            state = "selezionata" if updated.checked else "non selezionata"
-            self._speech.say(
-                f"{updated.label}, {state}.",
-                priority=SpeechPriority.USER_ACTION,
-            )
+        self._emit_post_action_feedback("activate", item.item_id, item.value)
 
     def go_back(self) -> bool:
         view = self._nav.current_view
@@ -327,6 +414,11 @@ class AccessibilityController:
             if not ok:
                 self._speech.say(f"Impossibile tornare indietro: {reason}.", priority=SpeechPriority.USER_ACTION)
                 return True
+            if reason == "dispatched_async":
+                self._pending_action_kind = "go_back"
+                self._pending_item_id = back_item.item_id
+                self._pending_before_val = ""
+                return True
             self.poll_once()
             return True
         ok, reason = self._executor.send_escape()
@@ -336,6 +428,11 @@ class AccessibilityController:
                 f"Impossibile inviare Escape: {reason}.",
                 priority=SpeechPriority.USER_ACTION,
             )
+            return True
+        if reason == "dispatched_async":
+            self._pending_action_kind = "go_back"
+            self._pending_item_id = ""
+            self._pending_before_val = ""
             return True
         self.poll_once()
         return True

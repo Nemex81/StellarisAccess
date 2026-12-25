@@ -32,19 +32,14 @@ SNAPSHOT_DIR = Path(__file__).resolve().parents[1] / "snapshots"
 
 
 def _purge_submodules(*, force: bool = False) -> int:
-    if not force and "unittest" in sys.modules:
-        return 0
+    if not force and "unittest" in sys.modules: return 0
     keys = [k for k in list(sys.modules) if any(p in ("stellaris_core", "stellaris_platform") for p in k.split("."))]
-    for key in keys:
-        sys.modules.pop(key, None)
+    for key in keys: sys.modules.pop(key, None)
     return len(keys)
 
 
 class _SilentMouseMoveOverlay(NVDAObject):
-    """Suppress noisy displayModel mouseMove hooks on the Clausewitz canvas."""
-
-    def event_mouseMove(self, x: int = 0, y: int = 0) -> None:
-        return
+    def event_mouseMove(self, x: int = 0, y: int = 0) -> None: return
 
 
 class AppModule(appModuleHandler.AppModule):
@@ -57,6 +52,7 @@ class AppModule(appModuleHandler.AppModule):
         self._pid = int(getattr(self, "processID", 0) or 0)
         self._fg_hwnd = 0
         self._has_app_focus = False
+        self._terminated = False
         self._sync_focus()
         self._backend = Win32MemoryBackend(process_name="stellaris.exe", pid=self._pid)
         self._provider = OldGuiMemoryProvider(reader=self._backend, include_raw=False, skip_hidden_subtrees=True)
@@ -64,23 +60,27 @@ class AppModule(appModuleHandler.AppModule):
         self._executor = Win32ActionExecutor(
             pid_getter=lambda: self._backend.get_process_id() or self._pid,
             hwnd_getter=lambda: self._fg_hwnd,
-            nvda_key_sender=(
-                (lambda key: _kb_handler.KeyboardInputGesture.fromName(key).send())
-                if _kb_handler is not None
-                else None
-            ),
+            nvda_key_sender=(lambda key: _kb_handler.KeyboardInputGesture.fromName(key).send()) if _kb_handler else None,
+            async_mode=True,
+            notify_fn=lambda fn, call_args: wx.CallAfter(fn, *call_args),
+            on_action_done=self._on_async_action_done,
         )
         self._controller = AccessibilityController(
             provider=self._provider, executor=self._executor, speech=self._speech,
             on_log=lambda msg: log.info(f"StellarisAccess: {msg}"),
         )
         self._timer: wx.Timer | None = None
+        self._timer_window: wx.Window | None = None
         self._timer_interval_ms = POLL_INTERVAL_MS
         self._fast_streak = 0
         self._init_timer()
         if self._has_app_focus:
             wx.CallAfter(self._safe_poll)
         log.info(f"StellarisAccess {ADDON_VERSION} loaded for PID {self._pid}")
+
+    def _on_async_action_done(self, ok: bool, reason: str) -> None:
+        if not self._terminated and self._controller is not None:
+            self._controller.on_async_action_done(ok, reason)
 
     def _sync_focus(self) -> bool:
         try:
@@ -94,29 +94,32 @@ class AppModule(appModuleHandler.AppModule):
         return self._has_app_focus
 
     def _init_timer(self) -> None:
+        if self._terminated or self._timer is not None: return
+        if not wx.IsMainThread(): wx.CallAfter(self._init_timer); return
         try:
             parent = getattr(gui, "mainFrame", None)
             if parent is not None:
-                self._timer = wx.Timer(parent)
-                parent.Bind(wx.EVT_TIMER, lambda _evt: self._safe_poll(), self._timer)
-                if self._has_app_focus:
-                    self._start_timer()
+                self._timer_window, self._timer = parent, wx.Timer(parent)
+                parent.Bind(wx.EVT_TIMER, self._on_timer, self._timer)
+                if self._has_app_focus: self._start_timer()
         except Exception:
             log.warning("StellarisAccess: failed to initialize poll timer", exc_info=True)
 
+    def _on_timer(self, _evt) -> None: self._safe_poll()
+
     def _start_timer(self, *, reset: bool = False) -> None:
-        if reset:
-            self._timer_interval_ms = POLL_INTERVAL_MS
-            self._fast_streak = 0
-        if self._timer is not None and not self._timer.IsRunning():
-            self._timer.Start(self._timer_interval_ms)
+        if self._terminated: return
+        if not wx.IsMainThread(): wx.CallAfter(self._start_timer, reset=reset); return
+        if self._timer is None: self._init_timer()
+        if reset: self._timer_interval_ms, self._fast_streak = POLL_INTERVAL_MS, 0
+        if self._timer is not None and not self._timer.IsRunning(): self._timer.Start(self._timer_interval_ms)
 
     def _stop_timer(self) -> None:
-        if self._timer is not None and self._timer.IsRunning():
-            self._timer.Stop()
+        if not wx.IsMainThread(): wx.CallAfter(self._stop_timer); return
+        if self._timer is not None and self._timer.IsRunning(): self._timer.Stop()
 
     def _safe_poll(self) -> None:
-        if not self._has_app_focus or not self._controller.enabled:
+        if self._terminated or not self._has_app_focus or not self._controller.enabled:
             return
         t0 = time.perf_counter()
         try:
@@ -127,8 +130,7 @@ class AppModule(appModuleHandler.AppModule):
         elapsed = (time.perf_counter() - t0) * 1000.0
         new_iv = self._timer_interval_ms
         if elapsed > 150.0:
-            self._fast_streak = 0
-            new_iv = min(500, max(POLL_INTERVAL_MS, int(elapsed * 2.5)))
+            self._fast_streak, new_iv = 0, min(500, max(POLL_INTERVAL_MS, int(elapsed * 2.5)))
         elif elapsed < 90.0:
             self._fast_streak += 1
             if self._fast_streak >= 5:
@@ -140,14 +142,17 @@ class AppModule(appModuleHandler.AppModule):
             if self._timer.IsRunning():
                 self._timer.Start(new_iv)
 
-    def chooseNVDAObjectOverlayClasses(self, obj, clsList) -> None:
-        clsList.insert(0, _SilentMouseMoveOverlay)
+    def chooseNVDAObjectOverlayClasses(self, obj, clsList) -> None: clsList.insert(0, _SilentMouseMoveOverlay)
 
     def event_appGainFocus(self) -> None:
+        self._has_app_focus = True; self._sync_focus(); self._start_timer(reset=True); wx.CallAfter(self._safe_poll)
+
+    def event_foreground(self, obj, nextHandler) -> None:
         self._has_app_focus = True
-        self._sync_focus()
-        self._start_timer(reset=True)
-        wx.CallAfter(self._safe_poll)
+        fg_hwnd = int(getattr(obj, "windowHandle", 0) or 0)
+        if fg_hwnd > 0: self._fg_hwnd = fg_hwnd
+        if self._controller.enabled: self._start_timer(reset=True); wx.CallAfter(self._safe_poll)
+        nextHandler()
 
     def event_gainFocus(self, obj, nextHandler) -> None:
         if not self._has_app_focus:
@@ -156,71 +161,62 @@ class AppModule(appModuleHandler.AppModule):
             self._start_timer(reset=True)
         nextHandler()
 
-    def event_appLoseFocus(self) -> None:
-        self._has_app_focus = False
-        self._stop_timer()
+    def event_appLoseFocus(self) -> None: self._has_app_focus = False; self._stop_timer()
+    def event_mouseMove(self, obj, nextHandler, x: int = 0, y: int = 0) -> None: return
 
     def terminate(self) -> None:
+        self._terminated = True
         self._stop_timer()
+        if self._timer_window is not None and self._timer is not None:
+            try: self._timer_window.Unbind(wx.EVT_TIMER, source=self._timer)
+            except Exception: pass
+        self._timer = self._timer_window = None
+        self._executor.close()
         self._backend.close()
         super().terminate()
+        try: _purge_submodules()
+        except Exception: pass
 
-    def _handle_or_pass(self, gesture, fn, *, respect_edit: bool = True) -> None:
-        if not self._controller.enabled:
-            gesture.send()
-            return
-        if not self._has_app_focus and not self._sync_focus():
-            gesture.send()
-            return
-        self._start_timer()
-        if self._controller.navigation.current_view is None:
-            self._controller.poll_once()
-        if respect_edit and self._controller.is_editing_text():
-            gesture.send()
-            return
+    def _handle_or_pass(self, gesture, fn, *, respect_edit: bool = True, nav_ready: bool = False) -> None:
+        if not self._controller.enabled: gesture.send(); return
+        self._has_app_focus = True; self._sync_focus(); self._start_timer()
+        if nav_ready:
+            if not self._controller.ensure_view_ready(): return
+        elif self._controller.navigation.current_view is None: self._controller.poll_once()
+        if respect_edit and self._controller.is_editing_text(): gesture.send(); return
         fn()
 
-    @script(description="Elemento precedente (ciclo sicuro)")
-    def script_navPrev(self, gesture) -> None: self._handle_or_pass(gesture, self._controller.navigate_prev)
-    @script(description="Elemento successivo (ciclo sicuro)")
-    def script_navNext(self, gesture) -> None: self._handle_or_pass(gesture, self._controller.navigate_next)
-    @script(description="Valore precedente sullo spinner o elemento precedente")
-    def script_adjustPrev(self, gesture) -> None: self._handle_or_pass(gesture, self._controller.adjust_prev)
-    @script(description="Valore successivo sullo spinner o elemento successivo")
-    def script_adjustNext(self, gesture) -> None: self._handle_or_pass(gesture, self._controller.adjust_next)
-    @script(description="Sezione successiva")
-    def script_nextSection(self, gesture) -> None: self._handle_or_pass(gesture, self._controller.next_section)
-    @script(description="Sezione precedente")
-    def script_prevSection(self, gesture) -> None: self._handle_or_pass(gesture, self._controller.prev_section)
-    @script(description="Attiva il controllo corrente")
-    def script_activate(self, gesture) -> None: self._handle_or_pass(gesture, self._controller.activate_current, respect_edit=True)
-    @script(description="Chiude la finestra secondaria con Escape")
-    def script_goBack(self, gesture) -> None:
-        if not self._controller.enabled or (not self._has_app_focus and not self._sync_focus()) or not self._controller.go_back():
-            gesture.send()
-    @script(description="Rilegge il controllo corrente")
-    def script_readCurrent(self, gesture) -> None: self._handle_or_pass(gesture, self._controller.read_current, respect_edit=False)
-    @script(description="Riepilogo finestra attiva")
-    def script_readSummary(self, gesture) -> None: self._handle_or_pass(gesture, self._controller.read_summary, respect_edit=False)
-    @script(description="Silenzio vocale immediato")
-    def script_silence(self, gesture) -> None: self._controller.silence()
-    @script(description="Aiuto comandi StellarisAccess")
-    def script_help(self, gesture) -> None: self._controller.read_help()
-    @script(description="Salva snapshot diagnostico JSON")
-    def script_saveDiag(self, gesture) -> None: self._controller.save_diagnostic_snapshot(SNAPSHOT_DIR)
-    @script(description="Attiva o sospende StellarisAccess")
-    def script_toggleAddon(self, gesture) -> None: self._controller.toggle_enabled()
-
-    __gestures = {
-        "kb:upArrow": "navPrev", "kb:numpad8": "navPrev",
-        "kb:downArrow": "navNext", "kb:numpad2": "navNext",
-        "kb:leftArrow": "adjustPrev", "kb:numpad4": "adjustPrev",
-        "kb:rightArrow": "adjustNext", "kb:numpad6": "adjustNext",
-        "kb:tab": "nextSection", "kb:numpad9": "nextSection",
-        "kb:shift+tab": "prevSection", "kb:numpad7": "prevSection",
-        "kb:enter": "activate", "kb:numpadEnter": "activate", "kb:space": "activate",
-        "kb:escape": "goBack", "kb:numpad5": "readCurrent", "kb:numpadDivide": "readSummary",
-        "kb:numpadDelete": "silence", "kb:numpadDecimal": "silence",
-        "kb:NVDA+h": "help", "kb:f1": "help",
-        "kb:NVDA+shift+d": "saveDiag", "kb:NVDA+shift+s": "toggleAddon",
-    }
+    @script(gestures=["kb:upArrow", "kb:numpad8"], description="Elemento precedente (ciclo sicuro)")
+    def script_navPrev(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_prev, nav_ready=True)
+    @script(gestures=["kb:downArrow", "kb:numpad2"], description="Elemento successivo (ciclo sicuro)")
+    def script_navNext(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_next, nav_ready=True)
+    @script(gestures=["kb:leftArrow", "kb:numpad4"], description="Valore precedente sullo spinner o elemento precedente")
+    def script_adjustPrev(self, g) -> None: self._handle_or_pass(g, self._controller.adjust_prev, nav_ready=True)
+    @script(gestures=["kb:rightArrow", "kb:numpad6"], description="Valore successivo sullo spinner o elemento successivo")
+    def script_adjustNext(self, g) -> None: self._handle_or_pass(g, self._controller.adjust_next, nav_ready=True)
+    @script(gestures=["kb:tab", "kb:numpad9"], description="Sezione successiva")
+    def script_nextSection(self, g) -> None: self._handle_or_pass(g, self._controller.next_section, nav_ready=True)
+    @script(gestures=["kb:shift+tab", "kb:numpad7"], description="Sezione precedente")
+    def script_prevSection(self, g) -> None: self._handle_or_pass(g, self._controller.prev_section, nav_ready=True)
+    @script(gestures=["kb:enter", "kb:numpadEnter", "kb:space"], description="Attiva il controllo corrente")
+    def script_activate(self, g) -> None: self._handle_or_pass(g, self._controller.activate_current, respect_edit=True)
+    @script(gesture="kb:escape", description="Chiude la finestra secondaria con Escape")
+    def script_goBack(self, g) -> None:
+        if not self._controller.enabled: g.send(); return
+        self._has_app_focus = True; self._sync_focus(); self._start_timer()
+        if self._controller.navigation.current_view is None: self._controller.poll_once()
+        if not self._controller.go_back(): g.send()
+    @script(gesture="kb:numpad5", description="Rilegge il controllo corrente")
+    def script_readCurrent(self, g) -> None: self._handle_or_pass(g, self._controller.read_current, respect_edit=False)
+    @script(gesture="kb:numpadDivide", description="Riepilogo finestra attiva")
+    def script_readSummary(self, g) -> None: self._handle_or_pass(g, self._controller.read_summary, respect_edit=False)
+    @script(gestures=["kb:numpadDelete", "kb:numpadDecimal"], description="Silenzio vocale immediato")
+    def script_silence(self, g) -> None: self._controller.silence()
+    @script(gestures=["kb:NVDA+h", "kb:f1"], description="Aiuto comandi StellarisAccess")
+    def script_help(self, g) -> None: self._controller.read_help()
+    @script(gesture="kb:NVDA+shift+s", description="Annuncia lo stato di StellarisAccess e della finestra attiva")
+    def script_reportStatus(self, g) -> None: self._speech.say(self._controller.get_status_text(), interrupt=True)
+    @script(gesture="kb:NVDA+shift+d", description="Salva snapshot diagnostico JSON")
+    def script_saveDiag(self, g) -> None: self._controller.save_diagnostic_snapshot(SNAPSHOT_DIR)
+    @script(gesture="kb:NVDA+shift+e", description="Attiva o sospende StellarisAccess")
+    def script_toggleAddon(self, g) -> None: self._controller.toggle_enabled()

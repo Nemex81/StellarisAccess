@@ -298,8 +298,10 @@ def get_client_origin_screen(hwnd: int) -> tuple[int, int] | None:
 
 
 def _focus_window_strict(hwnd: int) -> bool:
-    """Bring target HWND to foreground and verify it actually owns focus."""
-    import time as _time
+    """Bring target HWND to foreground only when needed and verify ownership."""
+    cur_fg = _U32.GetForegroundWindow()
+    if cur_fg == hwnd and not _U32.IsIconic(hwnd):
+        return True
 
     if _U32.IsIconic(hwnd):
         _U32.ShowWindow(hwnd, 9)  # SW_RESTORE
@@ -321,7 +323,7 @@ def _focus_window_strict(hwnd: int) -> bool:
     finally:
         if attached:
             _U32.AttachThreadInput(fg_tid, cur_tid, False)
-    _time.sleep(0.15)
+    time.sleep(0.15)
     return _U32.GetForegroundWindow() == hwnd
 
 

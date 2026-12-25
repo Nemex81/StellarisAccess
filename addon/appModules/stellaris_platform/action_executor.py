@@ -1,9 +1,10 @@
-"""Win32 explicit action executor using strict foreground checks and hardware scancodes."""
+"""Win32 explicit action executor using strict foreground checks, hardware scancodes, and optional async C-06 dispatch."""
 
 from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes as wt
+import threading
 import time
 from typing import Callable
 
@@ -33,10 +34,31 @@ class Win32ActionExecutor:
         pid_getter: Callable[[], int],
         hwnd_getter: Callable[[], int] | None = None,
         nvda_key_sender: Callable[[str], None] | None = None,
+        *,
+        async_mode: bool = False,
+        notify_fn: Callable[[Callable[..., None], tuple[object, ...]], None] | None = None,
+        on_action_done: Callable[[bool, str], None] | None = None,
     ) -> None:
         self._pid_getter = pid_getter
         self._hwnd_getter = hwnd_getter
         self._nvda_key_sender = nvda_key_sender
+        self._async_mode = bool(async_mode)
+        self._notify_fn = notify_fn
+        self._on_action_done = on_action_done
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def close(self) -> None:
+        """Suppress pending async actions and callbacks on AppModule terminate."""
+        self._closed = True
+
+    def _emit_done(self, ok: bool, reason: str) -> None:
+        if self._closed or self._on_action_done is None:
+            return
+        if self._notify_fn is not None:
+            self._notify_fn(self._on_action_done, (ok, reason))
+        else:
+            self._on_action_done(ok, reason)
 
     def _resolve_hwnd(self) -> tuple[int | None, int]:
         pid = int(self._pid_getter() or 0)
@@ -50,7 +72,23 @@ class Win32ActionExecutor:
         hwnd, pid = self._resolve_hwnd()
         if hwnd is None:
             return (False, "target_window_unavailable")
-        return send_single_left_click(hwnd, int(x), int(y), expected_pid=pid if pid > 0 else None)
+        expected_pid = pid if pid > 0 else None
+        cx, cy = int(x), int(y)
+        if not self._async_mode:
+            return send_single_left_click(hwnd, cx, cy, expected_pid=expected_pid)
+
+        def _worker() -> None:
+            with self._lock:
+                if self._closed:
+                    return
+                time.sleep(0.03)
+                if self._closed:
+                    return
+                ok, reason = send_single_left_click(hwnd, cx, cy, expected_pid=expected_pid)
+            self._emit_done(ok, reason)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return (True, "dispatched_async")
 
     def send_key_vk(self, vk: int) -> tuple[bool, str]:
         hwnd, pid = self._resolve_hwnd()
@@ -83,6 +121,13 @@ class Win32ActionExecutor:
     def send_escape(self) -> tuple[bool, str]:
         if self._nvda_key_sender is not None:
             self._nvda_key_sender("escape")
+            if self._async_mode:
+                def _wait_done() -> None:
+                    time.sleep(0.10)
+                    self._emit_done(True, "sent_nvda_gesture(escape)")
+
+                threading.Thread(target=_wait_done, daemon=True).start()
+                return (True, "dispatched_async")
             time.sleep(0.06)
             return (True, "sent_nvda_gesture(escape)")
         return self.send_key_vk(VK_ESCAPE)
