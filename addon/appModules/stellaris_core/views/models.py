@@ -64,6 +64,9 @@ class VirtualItem:
         if self.kind == VirtualItemKind.SLIDER:
             val = (self.value or "").strip() or "non disponibile"
             return f"{label}: {val}, cursore{disabled_note}, {pos}"
+        val = (self.value or "").strip()
+        if val:
+            return f"{label}: {val}, {pos}"
         return f"{label}, {pos}"
 
 

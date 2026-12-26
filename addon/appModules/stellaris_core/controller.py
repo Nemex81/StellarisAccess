@@ -7,6 +7,11 @@ from pathlib import Path
 import time
 from typing import Callable, Protocol
 
+from .help_catalog import (
+    build_context_help_view,
+    build_global_help_view,
+    format_global_help_text,
+)
 from .models import ProbeSnapshot, ProviderStatus
 from .navigation import NavigationState
 from .speech_pipeline import SpeechPipeline
@@ -14,26 +19,16 @@ from .speech_priority import SpeechPriority
 from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
 from .views.ingame_hud_view import (
+    build_ingame_hud_view,
     format_alerts_summary,
     format_resources_summary,
     format_time_summary,
 )
 from .views.models import VirtualItemKind, VirtualView
+from .views.outliner_view import build_outliner_view
 
-HELP_TEXT_IT = (
-    "Comandi StellarisAccess: "
-    "Su e Giù o Numpad 8 e 2 per navigare. "
-    "Sinistra e Destra o Numpad 4 e 6 per regolare selettori e cursori. "
-    "Pagina Su e Pagina Giù o Shift Sinistra e Shift Destra per regolazione rapida dei cursori o salto di 5 voci. "
-    "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
-    "Invio per attivare. Spazio mette in pausa in partita. "
-    "Escape per chiudere le finestre. "
-    "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
-    "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
-    "Numpad punto per silenzio. "
-    "NVDA Shift S per lo stato. NVDA Shift E per sospendere o riattivare. "
-    "NVDA Shift D per salvare diagnostica."
-)
+VK_O = 0x4F
+HELP_TEXT_IT = format_global_help_text()
 
 
 class SnapshotProvider(Protocol):
@@ -74,6 +69,17 @@ class AccessibilityController:
         self._pending_before_val: str = ""
         self._last_hud_speed: str = ""
         self._last_hud_msg_ids: set[str] = set()
+        self._outliner_mode: bool = False
+        self._help_mode: str = ""
+        self._help_return_view: VirtualView | None = None
+
+    @property
+    def help_mode(self) -> str:
+        return self._help_mode
+
+    @property
+    def outliner_mode(self) -> bool:
+        return self._outliner_mode
 
     @property
     def enabled(self) -> bool:
@@ -129,6 +135,9 @@ class AccessibilityController:
             err_key = f"{snap.status.value}:{snap.reason}"
             if err_key != self._last_error_key:
                 self._last_error_key = err_key
+                self._outliner_mode = False
+                self._help_mode = ""
+                self._help_return_view = None
                 self._nav.clear()
                 if snap.status == ProviderStatus.SCHEMA_MISMATCH:
                     self._speech.say(
@@ -148,7 +157,14 @@ class AccessibilityController:
         if self._last_error_key:
             self._log(f"Provider pronto: active={snap.active_window_name or 'none'}")
         self._last_error_key = ""
-        view = build_virtual_view(snap)
+        active = snap.active_window()
+        if active is not None and active.name in ("frontendgui", "settings_view", "game_setup", "loadgame_view"):
+            self._outliner_mode = False
+
+        if self._help_mode:
+            return snap
+
+        view = build_virtual_view(snap, prefer_outliner=self._outliner_mode)
         if view is None:
             self._nav.clear()
             return snap
@@ -166,30 +182,152 @@ class AccessibilityController:
                 interrupt=True,
                 dedup_key=f"view:{view.view_id}:{view.subtitle}",
             )
-        elif view.view_id == "maingui":
-            speed_now = self._extract_speed_label(view)
-            if speed_now and self._last_hud_speed and speed_now != self._last_hud_speed:
-                self._last_hud_speed = speed_now
-                self._speech.say(
-                    speed_now,
-                    priority=SpeechPriority.STATUS,
-                    interrupt=False,
-                    dedup_key=f"hud_speed:{speed_now}",
-                )
-            elif speed_now:
-                self._last_hud_speed = speed_now
-            msg_items = [i for i in view.items if i.item_id.startswith("hud:msg:")]
-            msg_ids_now = {i.item_id for i in msg_items}
-            new_msgs = [i for i in msg_items if i.item_id not in self._last_hud_msg_ids]
-            self._last_hud_msg_ids = msg_ids_now
-            if new_msgs:
-                self._speech.say(
-                    f"Nuova notifica: {new_msgs[0].label}.",
-                    priority=SpeechPriority.STATUS,
-                    interrupt=False,
-                    dedup_key=f"hud_msg:{new_msgs[0].item_id}:{new_msgs[0].label}",
-                )
+        elif view.view_id in ("maingui", "outliner"):
+            hud_view = self._resolve_hud_view()
+            if hud_view is not None:
+                speed_now = self._extract_speed_label(hud_view)
+                if speed_now and self._last_hud_speed and speed_now != self._last_hud_speed:
+                    self._last_hud_speed = speed_now
+                    self._speech.say(
+                        speed_now,
+                        priority=SpeechPriority.STATUS,
+                        interrupt=False,
+                        dedup_key=f"hud_speed:{speed_now}",
+                    )
+                elif speed_now:
+                    self._last_hud_speed = speed_now
+                msg_items = [i for i in hud_view.items if i.item_id.startswith("hud:msg:")]
+                msg_ids_now = {i.item_id for i in msg_items}
+                new_msgs = [i for i in msg_items if i.item_id not in self._last_hud_msg_ids]
+                self._last_hud_msg_ids = msg_ids_now
+                if new_msgs:
+                    self._speech.say(
+                        f"Nuova notifica: {new_msgs[0].label}.",
+                        priority=SpeechPriority.STATUS,
+                        interrupt=False,
+                        dedup_key=f"hud_msg:{new_msgs[0].item_id}:{new_msgs[0].label}",
+                    )
         return snap
+
+    def _resolve_hud_view(self) -> VirtualView | None:
+        view = self._nav.current_view
+        if view is not None and view.view_id == "maingui":
+            return view
+        snap = self._last_snapshot
+        if snap is not None and snap.status == ProviderStatus.READY:
+            main_win = next(
+                (w for w in snap.windows if w.name == "maingui" or w.source == "maingui"),
+                None,
+            )
+            if main_win is not None:
+                return build_ingame_hud_view(snap, main_win)
+        return None
+
+    def _close_help_overlay(self, *, announce: bool = True) -> bool:
+        if not self._help_mode:
+            return False
+        self._help_mode = ""
+        fallback = self._help_return_view
+        self._help_return_view = None
+        restored: VirtualView | None = None
+        if self._last_snapshot is not None and self._last_snapshot.status == ProviderStatus.READY:
+            restored = build_virtual_view(self._last_snapshot, prefer_outliner=self._outliner_mode)
+        if restored is None:
+            restored = fallback
+        if restored is not None:
+            self._nav.apply_view(restored)
+            if announce:
+                self._speech.say(
+                    f"Aiuto chiuso. {self._announce_view_header(restored)}",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+        elif announce:
+            self._speech.say("Aiuto chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        return True
+
+    def _open_help_overlay(self, mode: str) -> None:
+        if self._help_mode == mode:
+            self._close_help_overlay(announce=True)
+            return
+        if not self._help_mode:
+            self._help_return_view = self._nav.current_view
+        context_target = self._help_return_view if self._help_return_view is not None else self._nav.current_view
+        help_view = build_global_help_view() if mode == "global" else build_context_help_view(context_target)
+        self._help_mode = mode
+        self._nav.apply_view(help_view)
+        self._speech.say(
+            self._announce_view_header(help_view),
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+
+    def toggle_global_help(self) -> None:
+        """Toggle the categorized General Help overlay."""
+        self._open_help_overlay("global")
+
+    def toggle_context_help(self) -> None:
+        """Toggle the dynamic Contextual Help overlay for the active screen."""
+        self._open_help_overlay("context")
+
+    def toggle_outliner_mode(self) -> None:
+        """Switch between main in-game HUD and virtualized Outliner view."""
+        if self._help_mode:
+            self._close_help_overlay(announce=False)
+        snap = self._last_snapshot
+        if snap is None or snap.status != ProviderStatus.READY:
+            snap = self.poll_once()
+        if snap is None or snap.status != ProviderStatus.READY:
+            self._announce_unavailable()
+            return
+        has_ingame = any(w.name in ("maingui", "outliner") or w.source in ("maingui", "outliner") for w in snap.windows)
+        if not has_ingame:
+            self._speech.say("L'Outliner è disponibile solo in partita.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if self._outliner_mode and self._nav.current_view is not None and self._nav.current_view.view_id == "outliner":
+            self._outliner_mode = False
+            hud_view = build_virtual_view(snap, prefer_outliner=False)
+            if hud_view is not None:
+                self._nav.apply_view(hud_view)
+                self._speech.say(
+                    self._announce_view_header(hud_view),
+                    priority=SpeechPriority.WINDOW_CHANGE,
+                    interrupt=True,
+                )
+            else:
+                self._speech.say("Ritorno all'HUD di partita.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+
+        ol_view = build_outliner_view(snap)
+        has_categories = any(i.item_id.startswith("outliner:cat:") for i in ol_view.items)
+        if has_categories:
+            self._outliner_mode = True
+            self._nav.apply_view(ol_view)
+            self._speech.say(
+                self._announce_view_header(ol_view),
+                priority=SpeechPriority.WINDOW_CHANGE,
+                interrupt=True,
+            )
+            return
+
+        # Outliner collapsed/closed in-game: trigger open via toggle button or VK_O.
+        open_btn = next((i for i in ol_view.items if i.item_id == "outliner:action:open" and i.target_point), None)
+        self._outliner_mode = True
+        if open_btn is not None and open_btn.target_point is not None:
+            ok, reason = self._executor.click_client(open_btn.target_point.x, open_btn.target_point.y)
+        else:
+            ok, reason = self._executor.send_key_vk(VK_O)
+        if not ok:
+            self._outliner_mode = False
+            self._speech.say(
+                "Outliner non visibile. Premi O in partita per aprirlo.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        self._speech.say("Apertura Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        if reason != "dispatched_async":
+            self.poll_once()
 
     @staticmethod
     def _extract_speed_label(view: VirtualView) -> str:
@@ -198,30 +336,32 @@ class AccessibilityController:
         return view.subtitle.strip()
 
     def should_passthrough_space(self) -> bool:
-        """Let Space natively pause/unpause Stellaris when on the main in-game HUD."""
+        """Let Space natively pause/unpause Stellaris when on the main HUD or Outliner."""
+        if self._help_mode:
+            return False
         view = self._nav.current_view
-        return bool(view is not None and view.view_id == "maingui")
+        return bool(view is not None and view.view_id in ("maingui", "outliner"))
 
     def read_hud_time(self) -> None:
-        view = self._nav.current_view
-        if view is None or view.view_id != "maingui":
+        hud = self._resolve_hud_view()
+        if hud is None:
             self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
             return
-        self._speech.say(format_time_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+        self._speech.say(format_time_summary(hud), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def read_hud_resources(self) -> None:
-        view = self._nav.current_view
-        if view is None or view.view_id != "maingui":
+        hud = self._resolve_hud_view()
+        if hud is None:
             self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
             return
-        self._speech.say(format_resources_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+        self._speech.say(format_resources_summary(hud), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def read_hud_alerts(self) -> None:
-        view = self._nav.current_view
-        if view is None or view.view_id != "maingui":
+        hud = self._resolve_hud_view()
+        if hud is None:
             self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
             return
-        self._speech.say(format_alerts_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+        self._speech.say(format_alerts_summary(hud), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def _announce_unavailable(self) -> None:
         snap = self._last_snapshot
@@ -440,6 +580,9 @@ class AccessibilityController:
             self._announce_current_item(SpeechPriority.NAVIGATION)
 
     def activate_current(self) -> None:
+        if self._help_mode:
+            self.read_current()
+            return
         item = self._nav.current_item()
         if item is None:
             self._announce_unavailable()
@@ -482,9 +625,28 @@ class AccessibilityController:
         self._emit_post_action_feedback("activate", item.item_id, item.value)
 
     def go_back(self) -> bool:
+        if self._help_mode:
+            return self._close_help_overlay(announce=True)
         view = self._nav.current_view
         if view is None or not view.escape_closes:
             return False
+        if view.view_id == "outliner":
+            self._outliner_mode = False
+            restored = (
+                build_virtual_view(self._last_snapshot, prefer_outliner=False)
+                if self._last_snapshot is not None and self._last_snapshot.status == ProviderStatus.READY
+                else None
+            )
+            if restored is not None:
+                self._nav.apply_view(restored)
+                self._speech.say(
+                    f"Chiuso Outliner. {self._announce_view_header(restored)}",
+                    priority=SpeechPriority.WINDOW_CHANGE,
+                    interrupt=True,
+                )
+            else:
+                self._speech.say("Chiuso Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return True
         before_id = view.view_id
         if view.view_id == "start_screen":
             btn = next((i for i in view.items if i.item_id == "start_screen:close" and i.enabled and i.target_point), None)

@@ -1,0 +1,334 @@
+"""Categorized general and context-aware help catalog for StellarisAccess."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .views.models import VirtualItem, VirtualItemKind, VirtualView
+
+
+@dataclass(frozen=True)
+class HelpEntry:
+    """Single keyboard shortcut entry formatted linearly for NVDA."""
+
+    keys: str
+    description: str
+
+
+@dataclass(frozen=True)
+class HelpCategory:
+    """Logical group of shortcuts."""
+
+    key: str
+    title: str
+    entries: tuple[HelpEntry, ...]
+
+
+_GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
+    (
+        "navigation",
+        "Navigazione e Lettura",
+        (
+            ("Su e Giù o Numpad 8 e 2", "Sposta la selezione alla voce precedente o successiva con ciclo sicuro."),
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta alla sezione o categoria successiva o precedente."),
+            ("Pagina Su e Pagina Giù", "Salta avanti o indietro di 5 voci (o regola rapidamente i cursori)."),
+            ("Numpad 5", "Rilegge il controllo attualmente selezionato."),
+            ("Numpad diviso", "Legge il riepilogo della finestra attiva."),
+            ("Numpad punto", "Silenzio vocale immediato."),
+        ),
+    ),
+    (
+        "controls",
+        "Controlli, Selettori e Testo",
+        (
+            ("Sinistra e Destra o Numpad 4 e 6", "Regola il valore di selettori e cursori, oppure sposta la selezione."),
+            ("Shift Sinistra e Shift Destra", "Regolazione rapida di 5 passi sui cursori audio o di gioco."),
+            ("Invio o Numpad Invio", "Attiva il pulsante, scheda, casella o riga selezionata."),
+            ("Spazio", "Attiva il controllo corrente nei menu; mette o toglie la pausa in partita."),
+            ("Escape", "Chiude l'aiuto, l'Outliner o la finestra secondaria attiva tornando al contesto precedente."),
+        ),
+    ),
+    (
+        "ingame_outliner",
+        "HUD in Partita e Outliner",
+        (
+            ("Alt O o NVDA Shift O", "Passa tra HUD di partita e Outliner virtualizzato (apre l'Outliner se chiuso)."),
+            ("Alt T o NVDA Shift T", "Legge data corrente, stato di pausa e velocità di gioco."),
+            ("Alt R o NVDA Shift R", "Legge tutte le risorse principali con i saldi mensili."),
+            ("Alt A o NVDA Shift A", "Legge gli avvisi e le notifiche attive."),
+            ("Più e Meno", "Aumenta o riduce la velocità di gioco in partita."),
+        ),
+    ),
+    (
+        "help_service",
+        "Aiuto, Stato e Servizio",
+        (
+            ("NVDA H, F1 o Alt H", "Apre o chiude questo Aiuto Generale navigabile per categorie."),
+            ("Alt Shift H o NVDA Shift H", "Apre o chiude l'Aiuto Contestuale filtrato sulla schermata attiva."),
+            ("NVDA Shift S", "Annuncia versione, stato del lettore e finestra attiva."),
+            ("NVDA Shift D", "Salva uno snapshot diagnostico JSON."),
+            ("NVDA Shift E", "Sospende o riattiva temporaneamente StellarisAccess."),
+        ),
+    ),
+)
+
+_CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
+    "frontendgui": (
+        "Menu Principale",
+        (
+            ("Su e Giù", "Scorri le voci del menu principale (Nuova Partita, Carica Partita, Impostazioni, Esci)."),
+            ("Invio", "Apre la sezione selezionata."),
+            ("Numpad diviso", "Legge titolo e versione corrente di Stellaris."),
+        ),
+    ),
+    "settings_view": (
+        "Impostazioni",
+        (
+            ("Tab e Shift Tab", "Passa tra le cinque schede e le sezioni delle impostazioni."),
+            ("Sinistra e Destra", "Regola selettori e cursori di uno step."),
+            ("Pagina Su e Pagina Giù o Shift Sinistra e Destra", "Regola i cursori di 5 step alla volta."),
+            ("Invio o Spazio", "Cambia scheda, attiva o disattiva caselle, oppure entra in un campo di testo."),
+            ("Escape", "Chiude le Impostazioni senza salvare e torna al menu principale."),
+        ),
+    ),
+    "game_setup": (
+        "Nuova Partita",
+        (
+            ("Tab e Shift Tab", "Spostati tra elenco imperi, dettagli partita e pulsanti azione."),
+            ("Su e Giù", "Scorri gli imperi disponibili o le opzioni della galassia."),
+            ("Invio", "Seleziona l'impero corrente, modifica o avvia la partita."),
+            ("Escape", "Torna alla schermata precedente o al menu principale."),
+        ),
+    ),
+    "loadgame_view": (
+        "Carica Partita",
+        (
+            ("Su e Giù", "Scorri i salvataggi disponibili."),
+            ("Invio", "Seleziona o carica il salvataggio corrente."),
+            ("Escape", "Annulla e torna al menu precedente."),
+        ),
+    ),
+    "maingui": (
+        "HUD Partita",
+        (
+            ("Alt O o NVDA Shift O", "Apre la navigazione dell'Outliner per settori, pianeti, flotte, navi e cantieri."),
+            ("Alt T o NVDA Shift T", "Legge data corrente, pausa e velocità."),
+            ("Alt R o NVDA Shift R", "Legge tutte le risorse con i saldi mensili."),
+            ("Alt A o NVDA Shift A", "Legge avvisi e notifiche attive."),
+            ("Spazio, Più e Meno", "Comandi nativi di pausa e velocità di gioco."),
+            ("Escape", "Apre il menu di pausa di Stellaris."),
+        ),
+    ),
+    "outliner": (
+        "Outliner",
+        (
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta rapidamente tra Schede Outliner, categorie (Settori, Flotte, Navi, Cantieri) e Azioni."),
+            ("Su e Giù", "Scorri intestazioni di categoria, settori e singole entità."),
+            ("Invio", "Su una categoria o settore la espande o comprime; su pianeti, flotte o navi apre la scheda."),
+            ("Alt T, Alt R, Alt A", "Legge al volo tempo, risorse e avvisi anche restando nell'Outliner."),
+            ("Spazio", "Mette o toglie la pausa in partita."),
+            ("Escape o Alt O", "Esce dall'Outliner e torna all'HUD di partita senza aprire il menu di pausa."),
+        ),
+    ),
+    "planet_view": (
+        "Scheda Pianeta",
+        (
+            ("Su e Giù", "Scorri i testi e i pulsanti visibili del pianeta."),
+            ("Invio", "Attiva il pulsante selezionato."),
+            ("Escape", "Chiude la scheda pianeta e ritorna alla riga precedente dell'Outliner."),
+        ),
+    ),
+    "fleet_view": (
+        "Scheda Flotta",
+        (
+            ("Su e Giù", "Scorri informazioni e comandi visibili della flotta o nave."),
+            ("Invio", "Attiva il comando selezionato."),
+            ("Escape", "Chiude la scheda flotta e ritorna alla riga precedente dell'Outliner."),
+        ),
+    ),
+    "starbase_view": (
+        "Base Stellare",
+        (
+            ("Su e Giù", "Scorri informazioni e comandi visibili della base stellare."),
+            ("Invio", "Attiva il comando selezionato."),
+            ("Escape", "Chiude la base stellare e ritorna alla riga precedente dell'Outliner."),
+        ),
+    ),
+    "pause_menu": (
+        "Menu di Pausa",
+        (
+            ("Su e Giù", "Scorri Salva Partita, Carica Partita, Impostazioni, Torna al Menu, Esci e Riprendi."),
+            ("Invio", "Attiva la voce selezionata."),
+            ("Escape", "Riprende la partita."),
+        ),
+    ),
+    "start_screen": (
+        "Benvenuto Impero",
+        (
+            ("Su e Giù", "Leggi la descrizione dell'impero iniziale."),
+            ("Invio o Escape", "Chiude la schermata iniziale e inizia la partita."),
+        ),
+    ),
+}
+
+
+def build_global_help_categories() -> tuple[HelpCategory, ...]:
+    """Return all general help categories."""
+    return tuple(
+        HelpCategory(
+            key=cat_key,
+            title=cat_title,
+            entries=tuple(HelpEntry(keys=k, description=d) for k, d in raw_entries),
+        )
+        for cat_key, cat_title, raw_entries in _GLOBAL_CATEGORIES
+    )
+
+
+def build_global_help_view() -> VirtualView:
+    """Build a navigable virtual view for General Help (NVDA+H / F1 / Alt+H)."""
+    categories = build_global_help_categories()
+    items: list[VirtualItem] = []
+    sections: list[str] = []
+    for cat in categories:
+        sections.append(cat.title)
+        for idx, entry in enumerate(cat.entries):
+            items.append(
+                VirtualItem(
+                    item_id=f"help:global:{cat.key}:{idx}",
+                    label=entry.keys,
+                    value=entry.description,
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section=cat.title,
+                    target_point=None,
+                )
+            )
+    return VirtualView(
+        view_id="help:global",
+        title="Aiuto Generale StellarisAccess",
+        subtitle=f"{len(categories)} categorie, {len(items)} comandi, Escape chiude",
+        sections=tuple(sections),
+        items=tuple(items),
+        escape_closes=True,
+    )
+
+
+def build_context_help_view(active_view: VirtualView | None) -> VirtualView:
+    """Build a navigable contextual help view tailored to the current screen."""
+    vid = active_view.view_id if active_view is not None else ""
+    if vid in _CONTEXT_HINTS:
+        ctx_name, base_entries = _CONTEXT_HINTS[vid]
+    else:
+        ctx_name = active_view.title if active_view is not None and active_view.title else "Generico"
+        base_entries = (
+            ("Su e Giù", "Scorri le voci disponibili nella schermata corrente."),
+            ("Tab e Shift Tab", "Cambia sezione se presente."),
+            ("Invio", "Attiva il controllo selezionato."),
+            ("Escape", "Chiude la finestra secondaria se supportato."),
+        )
+
+    items: list[VirtualItem] = []
+    for idx, (keys, desc) in enumerate(base_entries):
+        items.append(
+            VirtualItem(
+                item_id=f"help:ctx:{vid or 'generic'}:{idx}",
+                label=keys,
+                value=desc,
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section="Comandi di questa schermata",
+                target_point=None,
+            )
+        )
+
+    if active_view is not None:
+        kinds = {i.kind for i in active_view.items}
+        dynamic_notes: list[tuple[str, str]] = []
+        if VirtualItemKind.SLIDER in kinds:
+            dynamic_notes.append(
+                ("Cursori presenti", "Usa Sinistra e Destra per passo singolo, Pagina Su e Pagina Giù o Shift con frecce per 5 passi.")
+            )
+        if VirtualItemKind.SPIN_OPTION in kinds:
+            dynamic_notes.append(
+                ("Selettori presenti", "Usa Sinistra e Destra o Numpad 4 e 6 per cambiare il valore.")
+            )
+        if VirtualItemKind.CHECKBOX in kinds:
+            dynamic_notes.append(
+                ("Caselle presenti", "Premi Invio o Spazio per attivare o disattivare la casella.")
+            )
+        if VirtualItemKind.EDITBOX in kinds:
+            dynamic_notes.append(
+                ("Campi di testo presenti", "Premi Invio per modificare il testo; quando sei in modifica i tasti arrivano direttamente al gioco.")
+            )
+        for idx, (keys, desc) in enumerate(dynamic_notes):
+            items.append(
+                VirtualItem(
+                    item_id=f"help:ctx:dyn:{idx}",
+                    label=keys,
+                    value=desc,
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section="Controlli rilevati",
+                    target_point=None,
+                )
+            )
+
+    items.append(
+        VirtualItem(
+            item_id="help:ctx:close",
+            label="NVDA H, F1 o Alt Shift H",
+            value="NVDA H apre l'Aiuto Generale completo; Escape o Alt Shift H chiude questo aiuto.",
+            kind=VirtualItemKind.TEXT,
+            enabled=True,
+            checked=None,
+            focused=False,
+            section="Aiuto",
+            target_point=None,
+        )
+    )
+
+    sections: list[str] = []
+    for item in items:
+        if item.section not in sections:
+            sections.append(item.section)
+
+    return VirtualView(
+        view_id="help:context",
+        title=f"Aiuto Contestuale: {ctx_name}",
+        subtitle="Escape chiude e torna alla voce precedente",
+        sections=tuple(sections),
+        items=tuple(items),
+        escape_closes=True,
+    )
+
+
+def format_global_help_text() -> str:
+    """Return concise single-paragraph Italian summary of main commands."""
+    return (
+        "Comandi StellarisAccess: "
+        "Su e Giù o Numpad 8 e 2 per navigare. "
+        "Sinistra e Destra o Numpad 4 e 6 per regolare selettori e cursori. "
+        "Pagina Su e Pagina Giù o Shift Sinistra e Shift Destra per regolazione rapida dei cursori o salto di 5 voci. "
+        "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
+        "Invio per attivare. Spazio mette in pausa in partita. "
+        "Escape per chiudere aiuto, Outliner o finestre. "
+        "Alt O per Outliner, Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
+        "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
+        "Numpad punto per silenzio. "
+        "NVDA H, F1 o Alt H per Aiuto Generale. Alt Shift H o NVDA Shift H per Aiuto Contestuale. "
+        "NVDA Shift S per lo stato. NVDA Shift E per sospendere o riattivare. "
+        "NVDA Shift D per salvare diagnostica."
+    )
+
+
+def format_context_help_text(active_view: VirtualView | None) -> str:
+    """Return concise Italian contextual help summary for speech."""
+    view = build_context_help_view(active_view)
+    parts = [f"{i.label}: {i.value}" for i in view.items[:4] if i.value]
+    return f"{view.title}. " + " ".join(parts)

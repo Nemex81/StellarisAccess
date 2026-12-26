@@ -178,6 +178,7 @@
       "list_tail": "0x108",
       "list_count": "0x110",
       "node_item": "0x00",
+      "node_container_offset": "0x28",
       "node_next": "0x10",
       "scrollbar_ptr": "0x288",
       "max_rows": 128
@@ -201,16 +202,28 @@
   "ingame": {
     "main_view_offset": "0xB58",
     "pause_view_offset": "0xB88",
+    "planet_view_offset": "0xBC0",
+    "fleet_view_offset": "0xBC8",
+    "starbase_view_offset": "0xC00",
     "savegame_view_offset": "0xC18",
     "loadgame_view_offset": "0xC20",
+    "outliner_view_offset": "0xC60",
     "start_screen_view_offset": "0xC78",
     "view_container_window": "0x78"
+  },
+  "outliner": {
+    "controller_window_offset": "0x78",
+    "toggle_window_offset": "0xA8",
+    "tabs_window_offset": "0x498",
+    "tab_views_array_offset": "0x4C8",
+    "tab_view_container_offset": "0x78",
+    "tab_button_type_name": "button_overlay"
   },
   "limits": {
     "max_array_count": 512,
     "max_string_len": 1024,
     "max_tree_depth": 12,
-    "max_widgets_per_window": 512,
+    "max_widgets_per_window": 1024,
     "max_zorder_count": 2048
   }
 }

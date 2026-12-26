@@ -2,15 +2,17 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <title>StellarisAccess 0.3.0 - Guida rapida</title>
+  <title>StellarisAccess 0.4.0 - Guida rapida</title>
 </head>
 <body>
-  <h1>StellarisAccess 0.3.0</h1>
+  <h1>StellarisAccess 0.4.0</h1>
   <p>Livello di accessibilità nativa NVDA in sola lettura per Stellaris (motore pdx_oldgui). Nessuna scrittura nella memoria del gioco e nessuna dipendenza obbligatoria dall'OCR.</p>
 
-  <h2>Ambito della versione 0.3.0</h2>
+  <h2>Ambito della versione 0.4.0</h2>
   <ul>
-    <li>HUD in partita (maingui): data corrente, stato pausa, velocità, risorse principali con saldi mensili, avvisi e notifiche attive.</li>
+    <li>Outliner virtualizzato (outliner.gui): navigazione per categorie (Settori, Pianeti, Flotte Militari, Navi di Servizio, Cantieri Navali), espansione e compressione categorie, cambio schede (Panoramica, Navi), chiavi stabili contro la perdita di focus, apertura diretta di pianeti e flotte e ritorno automatico alla stessa riga chiudendo la scheda con Escape.</li>
+    <li>Aiuto Generale navigabile e Aiuto Contestuale dinamico: catalogo comandi completo suddiviso per categorie e aiuto mirato alla schermata o modalità attiva, entrambi richiudibili con Escape o ripremendo il tasto.</li>
+    <li>HUD in partita (maingui): data corrente, stato pausa, velocità, risorse principali con saldi mensili, avvisi e notifiche attive (accessibili anche restando nell'Outliner).</li>
     <li>Menu principale (frontendgui): lettura versione ed esplorazione delle voci reali del menu, filtrando ritratti ed elementi decorativi.</li>
     <li>Impostazioni (settings_view): navigazione completa delle cinque schede (Grafica, Audio, Gioco/Gameplay, Messaggi e Avvisi, Accessibilità), selettori, caselle di controllo, campi di testo e cursori volume.</li>
     <li>Nuova Partita (game_setup): lettura e navigazione di Selezione Impero e Dettagli Partita e Galassia, con azioni Modifica, Seleziona, Gioca e Torna al Menu.</li>
@@ -26,17 +28,20 @@
     <li>Freccia Destra / Numpad 6: valore successivo sullo spinner o cursore, oppure voce successiva.</li>
     <li>Pagina Giù / Shift+Sinistra: riduzione rapida del cursore (5 passi) o salto indietro di 5 voci.</li>
     <li>Pagina Su / Shift+Destra: aumento rapido del cursore (5 passi) o salto avanti di 5 voci.</li>
-    <li>Tab / Numpad 9: salta alla sezione successiva.</li>
-    <li>Shift+Tab / Numpad 7: salta alla sezione precedente.</li>
-    <li>Invio / Numpad Invio / Spazio: attiva il controllo corrente (o attiva modifica sul campo di testo).</li>
-    <li>Escape: chiude la finestra Impostazioni e torna alla voce precedente del menu principale.</li>
-    <li>Numpad 5: rilegge l'elemento corrente.</li>
-    <li>Numpad /: riepilogo della finestra e della sezione attiva.</li>
-    <li>Numpad . (Punto/Canc): silenzio vocale immediato.</li>
-    <li>NVDA+H / F1: aiuto rapido comandi.</li>
+    <li>Tab / Numpad 9: salta alla sezione o categoria successiva.</li>
+    <li>Shift+Tab / Numpad 7: salta alla sezione o categoria precedente.</li>
+    <li>Invio / Numpad Invio: attiva il controllo corrente (o apre l'entità selezionata nell'Outliner).</li>
+    <li>Spazio: attiva il controllo corrente nei menu; mette o toglie la pausa in partita (anche nell'Outliner).</li>
+    <li>Escape: chiude aiuto, Outliner o finestra secondaria tornando alla vista e riga precedente.</li>
+    <li>Alt+O / NVDA+Shift+O: passa tra HUD di partita e Outliner virtualizzato (apre l'Outliner se chiuso).</li>
     <li>Alt+T / NVDA+Shift+T: legge data, pausa e velocità in partita.</li>
     <li>Alt+R / NVDA+Shift+R: legge tutte le risorse visibili nella barra superiore.</li>
     <li>Alt+A / NVDA+Shift+A: legge avvisi e notifiche attive.</li>
+    <li>Numpad 5: rilegge l'elemento corrente.</li>
+    <li>Numpad /: riepilogo della finestra e della sezione attiva.</li>
+    <li>Numpad . (Punto/Canc): silenzio vocale immediato.</li>
+    <li>NVDA+H / F1 / Alt+H: apre o chiude l'Aiuto Generale navigabile per categorie.</li>
+    <li>Alt+Shift+H / NVDA+Shift+H: apre o chiude l'Aiuto Contestuale della schermata attiva.</li>
     <li>NVDA+Shift+S: annuncia lo stato corrente dell'add-on e della finestra attiva.</li>
     <li>NVDA+Shift+D: salva uno snapshot diagnostico JSON.</li>
     <li>NVDA+Shift+E: attiva o sospende temporaneamente StellarisAccess.</li>

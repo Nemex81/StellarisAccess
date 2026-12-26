@@ -8,8 +8,16 @@ from .game_setup_view import build_game_setup_view
 from .ingame_hud_view import build_ingame_hud_view, build_start_screen_view
 from .loadgame_view import build_loadgame_view
 from .models import VirtualItem, VirtualItemKind, VirtualView
+from .outliner_view import build_outliner_view
 from .pause_menu_view import build_pause_menu_view
 from .settings_view import build_settings_view
+
+_WINDOW_TITLES_IT: dict[str, str] = {
+    "planet_view": "Scheda Pianeta",
+    "fleet_view": "Scheda Flotta",
+    "starbase_view": "Base Stellare",
+    "savegame_view": "Salva Partita",
+}
 
 
 def _build_generic_view(win: WindowSnapshot) -> VirtualView:
@@ -48,9 +56,10 @@ def _build_generic_view(win: WindowSnapshot) -> VirtualView:
                 )
             )
     sections = ("Controlli",) if items else ()
+    title = _WINDOW_TITLES_IT.get(win.name) or _WINDOW_TITLES_IT.get(win.source) or win.name or "Finestra"
     return VirtualView(
         view_id=win.name or "generic",
-        title=win.name or "Finestra",
+        title=title,
         subtitle="",
         sections=sections,
         items=tuple(items),
@@ -58,13 +67,22 @@ def _build_generic_view(win: WindowSnapshot) -> VirtualView:
     )
 
 
-def build_virtual_view(snapshot: ProbeSnapshot) -> VirtualView | None:
+def build_virtual_view(
+    snapshot: ProbeSnapshot,
+    *,
+    prefer_outliner: bool = False,
+) -> VirtualView | None:
     """Return the virtualized view matching the active window, or None if unavailable."""
     if snapshot.status != ProviderStatus.READY:
         return None
     active = snapshot.active_window()
     if active is None:
         return None
+    if prefer_outliner and (active.name == "maingui" or active.source == "maingui"):
+        if any((w.name == "outliner" or w.source == "outliner") and w.visible for w in snapshot.windows):
+            return build_outliner_view(snapshot)
+    if active.name == "outliner" or active.source == "outliner":
+        return build_outliner_view(snapshot, active)
     if active.name == "frontendgui" or active.source == "frontendgui":
         return build_frontend_view(snapshot, active)
     if active.name == "settings_view" or active.source == "settings_view":

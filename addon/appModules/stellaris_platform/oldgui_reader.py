@@ -494,6 +494,7 @@ class OldGuiMemoryProvider:
         limit = max_rows if (raw_count is None or raw_count <= 0) else min(int(raw_count), max_rows)
         node_item_off = parse_int(slb_cfg["node_item"])
         node_next_off = parse_int(slb_cfg["node_next"])
+        wrap_cw_off = parse_int(slb_cfg["node_container_offset"]) if "node_container_offset" in slb_cfg else None
         cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
 
         node = head
@@ -506,6 +507,11 @@ class OldGuiMemoryProvider:
             item_ptr = read_u64(self._reader, node + node_item_off)
             if item_ptr is not None and is_valid_user_ptr(item_ptr):
                 row_path = f"{list_path}/row_{row_idx}"
+                wrapped_cw = (
+                    read_u64(self._reader, item_ptr + wrap_cw_off)
+                    if wrap_cw_off is not None
+                    else None
+                )
                 if self._is_valid_container(item_ptr, gui_ptr, module_base):
                     self._traverse_container(
                         win_ptr=item_ptr, container_path=row_path, gui_ptr=gui_ptr,
@@ -516,6 +522,13 @@ class OldGuiMemoryProvider:
                 elif self._is_valid_container(item_ptr - cw_sub, gui_ptr, module_base):
                     self._traverse_container(
                         win_ptr=item_ptr - cw_sub, container_path=row_path, gui_ptr=gui_ptr,
+                        module_base=module_base, viewport=viewport, ancestor_visible=True,
+                        focused_addr=focused_addr, zmap=zmap, visited=visited,
+                        depth=depth + 1, out_widgets=out_widgets, raw_nodes=raw_nodes,
+                    )
+                elif wrapped_cw is not None and self._is_valid_container(wrapped_cw, gui_ptr, module_base):
+                    self._traverse_container(
+                        win_ptr=wrapped_cw, container_path=row_path, gui_ptr=gui_ptr,
                         module_base=module_base, viewport=viewport, ancestor_visible=True,
                         focused_addr=focused_addr, zmap=zmap, visited=visited,
                         depth=depth + 1, out_widgets=out_widgets, raw_nodes=raw_nodes,
@@ -802,22 +815,27 @@ class OldGuiMemoryProvider:
         if not visible_windows:
             return ("", tuple(windows))
 
-        def _window_priority(win: WindowSnapshot) -> tuple[int, int, int]:
-            # Prefer secondary/modal overlays over base views (frontendgui, maingui, zorder).
-            is_secondary = 1 if win.source not in ("frontendgui", "maingui", "zorder") else 0
-            return (is_secondary, win.z_index, 1 if win.enabled else 0)
+        def _window_priority(win: WindowSnapshot) -> tuple[int, int, int, int]:
+            # Prefer secondary/modal overlays over base HUD views (frontendgui, maingui, outliner, zorder).
+            is_secondary = 1 if win.source not in ("frontendgui", "maingui", "outliner", "zorder") else 0
+            prefer_main = 1 if win.source == "maingui" else 0
+            return (is_secondary, prefer_main, win.z_index, 1 if win.enabled else 0)
 
         active_win = max(visible_windows, key=_window_priority)
         active_name = active_win.name
         updated: list[WindowSnapshot] = []
         for win in windows:
             is_active = win.address == active_win.address and win.visible
+            coexists_with_main = (
+                active_win.source == "maingui" and win.source == "outliner"
+            )
             covered_window = (
                 win.visible
                 and not is_active
+                and not coexists_with_main
                 and (
                     win.z_index < active_win.z_index
-                    or active_win.source not in ("frontendgui", "maingui", "zorder")
+                    or active_win.source not in ("frontendgui", "maingui", "outliner", "zorder")
                 )
             )
             if covered_window:
@@ -920,6 +938,190 @@ class OldGuiMemoryProvider:
             if node is not None and node.visible:
                 out.append(node)
         return out
+
+    def _collect_outliner_tab_buttons(
+        self,
+        ordered_z_owners: list[int],
+        tab_names: list[str],
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+    ) -> list[RawWidgetNode]:
+        """Collect visible deduplicated button_overlay tab buttons from Z-order."""
+        ol_cfg = self._schema.get("outliner", {})
+        target_type = str(ol_cfg.get("tab_button_type_name", "button_overlay"))
+        vt_btn = module_base + parse_int(self._schema["vtables_rva"]["CButton"])
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+
+        seen: set[int] = set()
+        candidates: list[RawWidgetNode] = []
+        for owner in ordered_z_owners:
+            if not is_valid_user_ptr(owner) or owner in seen:
+                continue
+            if read_u64(self._reader, owner) != vt_btn:
+                continue
+            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                continue
+            type_ptr = read_u64(self._reader, owner + go_type_off)
+            if type_ptr is None or not is_valid_user_ptr(type_ptr):
+                continue
+            tname = read_std_string(self._reader, type_ptr + type_name_off, max_len=64)
+            if tname != target_type:
+                continue
+            seen.add(owner)
+            node = self._read_widget_entry(
+                widget_ptr=owner,
+                widget_name="tab_btn",
+                kind=WidgetKind.BUTTON,
+                gui_ptr=gui_ptr,
+                module_base=module_base,
+                viewport=viewport,
+                ancestor_visible=True,
+                focused_addr=focused_addr,
+                zmap=zmap,
+                container_path="outliner/tabs",
+            )
+            if node is not None and node.visible:
+                candidates.append(node)
+
+        candidates.sort(
+            key=lambda n: (n.rect.client_center.x if (n.rect and n.rect.client_center) else 9999)
+        )
+        out: list[RawWidgetNode] = []
+        for idx, node in enumerate(candidates):
+            label = tab_names[idx] if idx < len(tab_names) and tab_names[idx] else f"Scheda {idx + 1}"
+            out.append(
+                RawWidgetNode(
+                    address=node.address,
+                    name=f"tab_btn_{idx}",
+                    kind=node.kind,
+                    text=label,
+                    visible=node.visible,
+                    enabled=node.enabled,
+                    transparent=node.transparent,
+                    checked=node.checked,
+                    focused=node.focused,
+                    covered=False,
+                    z_index=node.z_index,
+                    rect=node.rect,
+                    container_path=f"outliner/tabs/tab_btn_{idx}",
+                )
+            )
+        return out
+
+    def _read_outliner_tab_label(self, tab_cw: int) -> str:
+        """Read tab_name instantTextBox directly from an outliner_tab_window without traversing its list."""
+        tcol = self._schema["ccontainer_window"]["collections"].get("instantTextBoxType")
+        if not isinstance(tcol, dict):
+            return ""
+        ptrs = read_carray_ptrs(self._reader, tab_cw + parse_int(tcol["objects"]), self._schema, max_count=16)
+        names = read_carray_cstrings(self._reader, tab_cw + parse_int(tcol["names"]), self._schema, max_count=16)
+        if not ptrs or not names:
+            return ""
+        for nm, ptr in zip(names, ptrs):
+            if nm.lower() == "tab_name" and is_valid_user_ptr(ptr):
+                txt = self._read_instant_text_box_string(ptr)
+                if txt:
+                    return txt.strip()
+        return ""
+
+    def _read_outliner_window(
+        self,
+        ingame_ptr: int,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+        ordered_z_owners: list[int],
+        raw_nodes: list[dict[str, Any]] | None,
+    ) -> WindowSnapshot | None:
+        """Build a unified WindowSnapshot for COutliner (controller, tab buttons, and active tab)."""
+        ingame_cfg = self._schema.get("ingame", {})
+        ol_cfg = self._schema.get("outliner", {})
+        ol_off_str = ingame_cfg.get("outliner_view_offset") if isinstance(ingame_cfg, dict) else None
+        if not ol_off_str or not isinstance(ol_cfg, dict):
+            return None
+        ol_ptr = read_u64(self._reader, ingame_ptr + parse_int(ol_off_str))
+        if ol_ptr is None or not is_valid_user_ptr(ol_ptr):
+            return None
+
+        cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
+        ctrl_off = parse_int(ol_cfg.get("controller_window_offset", "0x78"))
+        tabs_win_off = parse_int(ol_cfg.get("tabs_window_offset", "0x498"))
+        tab_arr_off = parse_int(ol_cfg.get("tab_views_array_offset", "0x4C8"))
+        tab_cw_off = parse_int(ol_cfg.get("tab_view_container_offset", "0x78"))
+
+        widgets: list[RawWidgetNode] = []
+        ctrl_cw = read_u64(self._reader, ol_ptr + ctrl_off)
+        if ctrl_cw is not None and self._is_valid_container(ctrl_cw, gui_ptr, module_base):
+            self._traverse_container(
+                win_ptr=ctrl_cw, container_path="outliner/controller", gui_ptr=gui_ptr,
+                module_base=module_base, viewport=viewport, ancestor_visible=True,
+                focused_addr=focused_addr, zmap=zmap, visited=set(), depth=0,
+                out_widgets=widgets, raw_nodes=raw_nodes,
+            )
+
+        tabs_cw = read_u64(self._reader, ol_ptr + tabs_win_off)
+        tabs_visible = False
+        if tabs_cw is not None and self._is_valid_container(tabs_cw, gui_ptr, module_base):
+            tflags = self._read_gui_object_flags(tabs_cw + cw_sub, gui_ptr, module_base)
+            tabs_visible = bool(tflags and tflags[1])
+
+        tab_names: list[str] = []
+        tab_views = read_carray_ptrs(self._reader, ol_ptr + tab_arr_off, self._schema, max_count=16) or []
+        active_tab_cws: list[tuple[int, int]] = []
+        for idx, sub_ptr in enumerate(tab_views):
+            if not is_valid_user_ptr(sub_ptr):
+                tab_names.append("")
+                continue
+            tab_cw = read_u64(self._reader, sub_ptr + tab_cw_off)
+            if tab_cw is None or not self._is_valid_container(tab_cw, gui_ptr, module_base):
+                tab_names.append("")
+                continue
+            tab_names.append(self._read_outliner_tab_label(tab_cw))
+            if tabs_visible:
+                fl = self._read_gui_object_flags(tab_cw + cw_sub, gui_ptr, module_base)
+                if fl and fl[1]:
+                    active_tab_cws.append((idx, tab_cw))
+
+        if tabs_visible:
+            tab_btns = self._collect_outliner_tab_buttons(
+                ordered_z_owners=ordered_z_owners,
+                tab_names=tab_names,
+                gui_ptr=gui_ptr,
+                module_base=module_base,
+                viewport=viewport,
+                focused_addr=focused_addr,
+                zmap=zmap,
+            )
+            widgets.extend(tab_btns)
+            for idx, tab_cw in active_tab_cws:
+                self._traverse_container(
+                    win_ptr=tab_cw, container_path=f"outliner/tab_{idx}", gui_ptr=gui_ptr,
+                    module_base=module_base, viewport=viewport, ancestor_visible=True,
+                    focused_addr=focused_addr, zmap=zmap, visited=set(), depth=0,
+                    out_widgets=widgets, raw_nodes=raw_nodes,
+                )
+
+        if not tabs_visible and not widgets:
+            return None
+        eff_z = max([-1] + [w.z_index for w in widgets if w.visible and w.z_index >= 0])
+        return WindowSnapshot(
+            name="outliner",
+            template_name="interface/outliner.gui",
+            address=ol_ptr,
+            source="outliner",
+            visible=(tabs_visible or any(w.visible for w in widgets)),
+            enabled=True,
+            active=False,
+            z_index=eff_z,
+            widgets=tuple(widgets),
+        )
 
     def _collect_hud_alerts_and_messages(
         self,
@@ -1102,6 +1304,9 @@ class OldGuiMemoryProvider:
                     ("main_view_offset", "maingui", True),
                     ("start_screen_view_offset", "start_screen", False),
                     ("pause_view_offset", "pause_menu", False),
+                    ("planet_view_offset", "planet_view", False),
+                    ("fleet_view_offset", "fleet_view", False),
+                    ("starbase_view_offset", "starbase_view", False),
                     ("savegame_view_offset", "savegame_view", False),
                     ("loadgame_view_offset", "loadgame_view", False),
                 )
@@ -1150,6 +1355,19 @@ class OldGuiMemoryProvider:
                                 )
                         seen_windows.add(win_ptr)
                         windows.append(ig_snap)
+                ol_snap = self._read_outliner_window(
+                    ingame_ptr=ingame_ptr,
+                    gui_ptr=gui_ptr,
+                    module_base=module_base,
+                    viewport=viewport,
+                    focused_addr=focused_addr,
+                    zmap=zmap,
+                    ordered_z_owners=ordered_z_owners,
+                    raw_nodes=raw_nodes,
+                )
+                if ol_snap is not None and ol_snap.visible:
+                    seen_windows.add(ol_snap.address)
+                    windows.append(ol_snap)
 
         # Fallback: detect any visible CContainerWindow in z-order if frontend views are empty.
         if not any(w.visible for w in windows):

@@ -214,7 +214,9 @@ class AppModule(appModuleHandler.AppModule):
     def script_readHudResources(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_resources, respect_edit=False)
     @script(gestures=["kb:alt+a", "kb:NVDA+shift+a"], description="Legge avvisi e notifiche attive in partita")
     def script_readHudAlerts(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_alerts, respect_edit=False)
-    @script(gesture="kb:escape", description="Chiude la finestra secondaria con Escape")
+    @script(gestures=["kb:alt+o", "kb:NVDA+shift+o"], description="Passa tra HUD di partita e Outliner virtualizzato")
+    def script_toggleOutliner(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_outliner_mode, respect_edit=False)
+    @script(gesture="kb:escape", description="Chiude aiuto, Outliner o finestra secondaria con Escape")
     def script_goBack(self, g) -> None:
         if not self._controller.enabled: g.send(); return
         self._has_app_focus = True; self._sync_focus(); self._start_timer()
@@ -226,8 +228,10 @@ class AppModule(appModuleHandler.AppModule):
     def script_readSummary(self, g) -> None: self._handle_or_pass(g, self._controller.read_summary, respect_edit=False)
     @script(gestures=["kb:numpadDelete", "kb:numpadDecimal"], description="Silenzio vocale immediato")
     def script_silence(self, g) -> None: self._controller.silence()
-    @script(gestures=["kb:NVDA+h", "kb:f1"], description="Aiuto comandi StellarisAccess")
-    def script_help(self, g) -> None: self._controller.read_help()
+    @script(gestures=["kb:NVDA+h", "kb:f1", "kb:alt+h"], description="Apre o chiude Aiuto Generale StellarisAccess")
+    def script_help(self, g) -> None: self._controller.toggle_global_help()
+    @script(gestures=["kb:alt+shift+h", "kb:NVDA+shift+h"], description="Apre o chiude Aiuto Contestuale schermata attiva")
+    def script_contextHelp(self, g) -> None: self._controller.toggle_context_help()
     @script(gesture="kb:NVDA+shift+s", description="Annuncia lo stato di StellarisAccess e della finestra attiva")
     def script_reportStatus(self, g) -> None: self._speech.say(self._controller.get_status_text(), interrupt=True)
     @script(gesture="kb:NVDA+shift+d", description="Salva snapshot diagnostico JSON")

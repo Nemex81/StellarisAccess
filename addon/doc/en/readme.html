@@ -2,15 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>StellarisAccess 0.3.0 - Quick Guide</title>
+  <title>StellarisAccess 0.4.0 - Quick Guide</title>
 </head>
 <body>
-  <h1>StellarisAccess 0.3.0</h1>
+  <h1>StellarisAccess 0.4.0</h1>
   <p>Read-only native NVDA accessibility layer for Stellaris (pdx_oldgui). Zero memory writes and no mandatory OCR dependency.</p>
 
-  <h2>Scope of version 0.3.0</h2>
+  <h2>Scope of version 0.4.0</h2>
   <ul>
-    <li>In-game HUD (maingui): current date, pause state, speed, topbar resources with monthly balances, and active alerts/notifications.</li>
+    <li>Virtualized Outliner (outliner.gui): navigates categories (Sectors, Planets, Military Fleets, Civilian Ships, Shipyards), expands/collapses categories, switches tabs, preserves stable row focus across updates, opens planet/fleet/starbase views, and returns to the exact same row on Escape.</li>
+    <li>Navigable General Help and dynamic Contextual Help: categorized command catalog and context-filtered help for the active view, both closed with Escape or by repeating the shortcut.</li>
+    <li>In-game HUD (maingui): current date, pause state, speed, topbar resources with monthly balances, and active alerts/notifications (also reachable while inside Outliner).</li>
     <li>Main menu (frontendgui): reads version info and navigates real menu actions while filtering decorative portraits and logos.</li>
     <li>Settings (settings_view): navigates all five tabs (Graphics, Sound, Gameplay, Messages &amp; Alerts, Accessibility), spinners, checkboxes, edit boxes, and audio sliders.</li>
     <li>New Game (game_setup): navigates Empire Selection and Galaxy Setup details with action buttons.</li>
@@ -26,17 +28,20 @@
     <li>Right Arrow / Numpad 6: next spinner or slider value, or next item.</li>
     <li>Page Down / Shift+Left: coarse slider decrease (5 steps) or jump back 5 items.</li>
     <li>Page Up / Shift+Right: coarse slider increase (5 steps) or jump forward 5 items.</li>
-    <li>Tab / Numpad 9: next section.</li>
-    <li>Shift+Tab / Numpad 7: previous section.</li>
-    <li>Enter / Numpad Enter / Space: activate current control.</li>
-    <li>Escape: close Settings and restore previous menu item focus.</li>
-    <li>Numpad 5: repeat current item.</li>
-    <li>Numpad /: window summary.</li>
-    <li>Numpad . (Decimal/Delete): stop speech.</li>
-    <li>NVDA+H / F1: quick command help.</li>
+    <li>Tab / Numpad 9: next section or category.</li>
+    <li>Shift+Tab / Numpad 7: previous section or category.</li>
+    <li>Enter / Numpad Enter: activate current control (or open selected Outliner item).</li>
+    <li>Space: activate current control in menus; pause/unpause in game (including inside Outliner).</li>
+    <li>Escape: close help, Outliner, or secondary window and return to previous context.</li>
+    <li>Alt+O / NVDA+Shift+O: toggle between in-game HUD and virtualized Outliner (opens Outliner if collapsed).</li>
     <li>Alt+T / NVDA+Shift+T: read in-game date, pause state, and speed.</li>
     <li>Alt+R / NVDA+Shift+R: read visible topbar resources.</li>
     <li>Alt+A / NVDA+Shift+A: read active alerts and notifications.</li>
+    <li>Numpad 5: repeat current item.</li>
+    <li>Numpad /: window summary.</li>
+    <li>Numpad . (Decimal/Delete): stop speech.</li>
+    <li>NVDA+H / F1 / Alt+H: toggle navigable General Help.</li>
+    <li>Alt+Shift+H / NVDA+Shift+H: toggle dynamic Contextual Help for the active view.</li>
     <li>NVDA+Shift+S: announce current add-on status and active window.</li>
     <li>NVDA+Shift+D: save diagnostic JSON snapshot.</li>
     <li>NVDA+Shift+E: toggle StellarisAccess on or off.</li>
