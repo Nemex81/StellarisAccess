@@ -585,6 +585,17 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Escape", "Chiude Progettista Navi."),
         ),
     ),
+    "discoveries_view": (
+        "Scoperte e Reliquie",
+        (
+            ("Tab e Shift Tab", "Salta tra Schede, Riepilogo, Reliquie, Azioni Manufatti, Azioni Astrali, Collezione, Vivario e Azioni."),
+            ("Su e Giù", "Scorri reliquie, azioni manufatti, esemplari o creature."),
+            ("Invio", "Cambia scheda (Z, X, C, V), attiva una reliquia o un'azione manufatti, oppure chiude la finestra."),
+            ("NVDA D o Alt Shift D", "Legge il tooltip nativo della reliquia, azione o esemplare selezionato."),
+            ("Numpad diviso", "Legge il riepilogo di reliquie ritrovate, tripudio, manufatti e azioni disponibili."),
+            ("Escape", "Chiude Scoperte e Reliquie."),
+        ),
+    ),
 }
 
 

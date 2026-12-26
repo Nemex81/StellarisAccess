@@ -57,6 +57,7 @@ from .views.ingame_hud_view import (
     format_time_summary,
 )
 from .views.leaders_traditions_view import format_leaders_traditions_summary
+from .views.discoveries_view import format_discoveries_summary
 from .views.market_view import format_market_summary, format_monthly_trade_summary
 from .views.models import VirtualItemKind, VirtualView
 from .views.outliner_view import build_outliner_view
@@ -116,6 +117,10 @@ _TAB_HOTKEYS: dict[str, int] = {
     "gc:tab:community": VK_Z,
     "gc:tab:senate": VK_X,
     "gc:tab:resolutions": VK_C,
+    "discoveries:tab:relics": VK_Z,
+    "discoveries:tab:collection": VK_X,
+    "discoveries:tab:vivarium": VK_C,
+    "discoveries:tab:astral_actions": VK_V,
 }
 
 
@@ -1868,6 +1873,7 @@ class AccessibilityController:
             "popup_dialog": ("popup:decline",),
             "savegame_view": ("generic:action:close",),
             "ship_designer_view": ("generic:action:close",),
+            "discoveries_view": ("discoveries:action:close",),
         }
         if view.view_id in _smart_close_map:
             for target_id in _smart_close_map[view.view_id]:
@@ -2226,6 +2232,9 @@ class AccessibilityController:
             return
         if view.view_id == "game_setup":
             self._speech.say(format_game_setup_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "discoveries_view":
+            self._speech.say(format_discoveries_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         if view.view_id in (
             "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",

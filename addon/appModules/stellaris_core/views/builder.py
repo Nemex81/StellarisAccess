@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
 from ..widget_labels import is_decorative_widget, resolve_widget_label
 from .combat_view import build_combat_stats_view, build_combat_view
+from .discoveries_view import build_discoveries_view
 from .empire_creation_view import build_empire_creation_view, is_empire_creation_window
 from .diplomacy_view import (
     build_agreement_view,
@@ -387,4 +388,6 @@ def build_virtual_view(
         return build_pause_menu_view(snapshot, active)
     if active.name == "popup_dialog" or active.source == "popup_dialog":
         return build_popup_dialog_view(snapshot, active)
+    if active.name == "discoveries_view" or active.source == "discoveries_view":
+        return build_discoveries_view(snapshot, active)
     return _build_generic_view(active)
