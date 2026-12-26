@@ -2,10 +2,10 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>StellarisAccess 1.0.3</title>
+<title>StellarisAccess 1.1.0</title>
 </head>
 <body>
-<h1>StellarisAccess 1.0.3 (Beta Giocabile)</h1>
+<h1>StellarisAccess 1.1.0</h1>
 <p>Componente aggiuntivo per NVDA che rende accessibile da tastiera e tastierino numerico Stellaris (versione 4.6.2 Corona Borealis, build 9281, Steam 27144646) in sola lettura esterna, senza OCR e senza modificare i file di gioco.</p>
 
 <h2>Requisiti</h2>
@@ -18,15 +18,15 @@
 
 <h2>Installazione</h2>
 <ul>
-<li>Apri il pacchetto stellaris-1.0.3.nvda-addon con NVDA e conferma l'installazione.</li>
+<li>Apri il pacchetto stellaris-1.1.0.nvda-addon con NVDA e conferma l'installazione.</li>
 <li>Riavvia NVDA.</li>
 <li>Avvia Stellaris: il componente si attiva automaticamente nel processo del gioco.</li>
 </ul>
 
 <h2>Aiuto e Guida Vocale in Gioco</h2>
 <ul>
-<li>NVDA+H, F1 o Alt+H: apre o chiude il catalogo generale comandi suddiviso per categorie.</li>
-<li>Alt+Shift+H o NVDA+Shift+H: apre o chiude l'aiuto contestuale filtrato sulla schermata o finestra attiva.</li>
+<li>NVDA+H o Alt+H: apre o chiude il catalogo generale comandi suddiviso per categorie (F1 e' restituito a Stellaris nativo).</li>
+<li>Alt+Shift+H o NVDA+Shift+H: apre o chiude l'aiuto contestuale filtrato sulla schermata o finestra attiva (copertura 100%).</li>
 </ul>
 
 <h2>Navigazione Schermate, Sezioni, Cursori e Testo</h2>
@@ -38,6 +38,9 @@
 <li>Invio (oppure Numpad Invio): attiva il controllo o entra in un campo di testo.</li>
 <li>Spazio: attiva i controlli nei menu; mette o toglie la pausa in partita.</li>
 <li>Escape: chiude in modo intelligente editor, pannelli secondari, popup modali (scegliendo Annulla per sicurezza) o l'Outliner.</li>
+<li>Home e Fine: salta alla prima o all'ultima voce della schermata corrente (rispetta la modifica testo).</li>
+<li>Alt+Shift+N o NVDA+Shift+N: apre il Navigatore Rapido ricercabile sulle voci della schermata attiva.</li>
+<li>NVDA+Tab: annuncia dove sono (finestra, sezione, voce e posizione).</li>
 <li>Numpad 5: rilegge la voce corrente.</li>
 <li>Numpad diviso: legge il riepilogo della finestra attiva.</li>
 <li>Numpad punto: silenzio vocale immediato.</li>
@@ -84,6 +87,8 @@
 <li>NVDA+Shift+E: sospende o riattiva temporaneamente StellarisAccess.</li>
 <li>NVDA+Shift+S: annuncia versione, stato del lettore, livello log e finestra attiva.</li>
 <li>NVDA+Shift+D: salva una segnalazione diagnostica JSON con snapshot e comandi recenti.</li>
+<li>Alt+Shift+F: alterna il profilo verbosita' degli annunci automatici (Standard, Essenziale, Silenzioso).</li>
+<li>Control+Alt+Pagina Su, Pagina Giu', Home e Fine: scorre la cronologia degli ultimi 100 annunci e notifiche.</li>
 <li>Alt+Shift+L o NVDA+Shift+L: alterna i log tra livello Leggero e livello Debug completo.</li>
 </ul>
 

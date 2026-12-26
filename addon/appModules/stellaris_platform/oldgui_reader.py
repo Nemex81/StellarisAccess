@@ -302,6 +302,7 @@ class OldGuiMemoryProvider:
         enabled = gui_enabled and not locked
         checked: bool | None = None
         text = ""
+        sprite_name = ""
         rect: GuiRect | None = None
 
         if kind == WidgetKind.DROPDOWN:
@@ -320,6 +321,13 @@ class OldGuiMemoryProvider:
             text = clean_stellaris_text(raw_text) if raw_text else ""
             gfx_node = read_u64(self._reader, widget_ptr + parse_int(bcfg["graphics_node"]))
             if gfx_node is not None:
+                if not text:
+                    sp_ptr = read_u64(
+                        self._reader,
+                        gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]),
+                    )
+                    if sp_ptr is not None and is_valid_user_ptr(sp_ptr):
+                        sprite_name = read_std_string(self._reader, sp_ptr + 0x18, max_len=80) or ""
                 sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
                 rect = compute_widget_rect(
                     self._reader,
@@ -447,6 +455,7 @@ class OldGuiMemoryProvider:
             z_index=z_index,
             rect=rect,
             container_path=full_path,
+            sprite_name=sprite_name,
         )
 
     def _pair_sibling_button_labels(

@@ -1,6 +1,6 @@
-# Manuale Giocatore — StellarisAccess v1.0.3 (Beta Giocabile)
+# Manuale Giocatore — StellarisAccess v1.1.0
 
-Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.0.3`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
+Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.1.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
 
 ---
 
@@ -9,7 +9,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - **Screen reader**: NVDA `2023.1` o successivo (collaudato su NVDA `2026.3.3`).
 - **Gioco**: Stellaris `4.6.2 (9281)` in esecuzione.
 - **Mod consigliata**: *Stellaris Traduzione Italiana* (Steam Workshop ID `2611194666`). La vecchia mod *Screen reader friendly UI* (`2184749828`) non e' necessaria ed e' sostituita dalle viste virtualizzate native.
-- **Installazione**: apri `dist\stellaris-1.0.3.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
+- **Installazione**: apri `dist\stellaris-1.1.0.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
 - **Sicurezza memoria e checksum**: StellarisAccess legge solo tramite `PROCESS_VM_READ`, non scrive mai nella memoria del gioco, non modifica alcun file nella cartella di installazione di Stellaris (`checksum_manifest.txt` intatto) ed e' pienamente compatibile con **Ironman**, **Obiettivi Steam** e **Multiplayer**.
 - **Nebbia di guerra rigorosa**: Atlante Galattico, segnalibri e monitor diplomatico espongono soltanto sistemi, iperlinee, corpi celesti e imperi legalmente conosciuti dal giocatore.
 
@@ -17,8 +17,8 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 
 ## 2. Aiuto e Guida Vocale in Gioco
 
-- `NVDA+H`, `F1` o `Alt+H`: apre o chiude il catalogo generale dei comandi diviso per categorie.
-- `Alt+Shift+H` o `NVDA+Shift+H`: apre o chiude l'aiuto contestuale filtrato sulla schermata, pannello o finestra modale attiva.
+- `NVDA+H` o `Alt+H`: apre o chiude il catalogo generale dei comandi diviso per categorie (`F1` e' restituito al gioco nativo per aprire Governo).
+- `Alt+Shift+H` o `NVDA+Shift+H`: apre o chiude l'aiuto contestuale filtrato sulla schermata, pannello o finestra modale attiva (copertura 100%).
 
 ---
 
@@ -27,6 +27,9 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - `Freccia Su` e `Freccia Giu'` (oppure `Numpad 8` e `Numpad 2`): sposta la selezione alla voce precedente o successiva con ciclo sicuro (`Safe Loop`).
 - `Tab` e `Shift+Tab` (oppure `Numpad 9` e `Numpad 7`): salta alla sezione o categoria successiva o precedente.
 - `Pagina Su` e `Pagina Giu'`: sposta di 5 voci alla volta oppure regola di 5 passi i cursori.
+- `Home` e `Fine`: salta alla prima o all'ultima voce della schermata (passa al gioco durante la digitazione nei campi di testo).
+- `Alt+Shift+N` o `NVDA+Shift+N`: apre il Navigatore Rapido ricercabile sulle voci della schermata corrente.
+- `NVDA+Tab`: annuncia dove sono (finestra, sezione, controllo e posizione).
 - `Freccia Sinistra` e `Freccia Destra` (oppure `Numpad 4` e `Numpad 6`): regola i selettori e cursori (tieni premuto `Shift` per passi da 5).
 - `Invio` (oppure `Numpad Invio`): attiva il controllo selezionato, apre una scheda o entra in un campo di testo.
 - `Spazio`: attiva il controllo nei menu; mette o toglie la pausa quando sei in partita.
@@ -122,6 +125,8 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 
 - `NVDA+Shift+E`: sospende o riattiva temporaneamente StellarisAccess.
 - `NVDA+Shift+S`: annuncia versione, stato del lettore, livello log e finestra attiva.
+- `Alt+Shift+F`: alterna il profilo verbosita' degli annunci automatici (Standard, Essenziale, Silenzioso).
+- `Control+Alt+Pagina Su`, `Control+Alt+Pagina Giu'`, `Control+Alt+Home` e `Control+Alt+Fine`: scorre la cronologia degli ultimi 100 annunci e notifiche (precedente, successivo, piu' vecchio, piu' recente).
 - `Alt+Shift+L` o `NVDA+Shift+L`: alterna il livello di log runtime tra **Leggero** standard e **Debug** completo.
 - `NVDA+Shift+D`: esporta una segnalazione diagnostica JSON completa (in `%LOCALAPPDATA%\StellarisAccess\diagnostics`).
 - **Procedura consigliata per segnalare un problema**: attiva il livello Debug con `Alt+Shift+L`, riproduci il passaggio, premi `NVDA+Shift+D` per salvare lo snapshot e torna subito al livello Leggero con `Alt+Shift+L`.

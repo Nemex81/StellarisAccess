@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
+from ..widget_labels import is_decorative_widget, resolve_widget_label
 from .combat_view import build_combat_stats_view, build_combat_view
 from .empire_creation_view import build_empire_creation_view, is_empire_creation_window
 from .diplomacy_view import (
@@ -96,47 +97,147 @@ _WINDOW_TITLES_IT: dict[str, str] = {
 
 
 def _build_generic_view(win: WindowSnapshot) -> VirtualView:
-    items: list[VirtualItem] = []
-    for idx, w in enumerate(win.widgets):
-        if not w.visible or w.covered:
-            continue
-        if w.kind == WidgetKind.BUTTON and w.text:
-            items.append(
+    def _sort_pos(w) -> tuple[int, int]:
+        if w.rect is not None and w.rect.client_center is not None:
+            return (int(w.rect.client_center.y), int(w.rect.client_center.x))
+        return (9999, 9999)
+
+    vis = [w for w in win.widgets if w.visible and not w.covered and not is_decorative_widget(w)]
+    edit_items: list[VirtualItem] = []
+    ctrl_items: list[VirtualItem] = []
+    info_items: list[VirtualItem] = []
+    seen_texts: set[str] = set()
+    btn_fallback_idx = 0
+    close_assigned = False
+
+    for idx, w in enumerate(sorted(vis, key=_sort_pos)):
+        tp = w.rect.client_center if w.rect is not None else None
+        if w.kind == WidgetKind.EDITBOX:
+            label = resolve_widget_label(w, fallback_index=len(edit_items) + 1)
+            edit_items.append(
                 VirtualItem(
-                    item_id=f"{win.name}:{idx}:{w.name}",
-                    label=w.text,
-                    value="",
-                    kind=VirtualItemKind.BUTTON,
+                    item_id=f"{win.name}:edit:{idx}:{w.name}",
+                    label=label,
+                    value=w.text.strip(),
+                    kind=VirtualItemKind.EDITBOX,
                     enabled=w.enabled,
                     checked=None,
                     focused=w.focused,
-                    section="Controlli",
-                    target_point=w.rect.client_center if w.rect is not None else None,
+                    section="Campi di Testo",
+                    target_point=tp,
                     raw_path=w.container_path,
                 )
             )
-        elif w.kind == WidgetKind.TEXT and w.text:
-            items.append(
+        elif w.kind == WidgetKind.BUTTON:
+            btn_fallback_idx += 1
+            label = resolve_widget_label(w, fallback_index=btn_fallback_idx)
+            name_low = w.name.strip().lower()
+            lbl_low = label.lower()
+            is_close = (
+                not close_assigned
+                and (
+                    name_low in ("close", "close_button", "cancel", "cancel_button", "back", "back_button")
+                    or lbl_low in ("chiudi", "annulla", "close", "cancel", "indietro", "back")
+                )
+            )
+            if is_close:
+                close_assigned = True
+                item_id = "generic:action:close"
+            else:
+                item_id = f"{win.name}:btn:{idx}:{w.name}"
+            ctrl_items.append(
                 VirtualItem(
-                    item_id=f"{win.name}:{idx}:{w.name}",
-                    label=w.text,
+                    item_id=item_id,
+                    label=label,
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=w.enabled,
+                    checked=w.checked,
+                    focused=w.focused,
+                    section="Controlli e Azioni",
+                    target_point=tp,
+                    raw_path=w.container_path,
+                )
+            )
+        elif w.kind == WidgetKind.CHECKBOX:
+            label = resolve_widget_label(w, fallback_index=len(ctrl_items) + 1)
+            ctrl_items.append(
+                VirtualItem(
+                    item_id=f"{win.name}:chk:{idx}:{w.name}",
+                    label=label,
+                    value="",
+                    kind=VirtualItemKind.CHECKBOX,
+                    enabled=w.enabled,
+                    checked=w.checked,
+                    focused=w.focused,
+                    section="Controlli e Azioni",
+                    target_point=tp,
+                    raw_path=w.container_path,
+                )
+            )
+        elif w.kind == WidgetKind.SPINNER:
+            label = resolve_widget_label(w, fallback_index=len(ctrl_items) + 1)
+            ctrl_items.append(
+                VirtualItem(
+                    item_id=f"{win.name}:spin:{idx}:{w.name}",
+                    label=label,
+                    value=w.text.strip(),
+                    kind=VirtualItemKind.SPIN_OPTION,
+                    enabled=w.enabled,
+                    checked=None,
+                    focused=w.focused,
+                    section="Controlli e Azioni",
+                    target_point=tp,
+                    raw_path=w.container_path,
+                )
+            )
+        elif w.kind == WidgetKind.SCROLLBAR:
+            label = resolve_widget_label(w, fallback_index=len(ctrl_items) + 1)
+            ctrl_items.append(
+                VirtualItem(
+                    item_id=f"{win.name}:slider:{idx}:{w.name}",
+                    label=label,
+                    value=w.text.strip(),
+                    kind=VirtualItemKind.SLIDER,
+                    enabled=w.enabled,
+                    checked=None,
+                    focused=w.focused,
+                    section="Controlli e Azioni",
+                    target_point=tp,
+                    raw_path=w.container_path,
+                )
+            )
+        elif w.kind == WidgetKind.TEXT and w.text.strip():
+            cleaned = w.text.strip()
+            if cleaned in seen_texts:
+                continue
+            seen_texts.add(cleaned)
+            info_items.append(
+                VirtualItem(
+                    item_id=f"{win.name}:txt:{idx}:{w.name}",
+                    label=cleaned,
                     value="",
                     kind=VirtualItemKind.TEXT,
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Controlli",
+                    section="Informazioni",
                     target_point=None,
                     raw_path=w.container_path,
                 )
             )
-    sections = ("Controlli",) if items else ()
+
+    items = edit_items + ctrl_items + info_items
+    sections: list[str] = []
+    for item in items:
+        if item.section not in sections:
+            sections.append(item.section)
     title = _WINDOW_TITLES_IT.get(win.name) or _WINDOW_TITLES_IT.get(win.source) or win.name or "Finestra"
     return VirtualView(
         view_id=win.name or "generic",
         title=title,
         subtitle="",
-        sections=sections,
+        sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
     )

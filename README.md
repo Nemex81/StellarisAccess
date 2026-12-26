@@ -1,4 +1,4 @@
-# StellarisAccess v1.0.3 (Beta Giocabile)
+# StellarisAccess v1.1.0 (Fase 2 · Lotto 12A)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
 
@@ -12,7 +12,8 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - Flotte, ordini (`Alt+Q`), menu ordini contestuale (`Control+Shift+Invio`), Gestore Flotte (`Alt+V`), Pianificatore Espansione e Colonizzazione (`Alt+P`), Basi Stellari e Cantieri (`Z/X/C/V`), monitor combattimenti (`Alt+C`).
 - Eventi prioritari, Ricerca Scientifica (`Alt+K`), Scheda Pianeta (`CGridBox`), Mercato Interno e Scambi Mensili Automatici (`Alt+M`).
 - **Governo, Diplomazia e Guerra**: Menu Rapido 12 schermate laterali (`Alt+U`), Governo e Consiglio (`Alt+J`), Leader, Tradizioni, Benefici di Ascensione, Specie, Contatti, Diplomazia, Primo Contatto, Spionaggio, Accordi, Federazione, Comunita' Galattica, Rivendicazioni e monitor RAM read-only (`Alt+W`).
-- Aiuto generale (`F1` / `Alt+H` / `NVDA+H`), aiuto contestuale (`Alt+Shift+H`), telemetria a 2 livelli (`Alt+Shift+L`) ed export diagnostico JSON (`NVDA+Shift+D`).
+- Aiuto generale (`NVDA+H` / `Alt+H`; `F1` restituito a Stellaris nativo), aiuto contestuale (`Alt+Shift+H`), **Navigatore Rapido ricercabile** (`Alt+Shift+N` / `NVDA+Shift+N`), "dove sono" (`NVDA+Tab`), `Home`/`End`, **cronologia 100 annunci** (`Control+Alt+Pagina Su/Giu'/Home/Fine`), **profili verbosita'** (`Alt+Shift+F`), telemetria a 2 livelli (`Alt+Shift+L`) ed export diagnostico JSON (`NVDA+Shift+D`).
+- Risolutore etichette universale (`widget_labels.py`) con supporto `sprite_name`, vista generica potenziata (`EDITBOX`, `CHECKBOX`, `SPINNER`, `SLIDER`, pulsanti sola-icona) e copertura 100% aiuti contestuali.
 
 ## Architettura
 

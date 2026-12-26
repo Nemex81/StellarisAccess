@@ -101,6 +101,7 @@ class RawWidgetNode:
     rect: GuiRect | None
     container_path: str
     paired_text_name: str | None = None
+    sprite_name: str = ""
 
     @property
     def actionable(self) -> bool:

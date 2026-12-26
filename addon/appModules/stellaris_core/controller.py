@@ -7,6 +7,7 @@ from pathlib import Path
 import time
 from typing import Callable, Protocol
 
+from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity
 from .galaxy_atlas import (
     DiplomacyStatusSnapshot,
     FleetStatusSnapshot,
@@ -178,6 +179,9 @@ class AccessibilityController:
         self._pending_before_val: str = ""
         self._last_hud_speed: str = ""
         self._last_hud_msg_ids: set[str] = set()
+        self._feed_verbosity: FeedVerbosity = FeedVerbosity.STANDARD
+        self._feed_history: AnnouncementHistory = AnnouncementHistory(max_entries=100)
+        self._feed_tracker: FeedDiffTracker = FeedDiffTracker()
         self._outliner_mode: bool = False
         self._help_mode: str = ""
         self._help_return_view: VirtualView | None = None
@@ -191,6 +195,14 @@ class AccessibilityController:
         self._active_combat_fleet_ids: set[int] = set()
         self._empire_menu_mode: bool = False
         self._empire_menu_return_view: VirtualView | None = None
+
+    @property
+    def feed_verbosity(self) -> FeedVerbosity:
+        return self._feed_verbosity
+
+    @property
+    def feed_history(self) -> AnnouncementHistory:
+        return self._feed_history
 
     @property
     def atlas_mode(self) -> str:
@@ -325,10 +337,13 @@ class AccessibilityController:
                 self._last_hud_msg_ids = {
                     i.item_id for i in view.items if i.item_id.startswith("hud:msg:")
                 }
+                self._feed_tracker.seed(view)
             if view.view_id == "event_window":
                 self._telemetry.record_event("event_window", f"opened title={view.subtitle!r}")
+                ev_msg = format_event_announcement(view)
+                self._feed_history.record("event", ev_msg, self._clock())
                 self._speech.say(
-                    format_event_announcement(view),
+                    ev_msg,
                     priority=SpeechPriority.CRITICAL,
                     interrupt=True,
                     dedup_key=f"view:event:{view.subtitle}",
@@ -346,25 +361,40 @@ class AccessibilityController:
                 speed_now = self._extract_speed_label(hud_view)
                 if speed_now and self._last_hud_speed and speed_now != self._last_hud_speed:
                     self._last_hud_speed = speed_now
-                    self._speech.say(
-                        speed_now,
-                        priority=SpeechPriority.STATUS,
-                        interrupt=False,
-                        dedup_key=f"hud_speed:{speed_now}",
-                    )
+                    self._feed_history.record("speed", speed_now, self._clock())
+                    if self._feed_verbosity.allows("speed"):
+                        self._speech.say(
+                            speed_now,
+                            priority=SpeechPriority.STATUS,
+                            interrupt=False,
+                            dedup_key=f"hud_speed:{speed_now}",
+                        )
                 elif speed_now:
                     self._last_hud_speed = speed_now
-                msg_items = [i for i in hud_view.items if i.item_id.startswith("hud:msg:")]
-                msg_ids_now = {i.item_id for i in msg_items}
-                new_msgs = [i for i in msg_items if i.item_id not in self._last_hud_msg_ids]
-                self._last_hud_msg_ids = msg_ids_now
+                new_alerts, new_msgs = self._feed_tracker.diff(hud_view)
+                self._last_hud_msg_ids = {
+                    i.item_id for i in hud_view.items if i.item_id.startswith("hud:msg:")
+                }
+                if new_alerts:
+                    alert_msg = f"Nuovo avviso: {new_alerts[0].label}."
+                    self._feed_history.record("alert", alert_msg, self._clock())
+                    if self._feed_verbosity.allows("alert"):
+                        self._speech.say(
+                            alert_msg,
+                            priority=SpeechPriority.STATUS,
+                            interrupt=False,
+                            dedup_key=f"hud_alert:{new_alerts[0].item_id}:{new_alerts[0].label}",
+                        )
                 if new_msgs:
-                    self._speech.say(
-                        f"Nuova notifica: {new_msgs[0].label}.",
-                        priority=SpeechPriority.STATUS,
-                        interrupt=False,
-                        dedup_key=f"hud_msg:{new_msgs[0].item_id}:{new_msgs[0].label}",
-                    )
+                    msg_txt = f"Nuova notifica: {new_msgs[0].label}."
+                    self._feed_history.record("message", msg_txt, self._clock())
+                    if self._feed_verbosity.allows("message"):
+                        self._speech.say(
+                            msg_txt,
+                            priority=SpeechPriority.STATUS,
+                            interrupt=False,
+                            dedup_key=f"hud_msg:{new_msgs[0].item_id}:{new_msgs[0].label}",
+                        )
         # Proactive read-only player combat alert every 10 in-game polls
         if active is not None and active.name not in ("frontendgui", "settings_view", "game_setup", "loadgame_view"):
             self._combat_poll_counter += 1
@@ -391,12 +421,14 @@ class AccessibilityController:
             loc = f" nel sistema {f.system_name}" if f.system_name else ""
             msg = f"Allarme combattimento: {f.name} in battaglia{loc}."
             self._telemetry.record_event("combat_alert", msg)
-            self._speech.say(
-                msg,
-                priority=SpeechPriority.CRITICAL,
-                interrupt=False,
-                dedup_key=f"combat:{f.fleet_id}:{f.system_id}",
-            )
+            self._feed_history.record("combat", msg, self._clock())
+            if self._feed_verbosity.allows("combat"):
+                self._speech.say(
+                    msg,
+                    priority=SpeechPriority.CRITICAL,
+                    interrupt=False,
+                    dedup_key=f"combat:{f.fleet_id}:{f.system_id}",
+                )
 
     def _resolve_hud_view(self) -> VirtualView | None:
         view = self._nav.current_view
@@ -1363,11 +1395,13 @@ class AccessibilityController:
         view = self._nav.current_view
         if view is not None:
             return (
-                f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}. "
+                f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}, "
+                f"annunci {self._feed_verbosity.label_it}. "
                 f"Lettore: {status_txt}. Finestra: {view.title}, {len(view.items)} voci."
             )
         return (
-            f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}. "
+            f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}, "
+            f"annunci {self._feed_verbosity.label_it}. "
             f"Lettore: {status_txt}. Nessuna vista attiva."
         )
 
@@ -1455,6 +1489,68 @@ class AccessibilityController:
             debug_only=True,
         )
         self._announce_current_item(SpeechPriority.NAVIGATION)
+
+    def navigate_first(self) -> None:
+        item = self._nav.move_to_edge(first=True)
+        if item is None:
+            self._announce_unavailable()
+            return
+        self._speech.beep(520.0, 25, volume=24)
+        self._telemetry.record_command("navigate_first", item_id=item.item_id, item_label=item.label, debug_only=True)
+        self._announce_current_item(SpeechPriority.NAVIGATION)
+
+    def navigate_last(self) -> None:
+        item = self._nav.move_to_edge(first=False)
+        if item is None:
+            self._announce_unavailable()
+            return
+        self._speech.beep(420.0, 25, volume=24)
+        self._telemetry.record_command("navigate_last", item_id=item.item_id, item_label=item.label, debug_only=True)
+        self._announce_current_item(SpeechPriority.NAVIGATION)
+
+    def jump_to_item_index(self, index: int) -> None:
+        item = self._nav.jump_to_index(index)
+        view = self._nav.current_view
+        if view is None or item is None:
+            self._announce_unavailable()
+            return
+        self._telemetry.record_command("quick_nav_jump", view_id=view.view_id, item_id=item.item_id, item_label=item.label)
+        self._speech.say(
+            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items))}" if item.section else item.describe(self._nav.current_index + 1, len(view.items)),
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+
+    def read_where_am_i(self) -> None:
+        view = self._nav.current_view
+        if view is None:
+            self._announce_unavailable()
+            return
+        item = self._nav.current_item()
+        if item is None:
+            self._speech.say(self._announce_view_header(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        sec_part = f", sezione {item.section}" if item.section else ""
+        msg = f"{view.title}{sec_part}: {item.describe(self._nav.current_index + 1, len(view.items))}"
+        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+
+    def cycle_feed_verbosity(self) -> FeedVerbosity:
+        self._feed_verbosity = self._feed_verbosity.next_profile()
+        self._telemetry.record_command("cycle_feed_verbosity", detail=self._feed_verbosity.value)
+        self._speech.say(
+            f"Profilo annunci automatici: {self._feed_verbosity.label_it}.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return self._feed_verbosity
+
+    def navigate_history(self, action: str) -> None:
+        res = self._feed_history.navigate(action)
+        if res is None:
+            self._speech.say("Cronologia annunci vuota.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        text, _pos, _total = res
+        self._speech.say(text, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def next_section(self) -> None:
         item = self._nav.jump_section(1)
@@ -1742,6 +1838,8 @@ class AccessibilityController:
             "claims_view": ("fw:action:close",),
             "empire_creation": ("ec:action:back",),
             "popup_dialog": ("popup:decline",),
+            "savegame_view": ("generic:action:close",),
+            "ship_designer_view": ("generic:action:close",),
         }
         if view.view_id in _smart_close_map:
             for target_id in _smart_close_map[view.view_id]:
@@ -2040,6 +2138,8 @@ class AccessibilityController:
                 "atlas_mode": self._atlas_mode,
                 "atlas_known_systems": len(self._atlas_snapshot.systems) if self._atlas_snapshot else 0,
                 "atlas_bookmarks_count": len(self._load_bookmarks(self._atlas_snapshot)),
+                "feed_verbosity": self._feed_verbosity.value,
+                "feed_history_count": len(self._feed_history),
                 "active_virtual_view": self._nav.current_view.view_id if self._nav.current_view else "",
                 "current_index": self._nav.current_index,
             },

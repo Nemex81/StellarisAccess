@@ -3,6 +3,18 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.1.0] — 2026-12-26 (Lotto 12A · Accessibilita' Offline Avanzata)
+
+### Modificato
+- **Restituito `F1` al gioco nativo**: l'Aiuto Generale e' ora attivabile solo con `NVDA+H` e `Alt+H` (come in `CK3Access`), lasciando libero `F1` per la schermata Governo di Stellaris.
+- **Vista generica potenziata** (`_build_generic_view`): ordinamento geometrico `(y, x)`, filtro elementi decorativi, supporto completo a `EDITBOX` (esempio `Salva Partita`), `CHECKBOX`, `SPINNER`, `SLIDER`, pulsanti sola-icona mai scartati e chiusura intelligente `generic:action:close`.
+
+### Aggiunto
+- **Risolutore etichette universale** (`stellaris_core/widget_labels.py`) e metadato separato `RawWidgetNode.sprite_name` (senza toccare `text`, preservando i selettori freccia anonimi).
+- **10 nuovi aiuti contestuali dedicati** (copertura 100% su tutte le finestre registrate): `leader_pool_view`, `assign_trait_view`, `assign_leader_view`, `select_leader_view`, `ascension_perks_view`, `espionage_operation_view`, `agreement_negotiation_view`, `empire_view`, `savegame_view`, `ship_designer_view`.
+- **Feed annunci e cronologia** (`stellaris_core/announcement_feed.py`): rilevamento nuovi avvisi HUD e cambio contenuto notifiche nello stesso slot `(item_id, label)`, cronologia degli ultimi 100 annunci (`Control+Alt+Pagina Su/Giu'/Home/Fine`) e profili verbosita' (`Alt+Shift+F`: Standard, Essenziale, Silenzioso).
+- **Navigazione rapida**: `Home`/`End` prima e ultima voce (rispettando modifica testo), `NVDA+Tab` ("dove sono": finestra, sezione, voce e posizione) e **Navigatore Rapido ricercabile** (`Alt+Shift+N` / `NVDA+Shift+N`, `wx.Dialog`).
+
 ## [1.0.3] — 2026-12-26 (Beta Giocabile Verificata)
 
 ### Corretto

@@ -32,6 +32,9 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
             ("Su e Giù o Numpad 8 e 2", "Sposta la selezione alla voce precedente o successiva con ciclo sicuro."),
             ("Tab e Shift Tab o Numpad 9 e 7", "Salta alla sezione o categoria successiva o precedente."),
             ("Pagina Su e Pagina Giù", "Salta avanti o indietro di 5 voci (o regola rapidamente i cursori)."),
+            ("Home e Fine", "Salta alla prima o all'ultima voce della schermata corrente."),
+            ("Alt Shift N o NVDA Shift N", "Apre il Navigatore Rapido ricercabile sulle voci della schermata attiva."),
+            ("NVDA Tab", "Annuncia dove sono: finestra, sezione, controllo e posizione corrente."),
             ("Numpad 5", "Rilegge il controllo attualmente selezionato."),
             ("Numpad diviso", "Legge il riepilogo della finestra attiva."),
             ("Numpad punto", "Silenzio vocale immediato."),
@@ -77,10 +80,12 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
     ),
     (
         "help_service",
-        "Aiuto, Telemetria e Servizio",
+        "Aiuto, Annunci, Telemetria e Servizio",
         (
-            ("NVDA H, F1 o Alt H", "Apre o chiude questo Aiuto Generale navigabile per categorie."),
+            ("NVDA H o Alt H", "Apre o chiude questo Aiuto Generale navigabile per categorie (F1 resta nativo di Stellaris)."),
             ("Alt Shift H o NVDA Shift H", "Apre o chiude l'Aiuto Contestuale filtrato sulla schermata attiva."),
+            ("Alt Shift F", "Alterna il profilo verbosità degli annunci automatici (Standard, Essenziale, Silenzioso)."),
+            ("Control Alt Pagina Su, Pagina Giù, Home e Fine", "Scorre la cronologia degli ultimi 100 annunci e notifiche."),
             ("Alt Shift L o NVDA Shift L", "Alterna il livello di log runtime tra Leggero standard e Debug completo."),
             ("NVDA Shift S", "Annuncia versione, stato del lettore, livello log e finestra attiva."),
             ("NVDA Shift D", "Salva una segnalazione diagnostica JSON con telemetria, comandi recenti e snapshot."),
@@ -494,6 +499,90 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Invio o Escape", "Chiude la schermata iniziale e inizia la partita."),
         ),
     ),
+    "leader_pool_view": (
+        "Reclutamento Leader",
+        (
+            ("Su e Giù", "Scorri candidati disponibili, classe, età, tratti e costo di reclutamento."),
+            ("Invio", "Recluta il leader selezionato."),
+            ("Escape", "Chiude Reclutamento Leader."),
+        ),
+    ),
+    "assign_trait_view": (
+        "Assegna Tratto",
+        (
+            ("Su e Giù", "Scorri i tratti disponibili per il leader."),
+            ("Invio", "Applica il tratto selezionato."),
+            ("Escape", "Chiude senza assegnare tratti."),
+        ),
+    ),
+    "assign_leader_view": (
+        "Assegna Leader",
+        (
+            ("Su e Giù", "Scorri i leader disponibili per l'incarico selezionato."),
+            ("Invio", "Assegna il leader scelto."),
+            ("Escape", "Annulla e chiude la selezione."),
+        ),
+    ),
+    "select_leader_view": (
+        "Seleziona Leader",
+        (
+            ("Su e Giù", "Scorri i leader candidati."),
+            ("Invio", "Conferma la scelta del leader."),
+            ("Escape", "Chiude senza modificare la selezione."),
+        ),
+    ),
+    "ascension_perks_view": (
+        "Benefici di Ascensione",
+        (
+            ("Su e Giù", "Scorri benefici sbloccabili, requisiti e descrizioni."),
+            ("Invio", "Seleziona e conferma il beneficio scelto."),
+            ("Escape", "Chiude Benefici di Ascensione."),
+        ),
+    ),
+    "espionage_operation_view": (
+        "Operazione di Spionaggio",
+        (
+            ("Su e Giù", "Scorri fasi, progressi, infiltrazione e azioni dell'operazione."),
+            ("Invio", "Attiva o conferma l'azione selezionata."),
+            ("Escape", "Chiude il pannello operazione."),
+        ),
+    ),
+    "agreement_negotiation_view": (
+        "Negoziazione Accordo",
+        (
+            ("Tab e Shift Tab", "Salta tra condizioni, termini, risorse e azioni."),
+            ("Su e Giù", "Scorri le clausole dell'accordo."),
+            ("Invio", "Modifica la clausola o invia la proposta."),
+            ("Escape", "Chiude senza inviare l'accordo."),
+        ),
+    ),
+    "empire_view": (
+        "Colonie e Settori",
+        (
+            ("Tab e Shift Tab", "Salta tra schede, settori, pianeti e azioni."),
+            ("Su e Giù", "Scorri pianeti, governatori e indicatori del settore."),
+            ("Invio", "Apre la scheda del pianeta o del controllo selezionato."),
+            ("Escape", "Chiude Colonie e Settori."),
+        ),
+    ),
+    "savegame_view": (
+        "Salva Partita",
+        (
+            ("Tab e Shift Tab", "Passa tra Campi di Testo, Controlli e Azioni, e Informazioni."),
+            ("Invio su Nome Salvataggio", "Entra in modifica per digitare il nome del salvataggio."),
+            ("Invio su Salva", "Conferma il salvataggio della partita."),
+            ("Escape", "Chiude senza salvare."),
+        ),
+    ),
+    "ship_designer_view": (
+        "Progettista Navi",
+        (
+            ("Tab e Shift Tab", "Salta tra campi testo, controlli e informazioni."),
+            ("Su e Giù", "Scorri progetti nave, auto-genera, salva o elimina."),
+            ("Invio", "Attiva il controllo o entra in modifica nome progetto."),
+            ("Escape", "Chiude Progettista Navi."),
+        ),
+    ),
 }
 
 
@@ -510,7 +599,7 @@ def build_global_help_categories() -> tuple[HelpCategory, ...]:
 
 
 def build_global_help_view() -> VirtualView:
-    """Build a navigable virtual view for General Help (NVDA+H / F1 / Alt+H)."""
+    """Build a navigable virtual view for General Help (NVDA+H / Alt+H)."""
     categories = build_global_help_categories()
     items: list[VirtualItem] = []
     sections: list[str] = []
@@ -608,8 +697,8 @@ def build_context_help_view(active_view: VirtualView | None) -> VirtualView:
     items.append(
         VirtualItem(
             item_id="help:ctx:close",
-            label="NVDA H, F1 o Alt Shift H",
-            value="NVDA H apre l'Aiuto Generale completo; Escape o Alt Shift H chiude questo aiuto.",
+            label="NVDA H, Alt H o Alt Shift H",
+            value="NVDA H o Alt H apre l'Aiuto Generale completo; Escape o Alt Shift H chiude questo aiuto.",
             kind=VirtualItemKind.TEXT,
             enabled=True,
             checked=None,
@@ -646,9 +735,11 @@ def format_global_help_text() -> str:
         "Escape per chiudere aiuto, Outliner o finestre. "
         "Alt O per Outliner, Alt U menu impero, Alt J governo e consiglio, Alt W diplomazia e guerre, Alt G atlante galattico, Alt Shift B segnalibri, Alt V gestore flotte, Alt P pianificatore espansione, Alt C stato combattimenti, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
         "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
-        "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
+        "Numpad 5 per rileggere. NVDA Tab per dove sono. Numpad diviso per il riepilogo. "
+        "Home e Fine prima e ultima voce. Alt Shift N Navigatore Rapido. "
         "Numpad punto per silenzio. "
-        "NVDA H, F1 o Alt H per Aiuto Generale. Alt Shift H o NVDA Shift H per Aiuto Contestuale. "
+        "NVDA H o Alt H per Aiuto Generale. Alt Shift H o NVDA Shift H per Aiuto Contestuale. "
+        "Alt Shift F profilo verbosità annunci. Control Alt Pagina Su, Pagina Giù, Home e Fine cronologia annunci. "
         "Alt Shift L per livello log leggero o debug. "
         "NVDA Shift S per lo stato. NVDA Shift E per sospendere o riattivare. "
         "NVDA Shift D per salvare diagnostica."

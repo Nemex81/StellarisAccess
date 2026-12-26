@@ -107,7 +107,38 @@ class NavigationState:
         self._remember_current()
         return view.items[self._current_index]
 
+    def move_to_edge(self, *, first: bool) -> VirtualItem | None:
+        """Jump cursor directly to the first (Home) or last (End) item in the view."""
+        view = self._current_view
+        if view is None or not view.items:
+            return None
+        self._current_index = 0 if first else len(view.items) - 1
+        self._remember_current()
+        return view.items[self._current_index]
+
+    def jump_to_index(self, index: int) -> VirtualItem | None:
+        """Jump cursor directly to a clamped item index in the active view."""
+        view = self._current_view
+        if view is None or not view.items:
+            return None
+        self._current_index = max(0, min(int(index), len(view.items) - 1))
+        self._remember_current()
+        return view.items[self._current_index]
+
     def clear(self) -> None:
         self._remember_current()
         self._current_view = None
         self._current_index = 0
+
+
+def filter_view_items(view: VirtualView, query: str) -> list[tuple[int, VirtualItem]]:
+    """Return (original_index, item) pairs matching query across label, value, and section."""
+    q = (query or "").strip().lower()
+    if not q:
+        return list(enumerate(view.items))
+    out: list[tuple[int, VirtualItem]] = []
+    for idx, item in enumerate(view.items):
+        hay = f"{item.label} {item.value} {item.section}".lower()
+        if q in hay:
+            out.append((idx, item))
+    return out
