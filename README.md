@@ -1,4 +1,4 @@
-# StellarisAccess v1.2.0 (Fase 2 · Lotto 12B)
+# StellarisAccess v1.3.0 (Fase 2 Completata: Lotti 12A, 12B, 12C)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
 
@@ -12,7 +12,8 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - Flotte, ordini (`Alt+Q`), menu ordini contestuale (`Control+Shift+Invio`), Gestore Flotte (`Alt+V`), Pianificatore Espansione e Colonizzazione (`Alt+P`), Basi Stellari e Cantieri (`Z/X/C/V`), monitor combattimenti (`Alt+C`).
 - Eventi prioritari, Ricerca Scientifica (`Alt+K`), Scheda Pianeta (`CGridBox`), Mercato Interno e Scambi Mensili Automatici (`Alt+M`).
 - **Governo, Diplomazia e Guerra**: Menu Rapido 12 schermate laterali (`Alt+U`), Governo e Consiglio (`Alt+J`), Leader, Tradizioni, Benefici di Ascensione, Specie, Contatti, Diplomazia, Primo Contatto, Spionaggio, Accordi, Federazione, Comunita' Galattica, Rivendicazioni e monitor RAM read-only (`Alt+W`).
-- Aiuto generale (`NVDA+H` / `Alt+H`; `F1` restituito a Stellaris nativo), aiuto contestuale (`Alt+Shift+H`), **Navigatore Rapido ricercabile** (`Alt+Shift+N` / `NVDA+Shift+N`), "dove sono" (`NVDA+Tab`), `Home`/`End`, **cronologia 100 annunci** (`Control+Alt+Pagina Su/Giu'/Home/Fine`), **profili verbosita'** (`Alt+Shift+F`), telemetria a 2 livelli (`Alt+Shift+L`) ed export diagnostico JSON (`NVDA+Shift+D`).
+- **Smart Hover Tooltip Nativi** (`NVDA+D`, `Alt+Shift+D`, `Numpad *`): lettura diretta dalla memoria `interface/core.gui` senza OCR, asincrona e registrata in cronologia annunci.
+- **31 nuovi offset `CInGameIdler`** (incluso `Scoperte`), rilevamento `dynamic_overlay` con `maingui` aperto, **guardia clipping e auto-scorrimento** elenchi lunghi (`CSmoothListBox + 0x278`).
 - Risolutore etichette universale (`widget_labels.py`) con supporto `sprite_name`, vista generica potenziata (`EDITBOX`, `CHECKBOX`, `SPINNER`, `SLIDER`, pulsanti sola-icona) e copertura 100% aiuti contestuali.
 
 ## Architettura

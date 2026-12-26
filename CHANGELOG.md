@@ -3,6 +3,12 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.3.0] — 2026-12-26 (Lotto 12C · Lettura Nativa Tooltip / Smart Hover)
+
+### Aggiunto
+- **Lettura nativa dei tooltip (`NVDA+D`, `Alt+Shift+D`, `Numpad *`)**: nuovo metodo `OldGuiMemoryProvider.read_active_tooltip()` basato sulla firma verificata dal vivo `interface/core.gui` in coda alla Z-order di `CGuiGraphics`, `Win32ActionExecutor.hover_client()` asincrono senza clic e `AccessibilityController.read_current_tooltip()` con protezione fail-closed sulle righe fuori vista e salvataggio in cronologia annunci.
+- Verificato dal vivo su Stellaris `4.6.2`: lettura integrale in italiano del tooltip dell'avviso *Ricerca Fisica* e del dettaglio mensile della risorsa *Minerali*.
+
 ## [1.2.0] — 2026-12-26 (Lotto 12B · Finestre Non Registrate e Scorrimento Elenchi)
 
 ### Aggiunto

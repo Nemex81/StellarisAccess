@@ -98,6 +98,55 @@ class OldGuiMemoryProvider:
         """Return (viewport_width, viewport_height) from the latest valid snapshot."""
         return self._last_viewport_size
 
+    def read_active_tooltip(self) -> str:
+        """Read the currently visible native Stellaris tooltip from CGuiGraphics Z-order tail."""
+        if not self._reader.is_attached():
+            return ""
+        module_base = self._reader.get_module_base()
+        if module_base <= 0:
+            return ""
+        globals_rva = self._schema["globals_rva"]
+        gui_ptr = read_u64(self._reader, module_base + parse_int(globals_rva["g_pGui"]))
+        if gui_ptr is None or not is_valid_user_ptr(gui_ptr):
+            return ""
+        gfx_ptr = read_u64(self._reader, gui_ptr + parse_int(self._schema["cgui"]["graphics"]))
+        if gfx_ptr is None or not is_valid_user_ptr(gfx_ptr):
+            return ""
+        tt_cfg = self._schema.get("tooltip", {})
+        target_file = str(tt_cfg.get("type_file", "interface/core.gui"))
+        file_off = parse_int(tt_cfg.get("type_file_offset", "0x78"))
+        tail_scan = int(tt_cfg.get("tail_scan", 12))
+        _zmap, zowners, zvts = self._read_zorder_map_with_vtables(gfx_ptr, module_base)
+        if not zowners:
+            return ""
+        vt_txt = module_base + parse_int(self._schema["vtables_rva"]["CInstantTextBox"])
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+        parts: list[str] = []
+        for owner in zowners[-tail_scan:]:
+            if not is_valid_user_ptr(owner):
+                continue
+            if zvts.get(owner) != vt_txt:
+                continue
+            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            tfile = read_std_string(self._reader, tp + file_off, max_len=64) or ""
+            if tfile != target_file:
+                continue
+            raw_txt = self._read_instant_text_box_string(owner)
+            if raw_txt:
+                cleaned = raw_txt.replace("\xa0", " ").replace("\\n", ". ").replace("\n", ". ").replace("\r", " ")
+                # Normalize visual divider lines (e.g. '--------------') into clean pauses
+                while "----" in cleaned:
+                    cleaned = cleaned.replace("----", " ")
+                cleaned = " ".join(cleaned.replace("---", " ").replace("--", " ").split()).strip(" .")
+                if cleaned and cleaned not in parts:
+                    parts.append(cleaned)
+        return ". ".join(parts)
+
     def _invalidate_cache(self) -> None:
         self._validated_identity = None
         self._last_validation_error = ""

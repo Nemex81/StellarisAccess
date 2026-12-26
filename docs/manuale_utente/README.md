@@ -1,6 +1,6 @@
-# Manuale Giocatore — StellarisAccess v1.1.0
+# Manuale Giocatore — StellarisAccess v1.3.0
 
-Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.1.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
+Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.3.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
 
 ---
 
@@ -9,7 +9,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - **Screen reader**: NVDA `2023.1` o successivo (collaudato su NVDA `2026.3.3`).
 - **Gioco**: Stellaris `4.6.2 (9281)` in esecuzione.
 - **Mod consigliata**: *Stellaris Traduzione Italiana* (Steam Workshop ID `2611194666`). La vecchia mod *Screen reader friendly UI* (`2184749828`) non e' necessaria ed e' sostituita dalle viste virtualizzate native.
-- **Installazione**: apri `dist\stellaris-1.1.0.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
+- **Installazione**: apri `dist\stellaris-1.3.0.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
 - **Sicurezza memoria e checksum**: StellarisAccess legge solo tramite `PROCESS_VM_READ`, non scrive mai nella memoria del gioco, non modifica alcun file nella cartella di installazione di Stellaris (`checksum_manifest.txt` intatto) ed e' pienamente compatibile con **Ironman**, **Obiettivi Steam** e **Multiplayer**.
 - **Nebbia di guerra rigorosa**: Atlante Galattico, segnalibri e monitor diplomatico espongono soltanto sistemi, iperlinee, corpi celesti e imperi legalmente conosciuti dal giocatore.
 
@@ -29,6 +29,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - `Pagina Su` e `Pagina Giu'`: sposta di 5 voci alla volta oppure regola di 5 passi i cursori.
 - `Home` e `Fine`: salta alla prima o all'ultima voce della schermata (passa al gioco durante la digitazione nei campi di testo).
 - `Alt+Shift+N` o `NVDA+Shift+N`: apre il Navigatore Rapido ricercabile sulle voci della schermata corrente.
+- `NVDA+D`, `Alt+Shift+D` o `Numpad asterisco`: **Smart Hover**, legge in italiano il tooltip nativo completo del controllo selezionato (tratti, costi, effetti, entrate e uscite mensili, descrizioni).
 - `NVDA+Tab`: annuncia dove sono (finestra, sezione, controllo e posizione).
 - `Freccia Sinistra` e `Freccia Destra` (oppure `Numpad 4` e `Numpad 6`): regola i selettori e cursori (tieni premuto `Shift` per passi da 5).
 - `Invio` (oppure `Numpad Invio`): attiva il controllo selezionato, apre una scheda o entra in un campo di testo.

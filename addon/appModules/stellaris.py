@@ -209,6 +209,8 @@ class AppModule(appModuleHandler.AppModule):
         if not self._controller.go_back(): g.send()
     @script(gesture="kb:numpad5", description="Rilegge il controllo corrente")
     def script_readCurrent(self, g) -> None: self._handle_or_pass(g, self._controller.read_current, respect_edit=False)
+    @script(gestures=["kb:NVDA+d", "kb:alt+shift+d", "kb:numpadMultiply"], description="Smart Hover: legge il tooltip nativo del controllo corrente")
+    def script_readTooltip(self, g) -> None: self._handle_or_pass(g, self._controller.read_current_tooltip, respect_edit=False)
     @script(gesture="kb:NVDA+tab", description="Dove sono: finestra, sezione e controllo corrente")
     def script_whereAmI(self, g) -> None: self._handle_or_pass(g, self._controller.read_where_am_i, respect_edit=False)
     @script(gesture="kb:numpadDivide", description="Riepilogo finestra attiva")

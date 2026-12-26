@@ -2058,6 +2058,50 @@ class AccessibilityController:
     def read_current(self) -> None:
         self._announce_current_item(SpeechPriority.USER_ACTION)
 
+    def read_current_tooltip(self) -> None:
+        """Read native Stellaris tooltip via Smart Hover (NVDA+D / Alt+Shift+D / Numpad *)."""
+        tt_reader = getattr(self._provider, "read_active_tooltip", None)
+        if tt_reader is None:
+            self._speech.say("Lettura tooltip non disponibile in questa sessione.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        item = self._nav.current_item()
+
+        def _speak_tooltip() -> None:
+            try:
+                text = (tt_reader() or "").strip()
+            except Exception:
+                text = ""
+            if text:
+                self._feed_history.record("tooltip", text, self._clock())
+                self._telemetry.record_command("read_tooltip", item_id=item.item_id if item else "", detail=f"len={len(text)}")
+                self._speech.say(text, priority=SpeechPriority.USER_ACTION, interrupt=True)
+            else:
+                self._speech.say("Nessun tooltip disponibile per questo controllo.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+
+        if item is None or item.target_point is None:
+            _speak_tooltip()
+            return
+        if item.clipped:
+            self._speech.beep(260.0, 40, volume=26)
+            self._speech.say("Controllo fuori dall'area visibile dell'elenco. Scorri prima l'elenco.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        hover_fn = getattr(self._executor, "hover_client", None)
+        if hover_fn is None:
+            _speak_tooltip()
+            return
+        ok, reason = hover_fn(
+            item.target_point.x,
+            item.target_point.y,
+            wait_s=0.55,
+            on_ready=lambda h_ok, _r: _speak_tooltip() if h_ok else self._speech.say(
+                "Impossibile leggere il tooltip: finestra Stellaris non in primo piano.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            ),
+        )
+        if not ok:
+            self._speech.say(f"Impossibile leggere il tooltip: {reason}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+
     def read_summary(self) -> None:
         view = self._nav.current_view
         if view is None:
