@@ -50,7 +50,7 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
             ("Shift Sinistra e Shift Destra", "Regolazione rapida di 5 passi sui cursori audio o di gioco."),
             ("Invio o Numpad Invio", "Attiva il pulsante, scheda, casella o riga selezionata."),
             ("Spazio", "Attiva il controllo corrente nei menu; mette o toglie la pausa in partita."),
-            ("Escape", "Chiude l'aiuto, l'Outliner o la finestra secondaria attiva tornando al contesto precedente."),
+            ("Escape", "Chiude l'aiuto, l'Outliner, il Menu Ordini o la finestra secondaria attiva tornando al contesto precedente."),
         ),
     ),
     (
@@ -597,6 +597,14 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Escape", "Chiude Scoperte e Reliquie."),
         ),
     ),
+    "context_orders": (
+        "Menu Ordini",
+        (
+            ("Su e Giù o Numpad 8 e 2", "Scorri le azioni disponibili per la flotta o nave sul bersaglio scelto."),
+            ("Invio", "Conferma ed esegue l'ordine selezionato."),
+            ("Escape", "Chiude il Menu Ordini senza annullare la selezione della flotta."),
+        ),
+    ),
     "system_bodies": (
         "Corpi Celesti del Sistema",
         (
@@ -758,7 +766,7 @@ def format_global_help_text() -> str:
         "Pagina Su e Pagina Giù o Shift Sinistra e Shift Destra per regolazione rapida dei cursori o salto di 5 voci. "
         "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
         "Invio per attivare. Spazio mette in pausa in partita. "
-        "Escape per chiudere aiuto, Outliner o finestre. "
+        "Escape per chiudere aiuto, Outliner, Menu Ordini o finestre. "
         "Alt O per Outliner, Alt U menu impero, Alt J governo e consiglio, Alt W diplomazia e guerre, Alt G atlante galattico, Alt B corpi celesti del sistema, Alt Shift B segnalibri, Alt V gestore flotte, Alt P pianificatore espansione, Alt C stato combattimenti, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Alt Shift Invio menu ordini su corpo o centro mappa. "
         "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
         "Numpad 5 per rileggere. NVDA D, Alt Shift D o Numpad asterisco legge il tooltip. Alt Shift P o NVDA Alt P sposta il cursore fuori area e chiude i tooltip. NVDA Tab per dove sono. Numpad diviso per il riepilogo. "

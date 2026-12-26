@@ -91,7 +91,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 
 - `Alt+F` o `NVDA+Shift+F`: apre o chiude la Ricerca Rapida Sistemi (`gotobox`).
 - `Alt+Q` o `NVDA+Shift+Q`: legge stato e coda ordini della flotta o nave selezionata.
-- `Control+Shift+Invio`: esegue clic destro al centro della mappa per aprire il Menu Ordini sul sistema centrato.
+- `Alt+Shift+Invio` (alias `Control+Shift+Invio`): apre il Menu Ordini sul corpo celeste selezionato (in vista `Corpi Celesti`) oppure al centro della mappa (richiede una flotta selezionata; `Escape` chiude il Menu Ordini preservando la selezione della flotta).
 - `Alt+V` o `NVDA+Shift+V`: apre o chiude il Gestore Flotte (usa `Sinistra` e `Destra` per regolare la composizione navi).
 - `Alt+P` o `NVDA+Shift+P`: apre o chiude il Pianificatore Espansione e Colonizzazione.
 - `Alt+C` o `NVDA+Shift+C`: legge stato dei combattimenti attivi e posizione delle flotte del tuo impero.
@@ -111,6 +111,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 ## 9. Governo, Leader, Tradizioni, Diplomazia e Guerra
 
 - `Alt+U` o `NVDA+Shift+U`: apre o chiude il Menu Rapido Impero e Diplomazia con tutte le 12 schermate laterali.
+- **Scoperte e Reliquie** (raggiungibile da `Alt+U`): vista dedicata con schede `Z` (Reliquie), `X` (Collezione), `C` (Vivario) e `V` (Azioni Astrali), riepilogo su `Numpad diviso`, chiusura con `Escape` o `Chiudi`.
 - `Alt+J` o `NVDA+Shift+J`: apre o chiude Governo e Consiglio (agende, editti, politiche, fazioni, rapporto situazioni, colonie e settori).
 - `Alt+W` o `NVDA+Shift+W`: legge contatti diplomatici conosciuti, confini chiusi e guerre attive direttamente dalla memoria read-only.
 
