@@ -93,6 +93,36 @@ _WINDOW_TITLES_IT: dict[str, str] = {
     "gamesetup_customization": "Creazione Impero",
     "popup_dialog": "Finestra di Conferma",
     "savegame_view": "Salva Partita",
+    "discoveries_view": "Scoperte e Reliquie",
+    "anomaly_view": "Anomalia",
+    "archaeology_view": "Sito Archeologico",
+    "leader_view": "Scheda Leader",
+    "ship_view": "Scheda Nave",
+    "ship_design_view": "Progetto Nave",
+    "army_view": "Esercito",
+    "megastructure_view": "Megastruttura",
+    "megastructure_selection": "Selezione Megastruttura",
+    "manual_resettlement_view": "Reinsediamento Manuale",
+    "slave_pool_view": "Mercato Schiavi",
+    "sector_edit_view": "Gestione Settore",
+    "category_policies_view": "Politiche",
+    "diplomatic_favors_view": "Favori Diplomatici",
+    "envoy_selection_view": "Selezione Inviati",
+    "astral_rift_view": "Fenditura Astrale",
+    "synaptic_lathe_view": "Tornio Sinaptico",
+    "cosmic_storm_visible_view": "Tempesta Cosmica",
+    "alliance_view": "Alleanza",
+    "proxy_war_view": "Guerra per Procura",
+    "home_base_view": "Base Natale",
+    "election_view": "Elezione",
+    "democratic_election_view": "Elezione Democratica",
+    "endscreen": "Fine Partita",
+    "databank_window": "Banca Dati",
+    "contract_selection_view": "Selezione Contratto",
+    "contract_accept_view": "Conferma Contratto",
+    "musicplayer": "Lettore Musicale",
+    "advisor_window": "Consigliere",
+    "tutorial_mission_window": "Missione Tutorial",
 }
 
 
@@ -126,6 +156,9 @@ def _build_generic_view(win: WindowSnapshot) -> VirtualView:
                     section="Campi di Testo",
                     target_point=tp,
                     raw_path=w.container_path,
+                    clipped=w.clipped,
+                    scroll_container_point=w.scroll_container_point,
+                    scroll_direction=w.scroll_direction,
                 )
             )
         elif w.kind == WidgetKind.BUTTON:
@@ -157,6 +190,9 @@ def _build_generic_view(win: WindowSnapshot) -> VirtualView:
                     section="Controlli e Azioni",
                     target_point=tp,
                     raw_path=w.container_path,
+                    clipped=w.clipped,
+                    scroll_container_point=w.scroll_container_point,
+                    scroll_direction=w.scroll_direction,
                 )
             )
         elif w.kind == WidgetKind.CHECKBOX:
@@ -173,6 +209,9 @@ def _build_generic_view(win: WindowSnapshot) -> VirtualView:
                     section="Controlli e Azioni",
                     target_point=tp,
                     raw_path=w.container_path,
+                    clipped=w.clipped,
+                    scroll_container_point=w.scroll_container_point,
+                    scroll_direction=w.scroll_direction,
                 )
             )
         elif w.kind == WidgetKind.SPINNER:
@@ -232,7 +271,12 @@ def _build_generic_view(win: WindowSnapshot) -> VirtualView:
     for item in items:
         if item.section not in sections:
             sections.append(item.section)
-    title = _WINDOW_TITLES_IT.get(win.name) or _WINDOW_TITLES_IT.get(win.source) or win.name or "Finestra"
+    raw_title = _WINDOW_TITLES_IT.get(win.name) or _WINDOW_TITLES_IT.get(win.source)
+    if raw_title:
+        title = raw_title
+    else:
+        cleaned_name = (win.name or win.template_name or "Finestra").replace("interface/", "").replace(".gui", "").replace("_", " ").strip()
+        title = cleaned_name.capitalize() if cleaned_name else "Finestra"
     return VirtualView(
         view_id=win.name or "generic",
         title=title,

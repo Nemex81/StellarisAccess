@@ -38,12 +38,17 @@ class VirtualItem:
     prev_enabled: bool = False
     next_enabled: bool = False
     raw_path: str = ""
+    clipped: bool = False
+    scroll_container_point: ScreenPoint | None = None
+    scroll_direction: int = 0
 
     def describe(self, index: int, total: int) -> str:
         """Format a concise, linear Italian NVDA announcement."""
         pos = f"{index} di {total}" if total > 0 else "0 di 0"
         label = (self.label or "").strip() or "Elemento"
         disabled_note = ", disabilitato" if not self.enabled else ""
+        if self.clipped:
+            disabled_note += ", fuori vista"
 
         if self.kind == VirtualItemKind.BUTTON:
             return f"{label}, pulsante{disabled_note}, {pos}"

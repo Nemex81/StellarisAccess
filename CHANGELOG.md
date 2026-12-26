@@ -3,6 +3,13 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.2.0] — 2026-12-26 (Lotto 12B · Finestre Non Registrate e Scorrimento Elenchi)
+
+### Aggiunto
+- **Mappati 31 nuovi offset `CInGameIdler`** scoperti dal vivo su `Stellaris 4.6.2`: `discoveries_view` (`+0xE60`, `Scoperte` da `Alt+U`), `anomaly_view`, `archaeology_view`, `leader_view`, `ship_view`, `ship_design_view`, `army_view`, `megastructure_view`, `megastructure_selection`, `manual_resettlement_view`, `slave_pool_view`, `sector_edit_view`, `category_policies_view`, `diplomatic_favors_view`, `envoy_selection_view`, `astral_rift_view`, `synaptic_lathe_view`, `cosmic_storm_visible_view`, `alliance_view`, `proxy_war_view`, `home_base_view`, `election_view`, `democratic_election_view`, `endscreen`, `databank_window`, `contract_selection_view`, `contract_accept_view`, `musicplayer`, `advisor_window`, `tutorial_mission_window`.
+- **Rilevamento dinamico finestre sovrapposte (`dynamic_overlay`)**: attivo anche quando `maingui` e' visibile, escludendo `interface/core.gui`, tooltip e contenitori HUD.
+- **Guardia clipping e auto-scorrimento elenchi lunghi**: legge i bounds verticali reali di `CSmoothListBox` (`+0x278`), marca le righe fuori vista con `, fuori vista`, impedisce clic errati su coordinate nascoste e scorre automaticamente la lista via rotellina (`send_mouse_wheel`, `scroll_client`). Confermato dal vivo su `Stazione Sole` nell'Outliner!
+
 ## [1.1.0] — 2026-12-26 (Lotto 12A · Accessibilita' Offline Avanzata)
 
 ### Modificato

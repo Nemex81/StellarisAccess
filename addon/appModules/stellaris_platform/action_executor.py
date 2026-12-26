@@ -19,6 +19,7 @@ from .win32_memory_backend import (
     get_client_origin_screen,
     get_client_rect_size,
     is_valid_process_hwnd,
+    send_mouse_wheel,
     send_single_left_click,
     send_single_right_click,
 )
@@ -193,6 +194,94 @@ class Win32ActionExecutor:
                     return
                 ok, reason = _do_hover_click()
             self._emit_done(ok, reason)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return (True, "dispatched_async")
+
+    def scroll_client(self, x: int, y: int, delta_notches: int) -> tuple[bool, str]:
+        hwnd, pid = self._resolve_hwnd()
+        if hwnd is None:
+            return (False, "target_window_unavailable")
+        expected_pid = pid if pid > 0 else None
+        raw_vp = self._viewport_getter() if self._viewport_getter is not None else None
+        src_vp = raw_vp if (raw_vp is not None and raw_vp[0] > 0 and raw_vp[1] > 0) else None
+        cx, cy, delta = int(x), int(y), int(delta_notches)
+        if not self._async_mode:
+            return send_mouse_wheel(
+                hwnd, cx, cy, delta, expected_pid=expected_pid, source_viewport=src_vp
+            )
+
+        def _worker() -> None:
+            with self._lock:
+                if self._closed:
+                    return
+                ok, reason = send_mouse_wheel(
+                    hwnd, cx, cy, delta, expected_pid=expected_pid, source_viewport=src_vp
+                )
+            self._emit_done(ok, reason)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return (True, "dispatched_async")
+
+    def hover_client(
+        self,
+        x: int,
+        y: int,
+        *,
+        wait_s: float = 0.45,
+        on_ready: Callable[[bool, str], None] | None = None,
+    ) -> tuple[bool, str]:
+        """Move the cursor over a client coordinate without clicking (for native tooltips)."""
+        hwnd, pid = self._resolve_hwnd()
+        if hwnd is None:
+            return (False, "target_window_unavailable")
+        expected_pid = pid if pid > 0 else None
+        raw_vp = self._viewport_getter() if self._viewport_getter is not None else None
+        src_vp = raw_vp if (raw_vp is not None and raw_vp[0] > 0 and raw_vp[1] > 0) else None
+        hx, hy = int(x), int(y)
+        delay = max(0.05, min(1.5, float(wait_s)))
+
+        def _do_hover() -> tuple[bool, str]:
+            if expected_pid is not None:
+                proc_id = wt.DWORD()
+                _U32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+                if int(proc_id.value) != expected_pid:
+                    return (False, "window_pid_mismatch")
+            if not _focus_window_strict(hwnd):
+                return (False, "target_window_not_foreground")
+            shx, shy = hx, hy
+            if src_vp is not None:
+                csize = get_client_rect_size(hwnd)
+                if csize is not None and csize[0] > 0 and csize[1] > 0:
+                    shx = int(round(hx * (csize[0] / float(src_vp[0]))))
+                    shy = int(round(hy * (csize[1] / float(src_vp[1]))))
+            origin = get_client_origin_screen(hwnd)
+            if origin is None:
+                return (False, "client_to_screen_failed")
+            if not _U32.SetCursorPos(int(origin[0] + shx), int(origin[1] + shy)):
+                return (False, "set_cursor_pos_failed")
+            time.sleep(0.08)
+            _U32.SetCursorPos(int(origin[0] + shx + 1), int(origin[1] + shy))
+            time.sleep(delay)
+            return (True, f"hovered_vp({hx},{hy})")
+
+        if not self._async_mode:
+            ok, reason = _do_hover()
+            if on_ready is not None:
+                on_ready(ok, reason)
+            return (ok, reason)
+
+        def _worker() -> None:
+            with self._lock:
+                if self._closed:
+                    return
+                ok, reason = _do_hover()
+            if self._closed or on_ready is None:
+                return
+            if self._notify_fn is not None:
+                self._notify_fn(on_ready, (ok, reason))
+            else:
+                on_ready(ok, reason)
 
         threading.Thread(target=_worker, daemon=True).start()
         return (True, "dispatched_async")

@@ -155,6 +155,17 @@ def _unique_id(base: str, seen_counts: dict[str, int]) -> str:
     return base if cnt == 1 else f"{base}#{cnt}"
 
 
+def _clip_meta(node_map: dict[str, RawWidgetNode]) -> tuple[bool, object | None, int]:
+    for key in ("background", "name", "title", "star", "location", "amount"):
+        nd = node_map.get(key)
+        if nd is not None and nd.clipped:
+            return (True, nd.scroll_container_point, nd.scroll_direction)
+    for nd in node_map.values():
+        if nd.clipped:
+            return (True, nd.scroll_container_point, nd.scroll_direction)
+    return (False, None, 0)
+
+
 def _find_outliner_window(snapshot: ProbeSnapshot, window: WindowSnapshot | None) -> WindowSnapshot | None:
     if window is not None and (window.name == "outliner" or window.source == "outliner"):
         return window
@@ -264,6 +275,7 @@ def build_outliner_view(
         header_label = f"{cat_title}{count_part}, {state_txt}"
         cat_count += 1
 
+        c_clip, c_sp, c_dir = _clip_meta(cat_map)
         items.append(
             VirtualItem(
                 item_id=_unique_id(f"outliner:cat:{cat_slug}", seen_ids),
@@ -278,6 +290,9 @@ def build_outliner_view(
                 raw_path=(cat_map.get("background") or cat_map.get("title")).container_path
                 if (cat_map.get("background") or cat_map.get("title"))
                 else "",
+                clipped=c_clip,
+                scroll_container_point=c_sp,
+                scroll_direction=c_dir,
             )
         )
 
@@ -295,6 +310,7 @@ def build_outliner_view(
                 sec_state = "espanso" if grandchildren else ("compresso" if sec_amt not in _PLACEHOLDER_VALUES else "vuoto")
                 sec_cnt = f" ({sec_amt})" if sec_amt else ""
                 sec_pt = _extract_point(row2_map, ("background", "title", "amount", "sectors"))
+                s_clip, s_sp, s_dir = _clip_meta(row2_map)
                 items.append(
                     VirtualItem(
                         item_id=_unique_id(f"outliner:sector:{cat_slug}:{_slug(sec_name)}", seen_ids),
@@ -309,6 +325,9 @@ def build_outliner_view(
                         raw_path=(row2_map.get("background") or row2_map.get("title")).container_path
                         if (row2_map.get("background") or row2_map.get("title"))
                         else "",
+                        clipped=s_clip,
+                        scroll_container_point=s_sp,
+                        scroll_direction=s_dir,
                     )
                 )
                 for rp3 in grandchildren:
@@ -318,6 +337,7 @@ def build_outliner_view(
                         continue
                     m_pt = _extract_point(row3_map, ("background", "name", "star", "colony_type"))
                     member_count += 1
+                    m_clip, m_sp, m_dir = _clip_meta(row3_map)
                     items.append(
                         VirtualItem(
                             item_id=_unique_id(f"outliner:item:{cat_slug}:{_slug(m_name)}", seen_ids),
@@ -332,6 +352,9 @@ def build_outliner_view(
                             raw_path=(row3_map.get("background") or row3_map.get("name")).container_path
                             if (row3_map.get("background") or row3_map.get("name"))
                             else "",
+                            clipped=m_clip,
+                            scroll_container_point=m_sp,
+                            scroll_direction=m_dir,
                         )
                     )
             else:
@@ -340,6 +363,7 @@ def build_outliner_view(
                     continue
                 m_pt = _extract_point(row2_map, ("background", "name", "title", "location", "system"))
                 member_count += 1
+                m_clip, m_sp, m_dir = _clip_meta(row2_map)
                 items.append(
                     VirtualItem(
                         item_id=_unique_id(f"outliner:item:{cat_slug}:{_slug(m_name)}", seen_ids),
@@ -354,6 +378,9 @@ def build_outliner_view(
                         raw_path=(row2_map.get("background") or row2_map.get("name")).container_path
                         if (row2_map.get("background") or row2_map.get("name"))
                         else "",
+                        clipped=m_clip,
+                        scroll_container_point=m_sp,
+                        scroll_direction=m_dir,
                     )
                 )
 

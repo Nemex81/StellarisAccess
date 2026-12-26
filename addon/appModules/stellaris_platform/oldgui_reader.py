@@ -538,6 +538,19 @@ class OldGuiMemoryProvider:
         wrap_cw_off = parse_int(slb_cfg["node_container_offset"]) if "node_container_offset" in slb_cfg else None
         cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
 
+        # Compute visible vertical clipping bounds from CSmoothListBox CGraphicsObject (+0x278).
+        clip_rect: GuiRect | None = None
+        list_gfx_off_str = slb_cfg.get("graphics_node")
+        if list_gfx_off_str:
+            list_gfx = read_u64(self._reader, list_ptr + parse_int(list_gfx_off_str))
+            if list_gfx is not None and is_valid_user_ptr(list_gfx):
+                cand_rect = compute_widget_rect(
+                    self._reader, list_gfx, viewport, self._schema, centered_cartesian=False
+                )
+                if cand_rect is not None and cand_rect.height >= 40.0 and cand_rect.client_center is not None:
+                    clip_rect = cand_rect
+        start_widget_idx = len(out_widgets)
+
         node = head
         seen_nodes: set[int] = set()
         row_idx = 0
@@ -586,6 +599,39 @@ class OldGuiMemoryProvider:
             next_node = read_u64(self._reader, node + node_next_off)
             node = next_node if next_node is not None else 0
             row_idx += 1
+
+        # Tag out-of-bounds row widgets as clipped with fail-closed scroll metadata.
+        if clip_rect is not None and clip_rect.client_center is not None:
+            top_y = clip_rect.y
+            bot_y = clip_rect.y + clip_rect.height
+            scroll_pt = clip_rect.client_center
+            for idx_w in range(start_widget_idx, len(out_widgets)):
+                w = out_widgets[idx_w]
+                if w.rect is None or w.rect.client_center is None:
+                    continue
+                cy = float(w.rect.client_center.y)
+                if cy < top_y - 2.0 or cy > bot_y + 2.0:
+                    direction = -1 if cy < top_y else 1
+                    out_widgets[idx_w] = RawWidgetNode(
+                        address=w.address,
+                        name=w.name,
+                        kind=w.kind,
+                        text=w.text,
+                        visible=w.visible,
+                        enabled=w.enabled,
+                        transparent=w.transparent,
+                        checked=w.checked,
+                        focused=w.focused,
+                        covered=w.covered,
+                        z_index=w.z_index,
+                        rect=w.rect,
+                        container_path=w.container_path,
+                        paired_text_name=w.paired_text_name,
+                        sprite_name=w.sprite_name,
+                        clipped=True,
+                        scroll_container_point=scroll_pt,
+                        scroll_direction=direction,
+                    )
 
     def _emit_grid_tile_node(
         self,
@@ -1073,6 +1119,10 @@ class OldGuiMemoryProvider:
                         rect=w.rect,
                         container_path=w.container_path,
                         paired_text_name=w.paired_text_name,
+                        sprite_name=w.sprite_name,
+                        clipped=w.clipped,
+                        scroll_container_point=w.scroll_container_point,
+                        scroll_direction=w.scroll_direction,
                     )
                     for w in win.widgets
                 )
@@ -2100,9 +2150,39 @@ class OldGuiMemoryProvider:
                     ("edicts_view_offset", "edicts_view", False),
                     ("ship_designer_view_offset", "ship_designer_view", False),
                     ("government_view_offset", "government_view", False),
+                    ("discoveries_view_offset", "discoveries_view", False),
                     ("claims_view_offset", "claims_view", False),
                     ("market_view_offset", "market_view", False),
                     ("monthly_trade_view_offset", "monthly_trade_view", False),
+                    ("anomaly_view_offset", "anomaly_view", False),
+                    ("archaeology_view_offset", "archaeology_view", False),
+                    ("leader_view_offset", "leader_view", False),
+                    ("ship_view_offset", "ship_view", False),
+                    ("ship_design_view_offset", "ship_design_view", False),
+                    ("army_view_offset", "army_view", False),
+                    ("megastructure_view_offset", "megastructure_view", False),
+                    ("megastructure_selection_offset", "megastructure_selection", False),
+                    ("manual_resettlement_view_offset", "manual_resettlement_view", False),
+                    ("slave_pool_view_offset", "slave_pool_view", False),
+                    ("sector_edit_view_offset", "sector_edit_view", False),
+                    ("category_policies_view_offset", "category_policies_view", False),
+                    ("diplomatic_favors_view_offset", "diplomatic_favors_view", False),
+                    ("envoy_selection_view_offset", "envoy_selection_view", False),
+                    ("astral_rift_view_offset", "astral_rift_view", False),
+                    ("synaptic_lathe_view_offset", "synaptic_lathe_view", False),
+                    ("cosmic_storm_visible_view_offset", "cosmic_storm_visible_view", False),
+                    ("alliance_view_offset", "alliance_view", False),
+                    ("proxy_war_view_offset", "proxy_war_view", False),
+                    ("home_base_view_offset", "home_base_view", False),
+                    ("election_view_offset", "election_view", False),
+                    ("democratic_election_view_offset", "democratic_election_view", False),
+                    ("endscreen_offset", "endscreen", False),
+                    ("databank_window_offset", "databank_window", False),
+                    ("contract_selection_view_offset", "contract_selection_view", False),
+                    ("contract_accept_view_offset", "contract_accept_view", False),
+                    ("musicplayer_offset", "musicplayer", False),
+                    ("advisor_window_offset", "advisor_window", False),
+                    ("tutorial_mission_window_offset", "tutorial_mission_window", False),
                 )
                 for cfg_key, win_name, attach_alerts in ig_specs:
                     off_str = ingame_cfg.get(cfg_key)
@@ -2235,9 +2315,9 @@ class OldGuiMemoryProvider:
             seen_windows.add(popup_snap.address)
             windows.append(popup_snap)
 
-        # Fallback: detect any visible CContainerWindow in z-order if frontend views are empty.
+        # Universal unregistered overlay detection (runs even when maingui is visible).
+        cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
         if not any(w.visible for w in windows):
-            cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
             for owner in reversed(ordered_z_owners):
                 candidate = owner - cw_sub
                 if candidate in seen_windows:
@@ -2259,6 +2339,41 @@ class OldGuiMemoryProvider:
                         windows.append(snap)
                         if len(windows) >= 8:
                             break
+        else:
+            known_widget_addrs = {item.address for w in windows for item in w.widgets}
+            base_z = max(
+                (w.z_index for w in windows if w.source in ("maingui", "outliner", "frontendgui")),
+                default=0,
+            )
+            roots = read_carray_ptrs(
+                self._reader, gui_ptr + parse_int(self._schema["cgui"]["root_objects_array"]),
+                self._schema, max_count=64,
+            ) or []
+            for rp in roots:
+                cand = rp if self._is_valid_container(rp, gui_ptr, module_base) else (
+                    rp - cw_sub if self._is_valid_container(rp - cw_sub, gui_ptr, module_base) else 0
+                )
+                if not cand or cand in seen_windows:
+                    continue
+                if read_u8(self._reader, cand + cw_sub + go_vis_off) == 0:
+                    continue
+                tpl = self._read_container_template_name(cand).lower()
+                if not tpl or any(bad in tpl for bad in ("tooltip", "core.gui", "main.gui", "outliner.gui", "main_bottom")):
+                    continue
+                snap = self._build_window_snapshot(
+                    win_ptr=cand, fallback_name="", source="dynamic_overlay",
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    focused_addr=focused_addr, zmap=zmap, raw_nodes=raw_nodes,
+                )
+                if snap is not None and snap.visible and snap.z_index > base_z:
+                    has_new = any(
+                        it.visible and it.kind in (WidgetKind.BUTTON, WidgetKind.EDITBOX, WidgetKind.CHECKBOX)
+                        and it.address not in known_widget_addrs
+                        for it in snap.widgets
+                    )
+                    if has_new:
+                        seen_windows.add(cand)
+                        windows.append(snap)
 
         # Populate empty active overlay views (e.g. game_setup/main.gui, loadgame_view) from Z-order.
         base_addrs: set[int] = set()

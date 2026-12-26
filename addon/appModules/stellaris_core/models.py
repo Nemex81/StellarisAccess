@@ -102,6 +102,9 @@ class RawWidgetNode:
     container_path: str
     paired_text_name: str | None = None
     sprite_name: str = ""
+    clipped: bool = False
+    scroll_container_point: ScreenPoint | None = None
+    scroll_direction: int = 0
 
     @property
     def actionable(self) -> bool:

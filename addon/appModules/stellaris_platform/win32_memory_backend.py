@@ -26,6 +26,7 @@ __all__ = (
     "get_client_origin_screen",
     "get_client_rect_size",
     "is_valid_process_hwnd",
+    "send_mouse_wheel",
     "send_single_left_click",
     "send_single_right_click",
 )
@@ -49,6 +50,7 @@ MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
 MOUSEEVENTF_RIGHTDOWN = 0x0008
 MOUSEEVENTF_RIGHTUP = 0x0010
+MOUSEEVENTF_WHEEL = 0x0800
 MOUSEEVENTF_VIRTUALDESK = 0x4000
 MOUSEEVENTF_ABSOLUTE = 0x8000
 KEYEVENTF_KEYUP = 0x0002
@@ -547,6 +549,56 @@ def send_single_right_click(
     if post_delay_s > 0:
         time.sleep(post_delay_s)
     return (True, f"rclicked_vp({client_x},{client_y})_client({phys_x},{phys_y})_screen({screen_x},{screen_y})_via={method}")
+
+
+def send_mouse_wheel(
+    hwnd: int,
+    client_x: int,
+    client_y: int,
+    delta_notches: int,
+    *,
+    expected_pid: int | None = None,
+    source_viewport: tuple[int, int] | None = None,
+    post_delay_s: float = 0.12,
+) -> tuple[bool, str]:
+    """Send a foreground-gated mouse wheel scroll at the given client coordinates."""
+    if not hwnd or not _U32.IsWindow(hwnd):
+        return (False, "invalid_window")
+    if expected_pid is not None and expected_pid > 0:
+        proc_id = wt.DWORD()
+        _U32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+        if int(proc_id.value) != int(expected_pid):
+            return (False, "window_pid_mismatch")
+    if not _focus_window_strict(hwnd):
+        return (False, "target_window_not_foreground")
+    rect_size = get_client_rect_size(hwnd)
+    if rect_size is None:
+        return (False, "client_rect_unavailable")
+    cw, ch = rect_size
+    phys_x, phys_y = int(client_x), int(client_y)
+    if source_viewport is not None and source_viewport[0] > 0 and source_viewport[1] > 0:
+        phys_x = int(round(client_x * (cw / float(source_viewport[0]))))
+        phys_y = int(round(client_y * (ch / float(source_viewport[1]))))
+    phys_x = max(0, min(cw - 1, phys_x))
+    phys_y = max(0, min(ch - 1, phys_y))
+    origin = get_client_origin_screen(hwnd)
+    if origin is None:
+        return (False, "client_to_screen_failed")
+    sx, sy = origin[0] + phys_x, origin[1] + phys_y
+    if not _U32.SetCursorPos(sx, sy):
+        return (False, "set_cursor_pos_failed")
+    time.sleep(0.03)
+    notches = max(-10, min(10, int(delta_notches)))
+    wheel_delta = notches * 120
+    inp = _INPUT()
+    inp.type = INPUT_MOUSE
+    inp.union.mi = _MOUSEINPUT(0, 0, wheel_delta & 0xFFFFFFFF, MOUSEEVENTF_WHEEL, 0, 0)
+    sent = int(_U32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(_INPUT)))
+    if sent != 1:
+        return (False, f"send_wheel_incomplete:{sent}")
+    if post_delay_s > 0:
+        time.sleep(post_delay_s)
+    return (True, f"wheel({notches})_vp({client_x},{client_y})")
 
 
 class Win32MemoryBackend:

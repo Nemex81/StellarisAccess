@@ -1743,6 +1743,33 @@ class AccessibilityController:
                 priority=SpeechPriority.USER_ACTION,
             )
             return
+        if item.clipped:
+            scroll_fn = getattr(self._executor, "scroll_client", None)
+            if item.scroll_container_point is not None and scroll_fn is not None:
+                notches = -3 if item.scroll_direction > 0 else 3
+                ok_s, reason_s = scroll_fn(item.scroll_container_point.x, item.scroll_container_point.y, notches)
+                self._telemetry.record_command(
+                    "auto_scroll_clipped",
+                    view_id=self._nav.current_view.view_id if self._nav.current_view else "",
+                    item_id=item.item_id,
+                    detail=f"notches={notches} ok={ok_s} reason={reason_s}",
+                )
+                if ok_s:
+                    if reason_s != "dispatched_async":
+                        self.poll_once()
+                    self._speech.say(
+                        "Voce fuori vista: elenco fatto scorrere. Premi di nuovo Invio per attivare.",
+                        priority=SpeechPriority.USER_ACTION,
+                        interrupt=True,
+                    )
+                    return
+            self._speech.beep(260.0, 40, volume=26)
+            self._speech.say(
+                f"{item.label} è fuori dall'area visibile dell'elenco. Scorri prima l'elenco.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
         ok, reason = self._executor.click_client(item.target_point.x, item.target_point.y)
         self._telemetry.record_command(
             "activate",
