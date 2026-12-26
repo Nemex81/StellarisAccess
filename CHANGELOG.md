@@ -3,6 +3,20 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.5.0] — 2026-12-26 (Scoperte, Modularizzazione Controller e Corpi Celesti)
+
+### Aggiunto
+- **Vista dedicata `discoveries_view.py` (Scoperte e Reliquie)**: schede deduplicate `Z/X/C/V` (`Reliquie`, `Collezione`, `Vivario`, `Azioni Astrali`), riepilogo reliquie/tripudio/manufatti/fili astrali/fenditure, gestione slot vuoti (`tile`), accoppiamento `title + cost + button` per azioni manufatti, azioni astrali, collezione, vivario, aiuto contestuale dedicato e pulsante `close` sempre etichettato `"Chiudi"` con clamp nel viewport (risolto `x=1281` su `1280x720` verificato dal vivo).
+- **Puntamento e selezione del singolo corpo celeste (`Alt+B` / `NVDA+Alt+B`, vista `system_bodies`)**:
+  - Lettura read-only `OldGuiMemoryProvider.read_system_map_bodies()` delle icone `planet_map_icon` (`interface/mapicons.gui`) in `CGuiGraphics` Z-order con depositi localizzati in italiano e stato `(sfruttato)`/`(non sfruttato)`.
+  - Fusione con `GalaxySnapshot` (`Corpi con Opportunita'`, `Altri Corpi Inquadrati`, `Corpi Fuori Vista`, anomalie, siti archeologici e progetti speciali).
+  - `Invio` seleziona il singolo corpo celeste; `Control+Shift+Invio` apre il Menu Ordini (`context_orders`) direttamente sul corpo evidenziato.
+  - Dall'Atlante Galattico (`Alt+G`), le voci `atlas:body:<sid>:<idx>` diventano pulsanti interattivi: selezionano direttamente il corpo se sei gia' in vista sistema, oppure aprono `gotobox` sul sistema guida (`E` + `Alt+B`).
+  - Verificato dal vivo su Stellaris `4.6.2 (PID 25604, sistema Sole)`: 9 icone rilevate, hover e clic sinistro su `Terra` `(699, 464)` e `Marte` `(976, 426)` aprono esattamente `planet_view` per ciascun pianeta.
+
+### Modificato
+- **Modularizzazione di `controller.py`**: ridotto da `2286` a `1395` righe (`-39%`, poi `~1421` con hook `system_bodies`), estraendo i moduli interni AST-pure `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py` senza modificare alcuna firma pubblica o test esistente.
+
 ## [1.4.0] — 2026-12-26 (Safe Cursor Parking Scalabile)
 
 ### Aggiunto
