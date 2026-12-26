@@ -37,6 +37,7 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
             ("NVDA Tab", "Annuncia dove sono: finestra, sezione, controllo e posizione corrente."),
             ("Numpad 5", "Rilegge il controllo attualmente selezionato."),
             ("NVDA D, Alt Shift D o Numpad asterisco", "Smart Hover: legge il tooltip nativo completo del controllo selezionato."),
+            ("Alt Shift P o NVDA Alt P", "Sposta il cursore del mouse fuori dall'area attiva e chiude eventuali tooltip aperti."),
             ("Numpad diviso", "Legge il riepilogo della finestra attiva."),
             ("Numpad punto", "Silenzio vocale immediato."),
         ),
@@ -736,7 +737,7 @@ def format_global_help_text() -> str:
         "Escape per chiudere aiuto, Outliner o finestre. "
         "Alt O per Outliner, Alt U menu impero, Alt J governo e consiglio, Alt W diplomazia e guerre, Alt G atlante galattico, Alt Shift B segnalibri, Alt V gestore flotte, Alt P pianificatore espansione, Alt C stato combattimenti, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
         "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
-        "Numpad 5 per rileggere. NVDA D, Alt Shift D o Numpad asterisco legge il tooltip. NVDA Tab per dove sono. Numpad diviso per il riepilogo. "
+        "Numpad 5 per rileggere. NVDA D, Alt Shift D o Numpad asterisco legge il tooltip. Alt Shift P o NVDA Alt P sposta il cursore fuori area e chiude i tooltip. NVDA Tab per dove sono. Numpad diviso per il riepilogo. "
         "Home e Fine prima e ultima voce. Alt Shift N Navigatore Rapido. "
         "Numpad punto per silenzio. "
         "NVDA H o Alt H per Aiuto Generale. Alt Shift H o NVDA Shift H per Aiuto Contestuale. "

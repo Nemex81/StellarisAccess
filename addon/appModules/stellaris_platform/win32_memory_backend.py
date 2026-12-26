@@ -13,18 +13,29 @@ __all__ = (
     "INVALID_HANDLE_VALUE",
     "KEYEVENTF_KEYUP",
     "LIST_MODULES_ALL",
+    "MOUSEEVENTF_MOVE",
     "PROCESS_QUERY_INFORMATION",
     "PROCESS_VM_READ",
+    "SM_CXVIRTUALSCREEN",
+    "SM_CYVIRTUALSCREEN",
+    "SM_XVIRTUALSCREEN",
+    "SM_YVIRTUALSCREEN",
     "TH32CS_SNAPPROCESS",
+    "WM_MOUSELEAVE",
+    "WM_MOUSEMOVE",
     "MemoryReader",
     "Win32MemoryBackend",
     "_INPUT",
     "_KEYBDINPUT",
     "_MOUSEINPUT",
+    "_send_mouse_input",
+    "_to_virtual_abs",
     "find_process_hwnd",
     "find_stellaris_pid",
     "get_client_origin_screen",
     "get_client_rect_size",
+    "get_cursor_pos",
+    "get_window_rect",
     "is_valid_process_hwnd",
     "send_mouse_wheel",
     "send_single_left_click",
@@ -59,6 +70,7 @@ WM_LBUTTONDOWN = 0x0201
 WM_LBUTTONUP = 0x0202
 WM_RBUTTONDOWN = 0x0204
 WM_RBUTTONUP = 0x0205
+WM_MOUSELEAVE = 0x02A3
 MK_LBUTTON = 0x0001
 MK_RBUTTON = 0x0002
 MIN_USER_ADDR = 0x10000
@@ -204,6 +216,10 @@ def _setup_win32() -> tuple[Any, Any, Any]:
     u32.IsWindow.restype = wt.BOOL
     u32.GetClientRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
     u32.GetClientRect.restype = wt.BOOL
+    u32.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+    u32.GetWindowRect.restype = wt.BOOL
+    u32.GetCursorPos.argtypes = [ctypes.POINTER(wt.POINT)]
+    u32.GetCursorPos.restype = wt.BOOL
     u32.ClientToScreen.argtypes = [wt.HWND, ctypes.POINTER(wt.POINT)]
     u32.ClientToScreen.restype = wt.BOOL
     u32.SetForegroundWindow.argtypes = [wt.HWND]
@@ -303,6 +319,24 @@ def get_client_origin_screen(hwnd: int) -> tuple[int, int] | None:
     if not _U32.ClientToScreen(hwnd, ctypes.byref(point)):
         return None
     return (int(point.x), int(point.y))
+
+
+def get_window_rect(hwnd: int) -> tuple[int, int, int, int] | None:
+    """Return (left, top, right, bottom) of a window in screen coordinates."""
+    if not hwnd or not _U32.IsWindow(hwnd):
+        return None
+    rect = wt.RECT()
+    if not _U32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return None
+    return (int(rect.left), int(rect.top), int(rect.right), int(rect.bottom))
+
+
+def get_cursor_pos() -> tuple[int, int] | None:
+    """Return current screen-space mouse cursor position (x, y)."""
+    pt = wt.POINT()
+    if not _U32.GetCursorPos(ctypes.byref(pt)):
+        return None
+    return (int(pt.x), int(pt.y))
 
 
 def _focus_window_strict(hwnd: int) -> bool:

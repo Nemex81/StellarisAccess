@@ -103,11 +103,11 @@ class AppModule(appModuleHandler.AppModule):
             if self._timer.IsRunning(): self._timer.Start(new_iv)
     def chooseNVDAObjectOverlayClasses(self, obj, clsList) -> None: clsList.insert(0, _SilentMouseMoveOverlay)
     def event_appGainFocus(self) -> None:
-        self._has_app_focus = True; self._sync_focus(); self._start_timer(reset=True); wx.CallAfter(self._safe_poll)
+        self._has_app_focus = True; self._sync_focus(); self._start_timer(reset=True); wx.CallAfter(self._safe_poll); wx.CallAfter(self._controller.park_cursor_if_on_edge)
     def event_foreground(self, obj, nextHandler) -> None:
         self._has_app_focus = True; fg_hwnd = int(getattr(obj, "windowHandle", 0) or 0)
         if fg_hwnd > 0: self._fg_hwnd = fg_hwnd
-        if self._controller.enabled: self._start_timer(reset=True); wx.CallAfter(self._safe_poll)
+        if self._controller.enabled: self._start_timer(reset=True); wx.CallAfter(self._safe_poll); wx.CallAfter(self._controller.park_cursor_if_on_edge)
         nextHandler()
     def event_gainFocus(self, obj, nextHandler) -> None:
         if not self._has_app_focus:
@@ -211,6 +211,8 @@ class AppModule(appModuleHandler.AppModule):
     def script_readCurrent(self, g) -> None: self._handle_or_pass(g, self._controller.read_current, respect_edit=False)
     @script(gestures=["kb:NVDA+d", "kb:alt+shift+d", "kb:numpadMultiply"], description="Smart Hover: legge il tooltip nativo del controllo corrente")
     def script_readTooltip(self, g) -> None: self._handle_or_pass(g, self._controller.read_current_tooltip, respect_edit=False)
+    @script(gestures=["kb:alt+shift+p", "kb:NVDA+alt+p"], description="Sposta il cursore fuori area e chiude i tooltip")
+    def script_parkCursor(self, g) -> None: self._handle_or_pass(g, self._controller.park_cursor, respect_edit=False)
     @script(gesture="kb:NVDA+tab", description="Dove sono: finestra, sezione e controllo corrente")
     def script_whereAmI(self, g) -> None: self._handle_or_pass(g, self._controller.read_where_am_i, respect_edit=False)
     @script(gesture="kb:numpadDivide", description="Riepilogo finestra attiva")

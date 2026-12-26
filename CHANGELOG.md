@@ -3,6 +3,22 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.4.0] — 2026-12-26 (Safe Cursor Parking Scalabile)
+
+### Aggiunto
+- **Safe Cursor Parking manuale (`Alt+Shift+P` o `NVDA+Alt+P`)**: sposta istantaneamente il puntatore del mouse fuori dall'area attiva e chiude eventuali tooltip aperti (con `NVDA+Shift+P` preservato senza conflitti per il Pianificatore Espansione).
+- **Strategia di parcheggio a 2 livelli** (`Win32ActionExecutor.park_cursor`, `park_if_on_edge`):
+  - Livello 1 (off-client / offscreen): barra del titolo quando presente o margine desktop virtuale / monitor secondario (`SetCursorPos` + `SendInput` + `WM_MOUSELEAVE`).
+  - Livello 2 (fallback in-client fullscreen): zona morta sicura per Stellaris `(0.22*w, 0.90*h)` lontana da fascia edge-scroll `24 px`, barra laterale sinistra, topbar, barra inferiore centrale e outliner (alternativa `0.72*w` se `avoid_pt` e' vicino).
+- **Riuso automatico scalabile**:
+  - Post-click automatico (`auto_park=True`) in `click_client` e `hover_and_click_client` (dopo l'ultimo click se `repeat > 1`).
+  - `right_click_client` lascia `auto_park=False` per default per preservare il menu contestuale `context_orders`.
+  - Chiusura automatica tooltip in `read_current_tooltip()` subito dopo la lettura da RAM.
+  - Pulizia automatica al cambio finestra in `poll_once()` quando il cursore e' sporco da hover (`force=False`).
+  - Guardia anti edge-scroll silenziosa su `event_appGainFocus` e `event_foreground` (`park_if_on_edge(margin_px=24)`).
+  - Protezione anti-corsa `_motion_seq` in modalita' asincrona.
+- Verificato dal vivo su Stellaris `4.6.2 (PID 25604, 1280x720)`: hover su `Minerali` (`667` caratteri) seguito da `park_cursor` azzera il tooltip (`0` caratteri) e `park_if_on_edge` ripulisce il bordo `(10, 10)`.
+
 ## [1.3.0] — 2026-12-26 (Lotto 12C · Lettura Nativa Tooltip / Smart Hover)
 
 ### Aggiunto

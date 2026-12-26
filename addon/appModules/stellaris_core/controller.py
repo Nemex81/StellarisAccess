@@ -332,6 +332,7 @@ class AccessibilityController:
 
         view_changed, _item_changed = self._nav.apply_view(view)
         if view_changed:
+            self._safe_park_cursor(force=False)
             if view.view_id == "maingui":
                 self._last_hud_speed = self._extract_speed_label(view)
                 self._last_hud_msg_ids = {
@@ -2058,6 +2059,53 @@ class AccessibilityController:
     def read_current(self) -> None:
         self._announce_current_item(SpeechPriority.USER_ACTION)
 
+    def _safe_park_cursor(
+        self,
+        *,
+        force: bool = False,
+        avoid_pt: tuple[int, int] | None = None,
+    ) -> bool:
+        park_fn = getattr(self._executor, "park_cursor", None)
+        if not callable(park_fn):
+            return False
+        try:
+            res = park_fn(force=force, avoid_pt=avoid_pt)
+            if isinstance(res, tuple):
+                return bool(res[0])
+            return bool(res)
+        except Exception:
+            return False
+
+    def park_cursor(self) -> bool:
+        """Manually move mouse cursor off controls/edge-scroll bands and dismiss tooltips."""
+        ok = self._safe_park_cursor(force=True)
+        self._telemetry.record_command(
+            "park_cursor",
+            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
+            detail=f"ok={ok}",
+        )
+        if ok:
+            self._speech.beep(660.0, 20, volume=24)
+            self._speech.say("Cursore spostato fuori area.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        else:
+            self._speech.beep(260.0, 40, volume=26)
+            self._speech.say("Spostamento cursore non disponibile.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        return ok
+
+    def park_cursor_if_on_edge(self) -> bool:
+        """Silently park cursor if it sits inside the client edge-scroll band."""
+        fn = getattr(self._executor, "park_if_on_edge", None)
+        if not callable(fn):
+            return False
+        try:
+            res = fn()
+            ok = bool(res[0]) if isinstance(res, tuple) else bool(res)
+            if ok:
+                self._log("park_cursor_if_on_edge: parked")
+            return ok
+        except Exception:
+            return False
+
     def read_current_tooltip(self) -> None:
         """Read native Stellaris tooltip via Smart Hover (NVDA+D / Alt+Shift+D / Numpad *)."""
         tt_reader = getattr(self._provider, "read_active_tooltip", None)
@@ -2065,12 +2113,14 @@ class AccessibilityController:
             self._speech.say("Lettura tooltip non disponibile in questa sessione.", priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         item = self._nav.current_item()
+        avoid = (item.target_point.x, item.target_point.y) if (item is not None and item.target_point is not None) else None
 
         def _speak_tooltip() -> None:
             try:
                 text = (tt_reader() or "").strip()
             except Exception:
                 text = ""
+            self._safe_park_cursor(force=True, avoid_pt=avoid)
             if text:
                 self._feed_history.record("tooltip", text, self._clock())
                 self._telemetry.record_command("read_tooltip", item_id=item.item_id if item else "", detail=f"len={len(text)}")

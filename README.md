@@ -1,8 +1,8 @@
-# StellarisAccess v1.3.0 (Fase 2 Completata: Lotti 12A, 12B, 12C)
+# StellarisAccess v1.4.0 (Fase 2 + Safe Cursor Parking Scalabile)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
 
-## Copertura v1.0.3
+## Copertura v1.4.0
 
 - Menu Principale, Impostazioni con regolazione cursori e selettori, Carica Partita, **Menu di Pausa** e **finestre modali di conferma** (`popup_dialog_view.py` con `Annulla` sicuro e supporto `Escape`).
 - **Nuova Partita / Dettagli Partita e Galassia** con righe accoppiate (`Difficolta'`, `Dimensione Galassia`, `Densita' Iperlinee`, `Imperi IA`, `IA Avanzate`, `Imperi Caduti`, caselle `Ironman` e `Casuale`, 9 forme galassia, `Scorri Impostazioni Su/Giu'`).
@@ -12,13 +12,14 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - Flotte, ordini (`Alt+Q`), menu ordini contestuale (`Control+Shift+Invio`), Gestore Flotte (`Alt+V`), Pianificatore Espansione e Colonizzazione (`Alt+P`), Basi Stellari e Cantieri (`Z/X/C/V`), monitor combattimenti (`Alt+C`).
 - Eventi prioritari, Ricerca Scientifica (`Alt+K`), Scheda Pianeta (`CGridBox`), Mercato Interno e Scambi Mensili Automatici (`Alt+M`).
 - **Governo, Diplomazia e Guerra**: Menu Rapido 12 schermate laterali (`Alt+U`), Governo e Consiglio (`Alt+J`), Leader, Tradizioni, Benefici di Ascensione, Specie, Contatti, Diplomazia, Primo Contatto, Spionaggio, Accordi, Federazione, Comunita' Galattica, Rivendicazioni e monitor RAM read-only (`Alt+W`).
-- **Smart Hover Tooltip Nativi** (`NVDA+D`, `Alt+Shift+D`, `Numpad *`): lettura diretta dalla memoria `interface/core.gui` senza OCR, asincrona e registrata in cronologia annunci.
+- **Smart Hover Tooltip Nativi** (`NVDA+D`, `Alt+Shift+D`, `Numpad *`): lettura diretta dalla memoria `interface/core.gui` senza OCR, asincrona, con chiusura automatica del tooltip e parcheggio sicuro del cursore.
+- **Safe Cursor Parking Scalabile** (`Alt+Shift+P`, `NVDA+Alt+P`): strategia a 2 livelli (off-client/titlebar/multi-monitor e zona morta in-client fullscreen) riusata automaticamente dopo click, dopo lettura tooltip, su cambio finestra e su recupero focus nei bordi edge-scroll.
 - **31 nuovi offset `CInGameIdler`** (incluso `Scoperte`), rilevamento `dynamic_overlay` con `maingui` aperto, **guardia clipping e auto-scorrimento** elenchi lunghi (`CSmoothListBox + 0x278`).
 - Risolutore etichette universale (`widget_labels.py`) con supporto `sprite_name`, vista generica potenziata (`EDITBOX`, `CHECKBOX`, `SPINNER`, `SLIDER`, pulsanti sola-icona) e copertura 100% aiuti contestuali.
 
 ## Architettura
 
-- `addon/appModules/stellaris.py`: router NVDA sottile (`247` righe, limite `<= 250`).
+- `addon/appModules/stellaris.py`: router NVDA sottile (`245` righe, limite `<= 250`).
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), viste virtualizzate, Atlante Galattico, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
@@ -38,7 +39,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.0.3`: **110/110 test superati**.
+Stato verificato su `v1.4.0`: **136/136 test superati**.
 
 ## Autori
 
