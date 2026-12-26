@@ -1,0 +1,318 @@
+"""AST-pure Help, Outliner, Empire Quick Launcher, and sidebar panel flow helpers."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from .help_catalog import build_context_help_view, build_global_help_view
+from .models import ProviderStatus
+from .speech_priority import SpeechPriority
+from .views.builder import build_virtual_view
+from .views.government_view import build_empire_launcher_view
+from .views.models import VirtualView
+from .views.outliner_view import build_outliner_view
+
+if TYPE_CHECKING:
+    from .controller import AccessibilityController
+
+VK_F = 0x46
+VK_F4 = 0x73
+VK_O = 0x4F
+
+
+def close_help_overlay(ctrl: AccessibilityController, *, announce: bool = True) -> bool:
+    if not ctrl._help_mode:
+        return False
+    ctrl._help_mode = ""
+    fallback = ctrl._help_return_view
+    ctrl._help_return_view = None
+    restored: VirtualView | None = None
+    if ctrl._last_snapshot is not None and ctrl._last_snapshot.status == ProviderStatus.READY:
+        restored = build_virtual_view(ctrl._last_snapshot, prefer_outliner=ctrl._outliner_mode)
+    if restored is None:
+        restored = fallback
+    if restored is not None:
+        ctrl._nav.apply_view(restored)
+        if announce:
+            ctrl._speech.say(
+                f"Aiuto chiuso. {ctrl._announce_view_header(restored)}",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+    elif announce:
+        ctrl._speech.say("Aiuto chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+    return True
+
+
+def open_help_overlay(ctrl: AccessibilityController, mode: str) -> None:
+    if ctrl._help_mode == mode:
+        close_help_overlay(ctrl, announce=True)
+        return
+    if not ctrl._help_mode:
+        ctrl._help_return_view = ctrl._nav.current_view
+    context_target = ctrl._help_return_view if ctrl._help_return_view is not None else ctrl._nav.current_view
+    help_view = build_global_help_view() if mode == "global" else build_context_help_view(context_target)
+    ctrl._help_mode = mode
+    ctrl._nav.apply_view(help_view)
+    ctrl._speech.say(
+        ctrl._announce_view_header(help_view),
+        priority=SpeechPriority.USER_ACTION,
+        interrupt=True,
+    )
+
+
+def toggle_outliner_mode(ctrl: AccessibilityController) -> None:
+    """Switch between main in-game HUD and virtualized Outliner view."""
+    if ctrl._help_mode:
+        close_help_overlay(ctrl, announce=False)
+    snap = ctrl._last_snapshot
+    if snap is None or snap.status != ProviderStatus.READY:
+        snap = ctrl.poll_once()
+    if snap is None or snap.status != ProviderStatus.READY:
+        ctrl._announce_unavailable()
+        return
+    has_ingame = any(w.name in ("maingui", "outliner") or w.source in ("maingui", "outliner") for w in snap.windows)
+    if not has_ingame:
+        ctrl._speech.say("L'Outliner è disponibile solo in partita.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        return
+    if ctrl._outliner_mode and ctrl._nav.current_view is not None and ctrl._nav.current_view.view_id == "outliner":
+        ctrl._outliner_mode = False
+        hud_view = build_virtual_view(snap, prefer_outliner=False)
+        if hud_view is not None:
+            ctrl._nav.apply_view(hud_view)
+            ctrl._speech.say(
+                ctrl._announce_view_header(hud_view),
+                priority=SpeechPriority.WINDOW_CHANGE,
+                interrupt=True,
+            )
+        else:
+            ctrl._speech.say("Ritorno all'HUD di partita.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        return
+
+    ol_view = build_outliner_view(snap)
+    has_categories = any(i.item_id.startswith("outliner:cat:") for i in ol_view.items)
+    if has_categories:
+        ctrl._outliner_mode = True
+        ctrl._nav.apply_view(ol_view)
+        ctrl._speech.say(
+            ctrl._announce_view_header(ol_view),
+            priority=SpeechPriority.WINDOW_CHANGE,
+            interrupt=True,
+        )
+        return
+
+    open_btn = next((i for i in ol_view.items if i.item_id == "outliner:action:open" and i.target_point), None)
+    ctrl._outliner_mode = True
+    if open_btn is not None and open_btn.target_point is not None:
+        ok, reason = ctrl._executor.click_client(open_btn.target_point.x, open_btn.target_point.y)
+    else:
+        ok, reason = ctrl._executor.send_key_vk(VK_O)
+    if not ok:
+        ctrl._outliner_mode = False
+        ctrl._speech.say(
+            "Outliner non visibile. Premi O in partita per aprirlo.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    ctrl._speech.say("Apertura Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+    if reason != "dispatched_async":
+        ctrl.poll_once()
+
+
+def open_sidebar_panel(
+    ctrl: AccessibilityController,
+    *,
+    toggle_view_ids: tuple[str, ...],
+    sidebar_path: str,
+    fallback_y: int,
+    label_it: str,
+    cmd_name: str,
+) -> None:
+    """Open or toggle an in-game left-sidebar panel via hover-and-click."""
+    if ctrl._help_mode:
+        close_help_overlay(ctrl, announce=False)
+    snap = ctrl._last_snapshot
+    if snap is None or snap.status != ProviderStatus.READY:
+        snap = ctrl.poll_once()
+    if snap is None or snap.status != ProviderStatus.READY:
+        ctrl._announce_unavailable()
+        return
+    cur = ctrl._nav.current_view
+    if cur is not None and cur.view_id in toggle_view_ids:
+        ctrl.go_back()
+        return
+    in_game_wins = (
+        "maingui", "outliner", "planet_view", "fleet_view", "starbase_view",
+        "technology_view", "market_view", "monthly_trade_view",
+        "fleet_manager_view", "expansion_planner_view", "colonize_planet_view",
+        "combat_view", "combat_stats_view",
+        "council_view", "government_view", "edicts_view", "factions_view", "situation_log", "empire_view",
+        "leaders_view", "leader_pool_view", "traditions_view", "ascension_perks_view", "species_view",
+        "galaxy_view", "diplomacy_view", "first_contact_view", "espionage_operation_view", "agreement_negotiation_view",
+        "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",
+        "discoveries_view",
+    )
+    in_game = any(w.name in in_game_wins or w.source in in_game_wins for w in snap.windows)
+    if not in_game:
+        ctrl._speech.say(
+            f"{label_it} è disponibile solo in partita.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    mg_win = next((w for w in snap.windows if w.name == "maingui" or w.source == "maingui"), None)
+    sb_btn = next(
+        (w for w in mg_win.widgets if w.container_path == sidebar_path),
+        None,
+    ) if mg_win is not None else None
+    if sb_btn is not None and sb_btn.rect is not None and sb_btn.rect.client_center is not None:
+        bx, by = int(sb_btn.rect.client_center.x), int(sb_btn.rect.client_center.y)
+    else:
+        bx, by = -96, fallback_y
+    if bx >= 0:
+        ok, reason = ctrl._executor.click_client(bx, by)
+    else:
+        hover_fn = getattr(ctrl._executor, "hover_and_click_client", None)
+        target_x = bx + 220 if bx + 220 > 10 else 124
+        if hover_fn is not None:
+            ok, reason = hover_fn(10, 200, target_x, by)
+        else:
+            ok, reason = ctrl._executor.click_client(target_x, by)
+    ctrl._telemetry.record_command(
+        cmd_name,
+        view_id=cur.view_id if cur else "",
+        detail=f"btn=({bx},{by}) ok={ok} reason={reason}",
+    )
+    if not ok:
+        ctrl._speech.say(
+            f"Impossibile aprire {label_it}: {reason}.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    if reason != "dispatched_async":
+        ctrl.poll_once()
+
+
+def close_empire_menu(ctrl: AccessibilityController, *, announce: bool = True) -> bool:
+    if not ctrl._empire_menu_mode:
+        return False
+    ctrl._empire_menu_mode = False
+    fallback = ctrl._empire_menu_return_view
+    ctrl._empire_menu_return_view = None
+    restored: VirtualView | None = None
+    if ctrl._last_snapshot is not None and ctrl._last_snapshot.status == ProviderStatus.READY:
+        restored = build_virtual_view(ctrl._last_snapshot, prefer_outliner=ctrl._outliner_mode)
+    if restored is None:
+        restored = fallback
+    if restored is not None:
+        ctrl._nav.apply_view(restored)
+        if announce:
+            ctrl._speech.say(
+                f"Menu Impero chiuso. {ctrl._announce_view_header(restored)}",
+                priority=SpeechPriority.WINDOW_CHANGE,
+                interrupt=True,
+            )
+    elif announce:
+        ctrl._speech.say("Menu Impero chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+    return True
+
+
+def toggle_empire_menu(ctrl: AccessibilityController) -> None:
+    """Open or close the Empire & Diplomacy quick launcher overlay (Alt+U)."""
+    if ctrl._help_mode:
+        close_help_overlay(ctrl, announce=False)
+    if ctrl._atlas_mode:
+        ctrl._close_atlas_overlay(announce=False)
+    if ctrl._empire_menu_mode:
+        close_empire_menu(ctrl, announce=True)
+        return
+    ctrl._empire_menu_return_view = ctrl._nav.current_view
+    view = build_empire_launcher_view()
+    ctrl._empire_menu_mode = True
+    ctrl._nav.apply_view(view)
+    ctrl._telemetry.record_command("toggle_empire_menu", detail="open")
+    ctrl._speech.say(
+        ctrl._announce_view_header(view),
+        priority=SpeechPriority.WINDOW_CHANGE,
+        interrupt=True,
+    )
+
+
+def open_technology_view(ctrl: AccessibilityController) -> None:
+    """Open or toggle Stellaris Technology View (shortcut F4)."""
+    if ctrl._help_mode:
+        close_help_overlay(ctrl, announce=False)
+    snap = ctrl._last_snapshot
+    if snap is None or snap.status != ProviderStatus.READY:
+        snap = ctrl.poll_once()
+    if snap is None or snap.status != ProviderStatus.READY:
+        ctrl._announce_unavailable()
+        return
+    in_game = any(
+        w.name in ("maingui", "outliner", "technology_view", "fleet_view", "planet_view")
+        or w.source in ("maingui", "outliner", "technology_view", "fleet_view", "planet_view")
+        for w in snap.windows
+    )
+    if not in_game:
+        ctrl._speech.say(
+            "La finestra Ricerca Scientifica è disponibile solo in partita.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    ok, reason = ctrl._executor.send_key_vk(VK_F4)
+    ctrl._telemetry.record_command(
+        "open_technology_view",
+        view_id=ctrl._nav.current_view.view_id if ctrl._nav.current_view else "",
+        detail=f"ok={ok} reason={reason}",
+    )
+    if not ok:
+        ctrl._speech.say(
+            f"Impossibile aprire la Ricerca Scientifica: {reason}.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    if reason != "dispatched_async":
+        ctrl.poll_once()
+
+
+def open_gotobox(ctrl: AccessibilityController) -> None:
+    """Open or toggle Stellaris quick solar system search (gotobox, shortcut F)."""
+    if ctrl._help_mode:
+        close_help_overlay(ctrl, announce=False)
+    snap = ctrl._last_snapshot
+    if snap is None or snap.status != ProviderStatus.READY:
+        snap = ctrl.poll_once()
+    if snap is None or snap.status != ProviderStatus.READY:
+        ctrl._announce_unavailable()
+        return
+    in_game = any(
+        w.name in ("maingui", "outliner", "fleet_view", "gotobox")
+        or w.source in ("maingui", "outliner", "fleet_view", "gotobox")
+        for w in snap.windows
+    )
+    if not in_game:
+        ctrl._speech.say(
+            "La ricerca rapida sistemi è disponibile solo in partita.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    ok, reason = ctrl._executor.send_key_vk(VK_F)
+    ctrl._telemetry.record_command(
+        "open_gotobox",
+        view_id=ctrl._nav.current_view.view_id if ctrl._nav.current_view else "",
+        detail=f"ok={ok} reason={reason}",
+    )
+    if not ok:
+        ctrl._speech.say(
+            f"Impossibile aprire la ricerca rapida: {reason}.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    if reason != "dispatched_async":
+        ctrl.poll_once()

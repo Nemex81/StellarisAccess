@@ -2,29 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import time
 from typing import Callable, Protocol
 
+from . import atlas_flow as _atlas_flow
+from . import hud_readout_flow as _hud_readout_flow
+from . import overlay_flow as _overlay_flow
 from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity
-from .galaxy_atlas import (
-    DiplomacyStatusSnapshot,
-    FleetStatusSnapshot,
-    GalaxySnapshot,
-    GalaxyStatus,
-    build_bookmarks_view,
-    build_galaxy_atlas_view,
-    build_system_detail_view,
-    format_atlas_summary,
-    format_diplomacy_war_status,
-    format_fleet_combat_status,
-)
-from .help_catalog import (
-    build_context_help_view,
-    build_global_help_view,
-    format_global_help_text,
-)
+from .galaxy_atlas import GalaxySnapshot
+from .help_catalog import format_global_help_text
 from .models import ProbeSnapshot, ProviderStatus
 from .navigation import NavigationState
 from .speech_pipeline import SpeechPipeline
@@ -32,23 +19,9 @@ from .speech_priority import SpeechPriority
 from .telemetry import TelemetryLogger, TelemetryRecorder
 from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
-from .views.combat_view import format_combat_summary
-from .views.empire_creation_view import format_empire_creation_summary
-from .views.game_setup_view import format_game_setup_summary
-from .views.diplomacy_view import format_diplomacy_summary
-from .views.event_view import format_event_announcement, format_event_full_text
-from .views.expansion_planner_view import (
-    format_colonize_summary,
-    format_expansion_planner_summary,
-)
-from .views.federation_war_view import format_federation_war_summary
-from .views.fleet_manager_view import format_fleet_manager_summary
-from .views.fleet_view import build_fleet_view, format_fleet_orders_summary
-from .views.government_view import (
-    EMPIRE_MENU_ENTRIES,
-    build_empire_launcher_view,
-    format_government_summary,
-)
+from .views.event_view import format_event_announcement
+from .views.fleet_view import format_fleet_orders_summary
+from .views.government_view import EMPIRE_MENU_ENTRIES
 from .views.ingame_hud_view import (
     build_ingame_hud_view,
     format_alerts_summary,
@@ -56,15 +29,7 @@ from .views.ingame_hud_view import (
     format_resources_summary,
     format_time_summary,
 )
-from .views.leaders_traditions_view import format_leaders_traditions_summary
-from .views.discoveries_view import format_discoveries_summary
-from .views.market_view import format_market_summary, format_monthly_trade_summary
 from .views.models import VirtualItemKind, VirtualView
-from .views.outliner_view import build_outliner_view
-from .views.planet_view import format_planet_summary
-from .views.popup_dialog_view import format_popup_dialog_summary
-from .views.starbase_view import format_starbase_summary
-from .views.technology_view import format_technology_summary
 
 VK_B = 0x42
 VK_C = 0x43
@@ -410,31 +375,7 @@ class AccessibilityController:
         return snap
 
     def _check_proactive_combat_alerts(self) -> None:
-        fleet_fn = getattr(self._galaxy_provider, "read_player_fleets_status", None)
-        if fleet_fn is None:
-            return
-        try:
-            fsnap: FleetStatusSnapshot = fleet_fn()
-        except Exception:
-            return
-        if fsnap.status != GalaxyStatus.READY:
-            return
-        now_ids = {f.fleet_id for f in fsnap.in_combat_fleets}
-        new_combats = [f for f in fsnap.in_combat_fleets if f.fleet_id not in self._active_combat_fleet_ids]
-        self._active_combat_fleet_ids = now_ids
-        if new_combats:
-            f = new_combats[0]
-            loc = f" nel sistema {f.system_name}" if f.system_name else ""
-            msg = f"Allarme combattimento: {f.name} in battaglia{loc}."
-            self._telemetry.record_event("combat_alert", msg)
-            self._feed_history.record("combat", msg, self._clock())
-            if self._feed_verbosity.allows("combat"):
-                self._speech.say(
-                    msg,
-                    priority=SpeechPriority.CRITICAL,
-                    interrupt=False,
-                    dedup_key=f"combat:{f.fleet_id}:{f.system_id}",
-                )
+        _hud_readout_flow.check_proactive_combat_alerts(self)
 
     def _resolve_hud_view(self) -> VirtualView | None:
         view = self._nav.current_view
@@ -451,43 +392,10 @@ class AccessibilityController:
         return None
 
     def _close_help_overlay(self, *, announce: bool = True) -> bool:
-        if not self._help_mode:
-            return False
-        self._help_mode = ""
-        fallback = self._help_return_view
-        self._help_return_view = None
-        restored: VirtualView | None = None
-        if self._last_snapshot is not None and self._last_snapshot.status == ProviderStatus.READY:
-            restored = build_virtual_view(self._last_snapshot, prefer_outliner=self._outliner_mode)
-        if restored is None:
-            restored = fallback
-        if restored is not None:
-            self._nav.apply_view(restored)
-            if announce:
-                self._speech.say(
-                    f"Aiuto chiuso. {self._announce_view_header(restored)}",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
-        elif announce:
-            self._speech.say("Aiuto chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-        return True
+        return _overlay_flow.close_help_overlay(self, announce=announce)
 
     def _open_help_overlay(self, mode: str) -> None:
-        if self._help_mode == mode:
-            self._close_help_overlay(announce=True)
-            return
-        if not self._help_mode:
-            self._help_return_view = self._nav.current_view
-        context_target = self._help_return_view if self._help_return_view is not None else self._nav.current_view
-        help_view = build_global_help_view() if mode == "global" else build_context_help_view(context_target)
-        self._help_mode = mode
-        self._nav.apply_view(help_view)
-        self._speech.say(
-            self._announce_view_header(help_view),
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        _overlay_flow.open_help_overlay(self, mode)
 
     def toggle_global_help(self) -> None:
         """Toggle the categorized General Help overlay."""
@@ -499,62 +407,7 @@ class AccessibilityController:
 
     def toggle_outliner_mode(self) -> None:
         """Switch between main in-game HUD and virtualized Outliner view."""
-        if self._help_mode:
-            self._close_help_overlay(announce=False)
-        snap = self._last_snapshot
-        if snap is None or snap.status != ProviderStatus.READY:
-            snap = self.poll_once()
-        if snap is None or snap.status != ProviderStatus.READY:
-            self._announce_unavailable()
-            return
-        has_ingame = any(w.name in ("maingui", "outliner") or w.source in ("maingui", "outliner") for w in snap.windows)
-        if not has_ingame:
-            self._speech.say("L'Outliner è disponibile solo in partita.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if self._outliner_mode and self._nav.current_view is not None and self._nav.current_view.view_id == "outliner":
-            self._outliner_mode = False
-            hud_view = build_virtual_view(snap, prefer_outliner=False)
-            if hud_view is not None:
-                self._nav.apply_view(hud_view)
-                self._speech.say(
-                    self._announce_view_header(hud_view),
-                    priority=SpeechPriority.WINDOW_CHANGE,
-                    interrupt=True,
-                )
-            else:
-                self._speech.say("Ritorno all'HUD di partita.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-
-        ol_view = build_outliner_view(snap)
-        has_categories = any(i.item_id.startswith("outliner:cat:") for i in ol_view.items)
-        if has_categories:
-            self._outliner_mode = True
-            self._nav.apply_view(ol_view)
-            self._speech.say(
-                self._announce_view_header(ol_view),
-                priority=SpeechPriority.WINDOW_CHANGE,
-                interrupt=True,
-            )
-            return
-
-        # Outliner collapsed/closed in-game: trigger open via toggle button or VK_O.
-        open_btn = next((i for i in ol_view.items if i.item_id == "outliner:action:open" and i.target_point), None)
-        self._outliner_mode = True
-        if open_btn is not None and open_btn.target_point is not None:
-            ok, reason = self._executor.click_client(open_btn.target_point.x, open_btn.target_point.y)
-        else:
-            ok, reason = self._executor.send_key_vk(VK_O)
-        if not ok:
-            self._outliner_mode = False
-            self._speech.say(
-                "Outliner non visibile. Premi O in partita per aprirlo.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        self._speech.say("Apertura Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-        if reason != "dispatched_async":
-            self.poll_once()
+        _overlay_flow.toggle_outliner_mode(self)
 
     @staticmethod
     def _extract_speed_label(view: VirtualView) -> str:
@@ -563,85 +416,19 @@ class AccessibilityController:
         return view.subtitle.strip()
 
     def _reset_atlas_state(self) -> None:
-        self._atlas_mode = ""
-        self._atlas_parent_mode = "overview"
-        self._atlas_system_id = None
-        self._atlas_return_view = None
+        _atlas_flow.reset_atlas_state(self)
 
     def _load_bookmarks(self, snap: GalaxySnapshot | None) -> dict[int, tuple[int, str]]:
-        if self._bookmark_store is None or snap is None or not snap.campaign_key:
-            return {}
-        try:
-            return self._bookmark_store.load_campaign(snap.campaign_key)
-        except Exception:
-            return {}
+        return _atlas_flow.load_bookmarks(self, snap)
 
     def _refresh_galaxy_snapshot(self, *, force: bool = True) -> GalaxySnapshot | None:
-        if self._galaxy_provider is None:
-            self._speech.say(
-                "Atlante Galattico non disponibile in questa sessione.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return None
-        if not force and self._atlas_snapshot is not None and self._atlas_snapshot.status == GalaxyStatus.READY:
-            return self._atlas_snapshot
-        snap = self._galaxy_provider.read_galaxy_snapshot()
-        if snap.status == GalaxyStatus.READY:
-            self._atlas_snapshot = snap
-            if self._atlas_origin_id is None or self._atlas_origin_id not in snap.system_map():
-                self._atlas_origin_id = snap.capital_system_id
-            self._telemetry.record_event(
-                "atlas",
-                f"snapshot ready known={len(snap.systems)} total={snap.total_galaxy_systems} ms={snap.elapsed_ms:.1f}",
-            )
-            return snap
-        msgs = {
-            GalaxyStatus.NOT_IN_GAME: "L'Atlante Galattico è disponibile solo in partita.",
-            GalaxyStatus.SCHEMA_MISMATCH: "Versione di Stellaris non compatibile con l'Atlante Galattico.",
-            GalaxyStatus.DETACHED: "Processo Stellaris non agganciato.",
-        }
-        msg = msgs.get(snap.status, f"Lettura galassia non riuscita: {snap.reason or snap.status.value}.")
-        self._telemetry.record_event("atlas", f"snapshot failed status={snap.status.value} reason={snap.reason}")
-        self._speech.beep(260.0, 40, volume=26)
-        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
-        return None
+        return _atlas_flow.refresh_galaxy_snapshot(self, force=force)
 
     def _close_atlas_overlay(self, *, announce: bool = True) -> bool:
-        if not self._atlas_mode:
-            return False
-        fallback = self._atlas_return_view
-        self._reset_atlas_state()
-        restored: VirtualView | None = None
-        if self._last_snapshot is not None and self._last_snapshot.status == ProviderStatus.READY:
-            restored = build_virtual_view(self._last_snapshot, prefer_outliner=self._outliner_mode)
-        if restored is None:
-            restored = fallback
-        if restored is not None:
-            self._nav.apply_view(restored)
-            if announce:
-                self._speech.say(
-                    f"Atlante chiuso. {self._announce_view_header(restored)}",
-                    priority=SpeechPriority.WINDOW_CHANGE,
-                    interrupt=True,
-                )
-        elif announce:
-            self._speech.say("Atlante chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-        return True
+        return _atlas_flow.close_atlas_overlay(self, announce=announce)
 
     def _show_atlas_overview(self, snap: GalaxySnapshot, *, announce: bool = True) -> None:
-        bm = self._load_bookmarks(snap)
-        view = build_galaxy_atlas_view(snap, origin_system_id=self._atlas_origin_id, bookmarks=bm)
-        self._atlas_mode = "overview"
-        self._atlas_parent_mode = "overview"
-        self._atlas_system_id = None
-        self._nav.apply_view(view)
-        if announce:
-            self._speech.say(
-                self._announce_view_header(view),
-                priority=SpeechPriority.WINDOW_CHANGE,
-                interrupt=True,
-            )
+        _atlas_flow.show_atlas_overview(self, snap, announce=announce)
 
     def _show_atlas_system(
         self,
@@ -651,292 +438,25 @@ class AccessibilityController:
         parent_mode: str | None = None,
         announce: bool = True,
     ) -> bool:
-        bm = self._load_bookmarks(snap)
-        view = build_system_detail_view(
-            snap, system_id, origin_system_id=self._atlas_origin_id, bookmarks=bm
-        )
-        if view is None:
-            self._speech.beep(260.0, 40, volume=26)
-            self._speech.say(
-                "Sistema non disponibile o nascosto dalla nebbia di guerra.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return False
-        if parent_mode is not None:
-            self._atlas_parent_mode = parent_mode
-        elif self._atlas_mode in ("overview", "bookmarks"):
-            self._atlas_parent_mode = self._atlas_mode
-        self._atlas_mode = "system"
-        self._atlas_system_id = system_id
-        self._nav.apply_view(view)
-        if announce:
-            self._speech.say(
-                self._announce_view_header(view),
-                priority=SpeechPriority.WINDOW_CHANGE,
-                interrupt=True,
-            )
-        return True
+        return _atlas_flow.show_atlas_system(self, snap, system_id, parent_mode=parent_mode, announce=announce)
 
     def _show_atlas_bookmarks(self, snap: GalaxySnapshot, *, announce: bool = True) -> None:
-        bm = self._load_bookmarks(snap)
-        view = build_bookmarks_view(snap, bm, origin_system_id=self._atlas_origin_id)
-        self._atlas_mode = "bookmarks"
-        self._atlas_parent_mode = "bookmarks"
-        self._atlas_system_id = None
-        self._nav.apply_view(view)
-        if announce:
-            self._speech.say(
-                self._announce_view_header(view),
-                priority=SpeechPriority.WINDOW_CHANGE,
-                interrupt=True,
-            )
+        _atlas_flow.show_atlas_bookmarks(self, snap, announce=announce)
 
     def toggle_galaxy_atlas(self) -> None:
         """Open or close the dynamic fog-of-war-safe Galaxy Atlas (Alt+G)."""
-        if self._help_mode:
-            self._close_help_overlay(announce=False)
-        if self._atlas_mode in ("overview", "system"):
-            self._close_atlas_overlay(announce=True)
-            return
-        if not self._atlas_mode:
-            self._atlas_return_view = self._nav.current_view
-        snap = self._refresh_galaxy_snapshot(force=True)
-        if snap is None:
-            self._reset_atlas_state()
-            return
-        self._telemetry.record_command("toggle_galaxy_atlas", detail=f"known={len(snap.systems)}")
-        self._show_atlas_overview(snap, announce=True)
+        _atlas_flow.toggle_galaxy_atlas(self)
 
     def toggle_bookmarks_view(self) -> None:
         """Open or close persistent campaign Bookmarks (Alt+Shift+B)."""
-        if self._help_mode:
-            self._close_help_overlay(announce=False)
-        if self._atlas_mode == "bookmarks":
-            self._close_atlas_overlay(announce=True)
-            return
-        if not self._atlas_mode:
-            self._atlas_return_view = self._nav.current_view
-        snap = self._refresh_galaxy_snapshot(force=self._atlas_snapshot is None)
-        if snap is None:
-            self._reset_atlas_state()
-            return
-        self._telemetry.record_command("toggle_bookmarks_view", detail=f"known={len(snap.systems)}")
-        self._show_atlas_bookmarks(snap, announce=True)
+        _atlas_flow.toggle_bookmarks_view(self)
 
     def handle_bookmark_slot(self, slot: int, *, save: bool) -> None:
         """Save or jump to a persistent bookmark slot (1..9)."""
-        if not (1 <= int(slot) <= 9):
-            return
-        slot_num = int(slot)
-        if self._help_mode:
-            self._close_help_overlay(announce=False)
-        if self._bookmark_store is None:
-            self._speech.say("Archivio segnalibri non disponibile.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if save:
-            snap = self._atlas_snapshot
-            if snap is None or snap.status != GalaxyStatus.READY:
-                snap = self._refresh_galaxy_snapshot(force=True)
-            if snap is None:
-                return
-            target_sid: int | None = None
-            if self._atlas_mode == "system" and self._atlas_system_id is not None:
-                target_sid = self._atlas_system_id
-            elif self._atlas_mode == "overview":
-                cur = self._nav.current_item()
-                if cur is not None and cur.item_id.startswith("atlas:sys:"):
-                    try:
-                        target_sid = int(cur.item_id.rsplit(":", 1)[1])
-                    except ValueError:
-                        target_sid = None
-            if target_sid is None:
-                self._speech.say(
-                    f"Apri l'Atlante con Alt G e seleziona un sistema per salvarlo nello slot {slot_num}.",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
-                return
-            node = snap.system_map().get(target_sid)
-            if node is None:
-                self._speech.say(
-                    "Sistema non conosciuto: impossibile salvare nei segnalibri.",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
-                return
-            ok = self._bookmark_store.set_slot(snap.campaign_key, slot_num, node.system_id, node.name)
-            self._telemetry.record_command("bookmark_save", detail=f"slot={slot_num} sys={node.system_id} ok={ok}")
-            if ok:
-                self._speech.beep(720.0, 25, volume=24)
-                self._speech.say(
-                    f"Segnalibro {slot_num} salvato su {node.name}.",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
-                if self._atlas_mode == "system":
-                    self._show_atlas_system(snap, node.system_id, announce=False)
-                elif self._atlas_mode == "overview":
-                    self._show_atlas_overview(snap, announce=False)
-            else:
-                self._speech.say(
-                    f"Impossibile salvare il segnalibro {slot_num}.",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
-            return
-
-        # Jump to saved bookmark slot
-        if not self._atlas_mode:
-            self._atlas_return_view = self._nav.current_view
-        snap = self._refresh_galaxy_snapshot(force=self._atlas_snapshot is None)
-        if snap is None:
-            return
-        bm = self._load_bookmarks(snap)
-        entry = bm.get(slot_num)
-        if entry is None:
-            self._speech.beep(260.0, 40, volume=26)
-            self._speech.say(f"Slot segnalibro {slot_num} vuoto.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        sid, _saved_name = entry
-        if sid not in snap.system_map():
-            snap = self._refresh_galaxy_snapshot(force=True)
-            if snap is None:
-                return
-        self._telemetry.record_command("bookmark_jump", detail=f"slot={slot_num} sys={sid}")
-        if not self._show_atlas_system(snap, sid, parent_mode="bookmarks", announce=True):
-            self._reset_atlas_state()
+        _atlas_flow.handle_bookmark_slot(self, slot, save=save)
 
     def _activate_atlas_item(self, item_id: str) -> None:
-        snap = self._atlas_snapshot
-        if snap is None or snap.status != GalaxyStatus.READY:
-            snap = self._refresh_galaxy_snapshot(force=True)
-        if snap is None:
-            return
-        if item_id == "atlas:action:close":
-            self._close_atlas_overlay(announce=True)
-            return
-        if item_id == "atlas:action:back" or item_id == "atlas:action:open_atlas":
-            self._show_atlas_overview(snap, announce=True)
-            return
-        if item_id == "atlas:action:refresh":
-            fresh = self._refresh_galaxy_snapshot(force=True)
-            if fresh is not None:
-                self._show_atlas_overview(fresh, announce=True)
-            return
-        if item_id == "atlas:action:reset_origin":
-            self._atlas_origin_id = snap.capital_system_id
-            self._show_atlas_overview(snap, announce=True)
-            return
-        if item_id.startswith("atlas:sys:"):
-            try:
-                sid = int(item_id.rsplit(":", 1)[1])
-            except ValueError:
-                return
-            self._show_atlas_system(snap, sid, parent_mode="overview", announce=True)
-            return
-        if item_id.startswith("atlas:hl:unknown:"):
-            self._speech.beep(260.0, 40, volume=26)
-            self._speech.say(
-                "Sistema sconosciuto nascosto dalla nebbia di guerra.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        if item_id.startswith("atlas:hl:"):
-            try:
-                sid = int(item_id.rsplit(":", 1)[1])
-            except ValueError:
-                return
-            self._show_atlas_system(snap, sid, announce=True)
-            return
-        if item_id.startswith("atlas:bm:open:"):
-            parts = item_id.split(":")
-            if len(parts) == 5:
-                try:
-                    sid = int(parts[4])
-                except ValueError:
-                    return
-                self._show_atlas_system(snap, sid, parent_mode=self._atlas_mode or "bookmarks", announce=True)
-            return
-        if item_id.startswith("atlas:bm:remove:"):
-            parts = item_id.split(":")
-            if len(parts) == 5 and self._bookmark_store is not None:
-                try:
-                    slot = int(parts[3])
-                except ValueError:
-                    return
-                self._bookmark_store.remove_slot(snap.campaign_key, slot)
-                self._speech.beep(480.0, 25, volume=24)
-                self._show_atlas_bookmarks(snap, announce=False)
-                self._speech.say(f"Segnalibro {slot} rimosso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if item_id.startswith("atlas:action:set_origin:"):
-            try:
-                sid = int(item_id.rsplit(":", 1)[1])
-            except ValueError:
-                return
-            node = snap.system_map().get(sid)
-            if node is not None:
-                self._atlas_origin_id = sid
-                self._show_atlas_system(snap, sid, announce=False)
-                self._speech.say(
-                    f"Origine salti impostata su {node.name}.",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
-            return
-        if item_id.startswith("atlas:action:toggle_bm:"):
-            if self._bookmark_store is None:
-                self._speech.say("Archivio segnalibri non disponibile.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-                return
-            try:
-                sid = int(item_id.rsplit(":", 1)[1])
-            except ValueError:
-                return
-            node = snap.system_map().get(sid)
-            if node is None:
-                return
-            added, slot = self._bookmark_store.toggle_system(snap.campaign_key, sid, node.name)
-            self._show_atlas_system(snap, sid, announce=False)
-            if added and slot is not None:
-                self._speech.beep(720.0, 25, volume=24)
-                self._speech.say(f"{node.name} salvato nello slot segnalibro {slot}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-            elif not added and slot is not None:
-                self._speech.beep(480.0, 25, volume=24)
-                self._speech.say(f"Segnalibro {slot} rimosso da {node.name}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-            else:
-                self._speech.say("Tutti i 9 slot segnalibro sono occupati.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if item_id.startswith("atlas:action:center:"):
-            try:
-                sid = int(item_id.rsplit(":", 1)[1])
-            except ValueError:
-                return
-            node = snap.system_map().get(sid)
-            if node is None:
-                return
-            self._close_atlas_overlay(announce=False)
-            gotobox_fn = getattr(self._executor, "open_gotobox_and_type", None)
-            if gotobox_fn is not None:
-                ok, reason = gotobox_fn(node.name)
-            else:
-                ok, reason = self._executor.send_key_vk(VK_F)
-            self._telemetry.record_command("atlas_center_system", detail=f"sys={sid} name={node.name!r} ok={ok} reason={reason}")
-            if ok:
-                self._speech.say(
-                    f"Ricerca rapida aperta per {node.name}.",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
-            else:
-                self._speech.say(
-                    f"Impossibile aprire ricerca rapida per {node.name}: {reason}.",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
-            return
-        self.read_current()
+        _atlas_flow.activate_atlas_item(self, item_id)
 
     def should_passthrough_space(self) -> bool:
         """Let Space natively pause/unpause Stellaris when on the main HUD or Outliner."""
@@ -986,68 +506,14 @@ class AccessibilityController:
         cmd_name: str,
     ) -> None:
         """Open or toggle an in-game left-sidebar panel via hover-and-click."""
-        if self._help_mode:
-            self._close_help_overlay(announce=False)
-        snap = self._last_snapshot
-        if snap is None or snap.status != ProviderStatus.READY:
-            snap = self.poll_once()
-        if snap is None or snap.status != ProviderStatus.READY:
-            self._announce_unavailable()
-            return
-        cur = self._nav.current_view
-        if cur is not None and cur.view_id in toggle_view_ids:
-            self.go_back()
-            return
-        in_game_wins = (
-            "maingui", "outliner", "planet_view", "fleet_view", "starbase_view",
-            "technology_view", "market_view", "monthly_trade_view",
-            "fleet_manager_view", "expansion_planner_view", "colonize_planet_view",
-            "combat_view", "combat_stats_view",
-            "council_view", "government_view", "edicts_view", "factions_view", "situation_log", "empire_view",
-            "leaders_view", "leader_pool_view", "traditions_view", "ascension_perks_view", "species_view",
-            "galaxy_view", "diplomacy_view", "first_contact_view", "espionage_operation_view", "agreement_negotiation_view",
-            "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",
+        _overlay_flow.open_sidebar_panel(
+            self,
+            toggle_view_ids=toggle_view_ids,
+            sidebar_path=sidebar_path,
+            fallback_y=fallback_y,
+            label_it=label_it,
+            cmd_name=cmd_name,
         )
-        in_game = any(w.name in in_game_wins or w.source in in_game_wins for w in snap.windows)
-        if not in_game:
-            self._speech.say(
-                f"{label_it} è disponibile solo in partita.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        mg_win = next((w for w in snap.windows if w.name == "maingui" or w.source == "maingui"), None)
-        sb_btn = next(
-            (w for w in mg_win.widgets if w.container_path == sidebar_path),
-            None,
-        ) if mg_win is not None else None
-        if sb_btn is not None and sb_btn.rect is not None and sb_btn.rect.client_center is not None:
-            bx, by = int(sb_btn.rect.client_center.x), int(sb_btn.rect.client_center.y)
-        else:
-            bx, by = -96, fallback_y
-        if bx >= 0:
-            ok, reason = self._executor.click_client(bx, by)
-        else:
-            hover_fn = getattr(self._executor, "hover_and_click_client", None)
-            target_x = bx + 220 if bx + 220 > 10 else 124
-            if hover_fn is not None:
-                ok, reason = hover_fn(10, 200, target_x, by)
-            else:
-                ok, reason = self._executor.click_client(target_x, by)
-        self._telemetry.record_command(
-            cmd_name,
-            view_id=cur.view_id if cur else "",
-            detail=f"btn=({bx},{by}) ok={ok} reason={reason}",
-        )
-        if not ok:
-            self._speech.say(
-                f"Impossibile aprire {label_it}: {reason}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        if reason != "dispatched_async":
-            self.poll_once()
 
     def open_market_view(self) -> None:
         """Open or toggle Stellaris Internal Market via left sidebar (Alt+M)."""
@@ -1081,67 +547,14 @@ class AccessibilityController:
 
     def read_combat_status(self) -> None:
         """Read active combat window or read-only player fleet combat monitor (Alt+C)."""
-        cur = self._nav.current_view
-        if cur is not None and cur.view_id in ("combat_view", "combat_stats_view"):
-            msg = format_combat_summary(cur)
-            self._telemetry.record_command("read_combat_status", view_id=cur.view_id, detail=msg[:160])
-            self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        fleet_fn = getattr(self._galaxy_provider, "read_player_fleets_status", None)
-        if fleet_fn is None:
-            self._speech.say(
-                "Monitor combattimenti non disponibile in questa sessione.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        fsnap: FleetStatusSnapshot = fleet_fn()
-        msg = format_fleet_combat_status(fsnap)
-        self._telemetry.record_command("read_combat_status", view_id="fleet_pool", detail=msg[:160])
-        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+        _hud_readout_flow.read_combat_status(self)
 
     def _close_empire_menu(self, *, announce: bool = True) -> bool:
-        if not self._empire_menu_mode:
-            return False
-        self._empire_menu_mode = False
-        fallback = self._empire_menu_return_view
-        self._empire_menu_return_view = None
-        restored: VirtualView | None = None
-        if self._last_snapshot is not None and self._last_snapshot.status == ProviderStatus.READY:
-            restored = build_virtual_view(self._last_snapshot, prefer_outliner=self._outliner_mode)
-        if restored is None:
-            restored = fallback
-        if restored is not None:
-            self._nav.apply_view(restored)
-            if announce:
-                self._speech.say(
-                    f"Menu Impero chiuso. {self._announce_view_header(restored)}",
-                    priority=SpeechPriority.WINDOW_CHANGE,
-                    interrupt=True,
-                )
-        elif announce:
-            self._speech.say("Menu Impero chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-        return True
+        return _overlay_flow.close_empire_menu(self, announce=announce)
 
     def toggle_empire_menu(self) -> None:
         """Open or close the Empire & Diplomacy quick launcher overlay (Alt+U)."""
-        if self._help_mode:
-            self._close_help_overlay(announce=False)
-        if self._atlas_mode:
-            self._close_atlas_overlay(announce=False)
-        if self._empire_menu_mode:
-            self._close_empire_menu(announce=True)
-            return
-        self._empire_menu_return_view = self._nav.current_view
-        view = build_empire_launcher_view()
-        self._empire_menu_mode = True
-        self._nav.apply_view(view)
-        self._telemetry.record_command("toggle_empire_menu", detail="open")
-        self._speech.say(
-            self._announce_view_header(view),
-            priority=SpeechPriority.WINDOW_CHANGE,
-            interrupt=True,
-        )
+        _overlay_flow.toggle_empire_menu(self)
 
     def open_government_view(self) -> None:
         """Open or toggle Government & Council via left sidebar (Alt+J)."""
@@ -1155,34 +568,7 @@ class AccessibilityController:
 
     def read_diplomacy_war_status(self) -> None:
         """Read active diplomacy/war window or read-only RAM contacted empires/wars (Alt+W)."""
-        cur = self._nav.current_view
-        if cur is not None and cur.view_id in (
-            "galaxy_view", "diplomacy_view", "first_contact_view",
-            "espionage_operation_view", "agreement_negotiation_view",
-        ):
-            msg = format_diplomacy_summary(cur)
-            self._telemetry.record_command("read_diplomacy_war_status", view_id=cur.view_id, detail=msg[:160])
-            self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if cur is not None and cur.view_id in (
-            "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",
-        ):
-            msg = format_federation_war_summary(cur)
-            self._telemetry.record_command("read_diplomacy_war_status", view_id=cur.view_id, detail=msg[:160])
-            self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        dip_fn = getattr(self._galaxy_provider, "read_diplomacy_status", None)
-        if dip_fn is None:
-            self._speech.say(
-                "Stato diplomazia e guerre non disponibile in questa sessione.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        dsnap: DiplomacyStatusSnapshot = dip_fn()
-        msg = format_diplomacy_war_status(dsnap)
-        self._telemetry.record_command("read_diplomacy_war_status", view_id="relations_ram", detail=msg[:160])
-        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+        _hud_readout_flow.read_diplomacy_war_status(self)
 
     def _announce_unavailable(self) -> None:
         snap = self._last_snapshot
@@ -1228,188 +614,26 @@ class AccessibilityController:
 
     def open_technology_view(self) -> None:
         """Open or toggle Stellaris Technology View (shortcut F4)."""
-        if self._help_mode:
-            self._close_help_overlay(announce=False)
-        snap = self._last_snapshot
-        if snap is None or snap.status != ProviderStatus.READY:
-            snap = self.poll_once()
-        if snap is None or snap.status != ProviderStatus.READY:
-            self._announce_unavailable()
-            return
-        in_game = any(
-            w.name in ("maingui", "outliner", "technology_view", "fleet_view", "planet_view")
-            or w.source in ("maingui", "outliner", "technology_view", "fleet_view", "planet_view")
-            for w in snap.windows
-        )
-        if not in_game:
-            self._speech.say(
-                "La finestra Ricerca Scientifica è disponibile solo in partita.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        ok, reason = self._executor.send_key_vk(VK_F4)
-        self._telemetry.record_command(
-            "open_technology_view",
-            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
-            detail=f"ok={ok} reason={reason}",
-        )
-        if not ok:
-            self._speech.say(
-                f"Impossibile aprire la Ricerca Scientifica: {reason}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        if reason != "dispatched_async":
-            self.poll_once()
+        _overlay_flow.open_technology_view(self)
 
     def open_gotobox(self) -> None:
         """Open or toggle Stellaris quick solar system search (gotobox, shortcut F)."""
-        if self._help_mode:
-            self._close_help_overlay(announce=False)
-        snap = self._last_snapshot
-        if snap is None or snap.status != ProviderStatus.READY:
-            snap = self.poll_once()
-        if snap is None or snap.status != ProviderStatus.READY:
-            self._announce_unavailable()
-            return
-        in_game = any(
-            w.name in ("maingui", "outliner", "fleet_view", "gotobox")
-            or w.source in ("maingui", "outliner", "fleet_view", "gotobox")
-            for w in snap.windows
-        )
-        if not in_game:
-            self._speech.say(
-                "La ricerca rapida sistemi è disponibile solo in partita.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        ok, reason = self._executor.send_key_vk(VK_F)
-        self._telemetry.record_command(
-            "open_gotobox",
-            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
-            detail=f"ok={ok} reason={reason}",
-        )
-        if not ok:
-            self._speech.say(
-                f"Impossibile aprire la ricerca rapida: {reason}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        if reason != "dispatched_async":
-            self.poll_once()
+        _overlay_flow.open_gotobox(self)
 
     def _find_fleet_view(self, snap: ProbeSnapshot | None) -> VirtualView | None:
-        if snap is None or snap.status != ProviderStatus.READY:
-            return None
-        fv_win = next(
-            (w for w in snap.windows if (w.name == "fleet_view" or w.source == "fleet_view") and w.visible),
-            None,
-        )
-        if fv_win is None:
-            return None
-        return build_fleet_view(snap, fv_win)
+        return _hud_readout_flow.find_fleet_view(snap)
 
     def read_fleet_orders(self) -> None:
         """Read current status and order queue of the selected fleet or ship."""
-        snap = self._last_snapshot
-        if snap is None or snap.status != ProviderStatus.READY:
-            snap = self.poll_once()
-        fv = self._find_fleet_view(snap)
-        if fv is None:
-            self._speech.say(
-                "Nessuna flotta o nave selezionata.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        msg = format_fleet_orders_summary(fv)
-        self._telemetry.record_command("read_fleet_orders", view_id="fleet_view", detail=msg)
-        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+        _hud_readout_flow.read_fleet_orders(self)
 
     def issue_map_center_order(self) -> None:
         """Right-click viewport center to open the Orders menu or issue an order."""
-        if self._help_mode:
-            self._close_help_overlay(announce=False)
-        snap = self._last_snapshot
-        if snap is None or snap.status != ProviderStatus.READY:
-            snap = self.poll_once()
-        if snap is None or snap.status != ProviderStatus.READY or snap.viewport is None:
-            self._announce_unavailable()
-            return
-        in_game = any(
-            w.name in ("maingui", "outliner", "fleet_view")
-            or w.source in ("maingui", "outliner", "fleet_view")
-            for w in snap.windows
-        )
-        if not in_game:
-            self._speech.say(
-                "Gli ordini su mappa sono disponibili solo in partita.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        vp_w = int(snap.viewport.viewport_width)
-        vp_h = int(snap.viewport.viewport_height)
-        if vp_w <= 0 or vp_h <= 0:
-            self._announce_unavailable()
-            return
-        rc_fn = getattr(self._executor, "right_click_client", None)
-        if rc_fn is None:
-            self._speech.say(
-                "Clic destro non supportato da questo esecutore.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        cx, cy = vp_w // 2, vp_h // 2
-        ok, reason = rc_fn(cx, cy)
-        self._telemetry.record_command(
-            "map_center_order",
-            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
-            detail=f"pt=({cx},{cy}) ok={ok} reason={reason}",
-        )
-        if not ok:
-            self._speech.say(
-                f"Ordine non inviato: {reason}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        if reason == "dispatched_async":
-            self._pending_action_kind = "map_order"
-            self._pending_item_id = ""
-            self._pending_before_val = ""
-            return
-        self.poll_once()
-        if self._nav.current_view is not None and self._nav.current_view.view_id != "context_orders":
-            fv = self._find_fleet_view(self._last_snapshot)
-            if fv is not None:
-                self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
+        _hud_readout_flow.issue_map_center_order(self)
 
     def get_status_text(self) -> str:
         """Return a concise Italian diagnostic summary for NVDA+Shift+S."""
-        state = "attivo" if self._enabled else "sospeso"
-        log_lbl = "debug" if self._telemetry.is_debug() else ("leggero" if self._telemetry.logger is not None else "disattivo")
-        snap = self._last_snapshot
-        if snap is None:
-            return f"StellarisAccess {ADDON_VERSION}, {state}, log {log_lbl}. Nessuna lettura ancora eseguita."
-        status_txt = f"{snap.status.value} ({snap.reason})" if snap.reason else snap.status.value
-        view = self._nav.current_view
-        if view is not None:
-            return (
-                f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}, "
-                f"annunci {self._feed_verbosity.label_it}. "
-                f"Lettore: {status_txt}. Finestra: {view.title}, {len(view.items)} voci."
-            )
-        return (
-            f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}, "
-            f"annunci {self._feed_verbosity.label_it}. "
-            f"Lettore: {status_txt}. Nessuna vista attiva."
-        )
+        return _hud_readout_flow.get_status_text(self)
 
     def _emit_post_action_feedback(self, kind: str, item_id: str, before_val: str) -> None:
         view = self._nav.current_view
@@ -2159,92 +1383,7 @@ class AccessibilityController:
             self._speech.say(f"Impossibile leggere il tooltip: {reason}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def read_summary(self) -> None:
-        view = self._nav.current_view
-        if view is None:
-            self._speech.say("Nessuna finestra attiva.", priority=SpeechPriority.USER_ACTION)
-            return
-        if view.view_id.startswith("atlas:") and self._atlas_snapshot is not None:
-            self._speech.say(
-                format_atlas_summary(
-                    self._atlas_snapshot,
-                    view,
-                    system_id=self._atlas_system_id,
-                    origin_system_id=self._atlas_origin_id,
-                ),
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
-            return
-        if view.view_id == "maingui":
-            msg = f"{format_time_summary(view)} {format_resources_summary(view)} {format_alerts_summary(view)}"
-            self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "event_window":
-            self._speech.say(format_event_full_text(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "technology_view":
-            self._speech.say(format_technology_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "planet_view":
-            self._speech.say(format_planet_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "market_view":
-            self._speech.say(format_market_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "monthly_trade_view":
-            self._speech.say(format_monthly_trade_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "starbase_view":
-            self._speech.say(format_starbase_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "fleet_manager_view":
-            self._speech.say(format_fleet_manager_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "expansion_planner_view":
-            self._speech.say(format_expansion_planner_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "colonize_planet_view":
-            self._speech.say(format_colonize_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id in ("combat_view", "combat_stats_view"):
-            self._speech.say(format_combat_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id in ("council_view", "government_view", "edicts_view", "factions_view", "situation_log", "empire_view"):
-            self._speech.say(format_government_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id in (
-            "leaders_view", "leader_pool_view", "assign_trait_view", "select_leader_view",
-            "assign_leader_view", "traditions_view", "ascension_perks_view", "species_view",
-        ):
-            self._speech.say(format_leaders_traditions_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id in (
-            "galaxy_view", "diplomacy_view", "first_contact_view",
-            "espionage_operation_view", "agreement_negotiation_view",
-        ):
-            self._speech.say(format_diplomacy_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "popup_dialog":
-            self._speech.say(format_popup_dialog_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "empire_creation":
-            self._speech.say(format_empire_creation_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "game_setup":
-            self._speech.say(format_game_setup_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id == "discoveries_view":
-            self._speech.say(format_discoveries_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        if view.view_id in (
-            "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",
-        ):
-            self._speech.say(format_federation_war_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            return
-        self._speech.say(
-            self._announce_view_header(view),
-            priority=SpeechPriority.USER_ACTION,
-        )
+        _hud_readout_flow.read_summary(self)
 
     def silence(self) -> None:
         self._speech.silence()
@@ -2253,34 +1392,4 @@ class AccessibilityController:
         self._speech.say(HELP_TEXT_IT, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def save_diagnostic_snapshot(self, output_dir: Path) -> Path | None:
-        snap = self._last_snapshot if self._last_snapshot is not None else self._provider.read_snapshot()
-        if snap is None:
-            return None
-        output_dir.mkdir(parents=True, exist_ok=True)
-        out_path = output_dir / f"diag_stellaris_{int(time.time())}.json"
-        payload = self._telemetry.build_diagnostic_payload(
-            snap,
-            addon_version=ADDON_VERSION,
-            controller_state={
-                "enabled": self._enabled,
-                "outliner_mode": self._outliner_mode,
-                "help_mode": self._help_mode,
-                "atlas_mode": self._atlas_mode,
-                "atlas_known_systems": len(self._atlas_snapshot.systems) if self._atlas_snapshot else 0,
-                "atlas_bookmarks_count": len(self._load_bookmarks(self._atlas_snapshot)),
-                "feed_verbosity": self._feed_verbosity.value,
-                "feed_history_count": len(self._feed_history),
-                "active_virtual_view": self._nav.current_view.view_id if self._nav.current_view else "",
-                "current_index": self._nav.current_index,
-            },
-            include_raw=self._telemetry.is_debug(),
-        )
-        with out_path.open("w", encoding="utf-8", newline="\r\n") as handle:
-            json.dump(payload, handle, indent=2, ensure_ascii=False, allow_nan=False)
-            handle.write("\n")
-        self._telemetry.record_command("save_diagnostic_snapshot", detail=out_path.name)
-        self._speech.say(
-            f"Segnalazione diagnostica salvata in {out_path.name}.",
-            priority=SpeechPriority.USER_ACTION,
-        )
-        return out_path
+        return _hud_readout_flow.save_diagnostic_snapshot(self, output_dir)
