@@ -50,9 +50,12 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
     ),
     (
         "ingame_outliner",
-        "HUD in Partita e Outliner",
+        "HUD in Partita, Outliner e Flotte",
         (
             ("Alt O o NVDA Shift O", "Passa tra HUD di partita e Outliner virtualizzato (apre l'Outliner se chiuso)."),
+            ("Alt F o NVDA Shift F", "Apre o chiude la Ricerca Rapida Sistemi (gotobox)."),
+            ("Alt Q o NVDA Shift Q", "Legge stato e coda ordini della flotta o nave selezionata."),
+            ("Control Shift Invio", "Esegue clic destro al centro della mappa per aprire il Menu Ordini sul sistema centrato."),
             ("Alt T o NVDA Shift T", "Legge data corrente, stato di pausa e velocità di gioco."),
             ("Alt R o NVDA Shift R", "Legge tutte le risorse principali con i saldi mensili."),
             ("Alt A o NVDA Shift A", "Legge gli avvisi e le notifiche attive."),
@@ -61,12 +64,13 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
     ),
     (
         "help_service",
-        "Aiuto, Stato e Servizio",
+        "Aiuto, Telemetria e Servizio",
         (
             ("NVDA H, F1 o Alt H", "Apre o chiude questo Aiuto Generale navigabile per categorie."),
             ("Alt Shift H o NVDA Shift H", "Apre o chiude l'Aiuto Contestuale filtrato sulla schermata attiva."),
-            ("NVDA Shift S", "Annuncia versione, stato del lettore e finestra attiva."),
-            ("NVDA Shift D", "Salva uno snapshot diagnostico JSON."),
+            ("Alt Shift L o NVDA Shift L", "Alterna il livello di log runtime tra Leggero standard e Debug completo."),
+            ("NVDA Shift S", "Annuncia versione, stato del lettore, livello log e finestra attiva."),
+            ("NVDA Shift D", "Salva una segnalazione diagnostica JSON con telemetria, comandi recenti e snapshot."),
             ("NVDA Shift E", "Sospende o riattiva temporaneamente StellarisAccess."),
         ),
     ),
@@ -112,6 +116,9 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         "HUD Partita",
         (
             ("Alt O o NVDA Shift O", "Apre la navigazione dell'Outliner per settori, pianeti, flotte, navi e cantieri."),
+            ("Alt F o NVDA Shift F", "Apre la Ricerca Rapida Sistemi per centrare la mappa su un sistema conosciuto."),
+            ("Alt Q o NVDA Shift Q", "Legge stato e coda ordini della flotta o nave selezionata."),
+            ("Control Shift Invio", "Esegue clic destro al centro della mappa per impartire ordini al sistema centrato."),
             ("Alt T o NVDA Shift T", "Legge data corrente, pausa e velocità."),
             ("Alt R o NVDA Shift R", "Legge tutte le risorse con i saldi mensili."),
             ("Alt A o NVDA Shift A", "Legge avvisi e notifiche attive."),
@@ -125,9 +132,19 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Tab e Shift Tab o Numpad 9 e 7", "Salta rapidamente tra Schede Outliner, categorie (Settori, Flotte, Navi, Cantieri) e Azioni."),
             ("Su e Giù", "Scorri intestazioni di categoria, settori e singole entità."),
             ("Invio", "Su una categoria o settore la espande o comprime; su pianeti, flotte o navi apre la scheda."),
+            ("Alt F e Alt Q", "Apre la Ricerca Rapida Sistemi o legge gli ordini della flotta selezionata."),
             ("Alt T, Alt R, Alt A", "Legge al volo tempo, risorse e avvisi anche restando nell'Outliner."),
             ("Spazio", "Mette o toglie la pausa in partita."),
             ("Escape o Alt O", "Esce dall'Outliner e torna all'HUD di partita senza aprire il menu di pausa."),
+        ),
+    ),
+    "gotobox": (
+        "Ricerca Rapida Sistemi",
+        (
+            ("Invio sul campo di ricerca", "Entra in modifica e digita il nome di un sistema conosciuto per filtrare i risultati."),
+            ("Su e Giù", "Scorri i sistemi trovati nella lista risultati."),
+            ("Invio su un sistema", "Centra la mappa sul sistema selezionato."),
+            ("Escape", "Chiude la ricerca rapida e torna alla vista precedente."),
         ),
     ),
     "planet_view": (
@@ -141,9 +158,27 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "fleet_view": (
         "Scheda Flotta",
         (
-            ("Su e Giù", "Scorri informazioni e comandi visibili della flotta o nave."),
-            ("Invio", "Attiva il comando selezionato."),
+            ("Alt Q o NVDA Shift Q", "Legge subito nome, tipo, coda ordini e attività corrente della flotta."),
+            ("Alt F o NVDA Shift F", "Apre la Ricerca Rapida Sistemi mantenendo la nave selezionata."),
+            ("Control Shift Invio", "Esegue clic destro al centro della mappa per aprire il Menu Ordini sul sistema centrato."),
+            ("Su e Giù", "Scorri stato, ordini, integrità e azioni della flotta."),
             ("Escape", "Chiude la scheda flotta e ritorna alla riga precedente dell'Outliner."),
+        ),
+    ),
+    "context_orders": (
+        "Menu Ordini",
+        (
+            ("Su e Giù", "Scorri gli ordini disponibili per il bersaglio centrato (esempio: Vai Qui, Ispeziona Sistema)."),
+            ("Invio", "Impartisce l'ordine selezionato alla flotta corrente."),
+            ("Escape", "Chiude il Menu Ordini senza impartire comandi."),
+        ),
+    ),
+    "fleet_action_view": (
+        "Menu Ordini Flotta",
+        (
+            ("Su e Giù", "Scorri le azioni disponibili."),
+            ("Invio", "Esegue l'ordine selezionato."),
+            ("Escape", "Chiude il menu ordini."),
         ),
     ),
     "starbase_view": (
@@ -318,10 +353,12 @@ def format_global_help_text() -> str:
         "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
         "Invio per attivare. Spazio mette in pausa in partita. "
         "Escape per chiudere aiuto, Outliner o finestre. "
-        "Alt O per Outliner, Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
+        "Alt O per Outliner, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
+        "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
         "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
         "Numpad punto per silenzio. "
         "NVDA H, F1 o Alt H per Aiuto Generale. Alt Shift H o NVDA Shift H per Aiuto Contestuale. "
+        "Alt Shift L per livello log leggero o debug. "
         "NVDA Shift S per lo stato. NVDA Shift E per sospendere o riattivare. "
         "NVDA Shift D per salvare diagnostica."
     )

@@ -182,6 +182,16 @@
       "node_next": "0x10",
       "scrollbar_ptr": "0x288",
       "max_rows": 128
+    },
+    "listbox": {
+      "gui_object_offset": "0x08",
+      "list_head": "0x100",
+      "list_tail": "0x108",
+      "list_count": "0x110",
+      "node_item": "0x00",
+      "node_container_offset": "0x08",
+      "node_next": "0x10",
+      "max_rows": 128
     }
   },
   "cfrontend": {
@@ -204,9 +214,11 @@
     "pause_view_offset": "0xB88",
     "planet_view_offset": "0xBC0",
     "fleet_view_offset": "0xBC8",
+    "fleet_action_view_offset": "0xBD8",
     "starbase_view_offset": "0xC00",
     "savegame_view_offset": "0xC18",
     "loadgame_view_offset": "0xC20",
+    "gotobox_view_offset": "0xC48",
     "outliner_view_offset": "0xC60",
     "start_screen_view_offset": "0xC78",
     "view_container_window": "0x78"

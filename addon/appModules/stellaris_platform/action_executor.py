@@ -18,6 +18,7 @@ from .win32_memory_backend import (
     find_process_hwnd,
     is_valid_process_hwnd,
     send_single_left_click,
+    send_single_right_click,
 )
 
 VK_ESCAPE = 0x1B
@@ -103,6 +104,34 @@ class Win32ActionExecutor:
                     ok, reason = send_single_left_click(
                         hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
                     )
+            self._emit_done(ok, reason)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return (True, "dispatched_async")
+
+    def right_click_client(self, x: int, y: int) -> tuple[bool, str]:
+        hwnd, pid = self._resolve_hwnd()
+        if hwnd is None:
+            return (False, "target_window_unavailable")
+        expected_pid = pid if pid > 0 else None
+        raw_vp = self._viewport_getter() if self._viewport_getter is not None else None
+        src_vp = raw_vp if (raw_vp is not None and raw_vp[0] > 0 and raw_vp[1] > 0) else None
+        cx, cy = int(x), int(y)
+        if not self._async_mode:
+            return send_single_right_click(
+                hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
+            )
+
+        def _worker() -> None:
+            with self._lock:
+                if self._closed:
+                    return
+                time.sleep(0.03)
+                if self._closed:
+                    return
+                ok, reason = send_single_right_click(
+                    hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
+                )
             self._emit_done(ok, reason)
 
         threading.Thread(target=_worker, daemon=True).start()

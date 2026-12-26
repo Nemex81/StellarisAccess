@@ -27,6 +27,7 @@ __all__ = (
     "get_client_rect_size",
     "is_valid_process_hwnd",
     "send_single_left_click",
+    "send_single_right_click",
 )
 
 PROCESS_QUERY_INFORMATION = 0x0400
@@ -46,13 +47,18 @@ INPUT_KEYBOARD = 1
 MOUSEEVENTF_MOVE = 0x0001
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
+MOUSEEVENTF_RIGHTDOWN = 0x0008
+MOUSEEVENTF_RIGHTUP = 0x0010
 MOUSEEVENTF_VIRTUALDESK = 0x4000
 MOUSEEVENTF_ABSOLUTE = 0x8000
 KEYEVENTF_KEYUP = 0x0002
 WM_MOUSEMOVE = 0x0200
 WM_LBUTTONDOWN = 0x0201
 WM_LBUTTONUP = 0x0202
+WM_RBUTTONDOWN = 0x0204
+WM_RBUTTONUP = 0x0205
 MK_LBUTTON = 0x0001
+MK_RBUTTON = 0x0002
 MIN_USER_ADDR = 0x10000
 MAX_USER_ADDR = 0x7FFFFFFFFFFF
 MAX_READ_SIZE = 32 * 1024 * 1024
@@ -455,6 +461,92 @@ def send_single_left_click(
     if post_delay_s > 0:
         time.sleep(post_delay_s)
     return (True, f"clicked_vp({client_x},{client_y})_client({phys_x},{phys_y})_screen({screen_x},{screen_y})_via={method}")
+
+
+def send_single_right_click(
+    hwnd: int,
+    client_x: int,
+    client_y: int,
+    expected_pid: int | None = None,
+    *,
+    source_viewport: tuple[int, int] | None = None,
+    hover_delay_s: float = 0.060,
+    hold_delay_s: float = 0.065,
+    post_delay_s: float = 0.080,
+) -> tuple[bool, str]:
+    """Send a Clausewitz-safe foreground right-click scaled for Per-Monitor DPI."""
+    if not hwnd or not _U32.IsWindow(hwnd) or not _U32.IsWindowVisible(hwnd):
+        return (False, "target_window_unavailable")
+
+    if expected_pid is not None and expected_pid > 0:
+        proc_id = wt.DWORD()
+        _U32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+        if int(proc_id.value) != int(expected_pid):
+            return (False, "window_pid_mismatch")
+
+    size = get_client_rect_size(hwnd)
+    if size is None:
+        return (False, "client_rect_unavailable")
+    client_w, client_h = size
+
+    if source_viewport is not None and source_viewport[0] > 0 and source_viewport[1] > 0:
+        src_w, src_h = int(source_viewport[0]), int(source_viewport[1])
+        if not (0 <= client_x < src_w and 0 <= client_y < src_h):
+            return (
+                False,
+                f"client_point_out_of_bounds: ({client_x},{client_y}) outside ({src_w},{src_h})",
+            )
+        phys_x = max(0, min(client_w - 1, int(round(client_x * (client_w / float(src_w))))))
+        phys_y = max(0, min(client_h - 1, int(round(client_y * (client_h / float(src_h))))))
+    else:
+        if not (0 <= client_x < client_w and 0 <= client_y < client_h):
+            return (
+                False,
+                f"client_point_out_of_bounds: ({client_x},{client_y}) outside ({client_w},{client_h})",
+            )
+        phys_x, phys_y = int(client_x), int(client_y)
+
+    if not _focus_window_strict(hwnd):
+        return (False, "target_window_not_foreground")
+
+    origin = get_client_origin_screen(hwnd)
+    if origin is None:
+        return (False, "client_origin_unavailable")
+    screen_x = origin[0] + phys_x
+    screen_y = origin[1] + phys_y
+
+    if not _U32.SetCursorPos(screen_x, screen_y):
+        return (False, "set_cursor_pos_failed")
+
+    lparam = ((phys_y & 0xFFFF) << 16) | (phys_x & 0xFFFF)
+    _U32.PostMessageW(hwnd, WM_MOUSEMOVE, 0, lparam)
+    if hover_delay_s > 0:
+        time.sleep(hover_delay_s)
+
+    ax, ay, abs_flag = _to_virtual_abs(screen_x, screen_y)
+    sent_down = _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_RIGHTDOWN)
+    if hold_delay_s > 0:
+        time.sleep(hold_delay_s)
+    sent_up = _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_RIGHTUP)
+
+    if sent_down == 1 and sent_up == 1:
+        method = "sendinput"
+    elif sent_down == 0 and sent_up == 0:
+        ok_down = bool(_U32.PostMessageW(hwnd, WM_RBUTTONDOWN, MK_RBUTTON, lparam))
+        if hold_delay_s > 0:
+            time.sleep(hold_delay_s)
+        ok_up = bool(_U32.PostMessageW(hwnd, WM_RBUTTONUP, 0, lparam))
+        if not (ok_down and ok_up):
+            return (False, f"postmessage_rclick_incomplete:{int(ok_down)}:{int(ok_up)}")
+        method = "postmessage"
+    else:
+        if sent_down == 1 and sent_up == 0:
+            _U32.PostMessageW(hwnd, WM_RBUTTONUP, 0, lparam)
+        return (False, f"send_input_rclick_incomplete:{sent_down}:{sent_up}")
+
+    if post_delay_s > 0:
+        time.sleep(post_delay_s)
+    return (True, f"rclicked_vp({client_x},{client_y})_client({phys_x},{phys_y})_screen({screen_x},{screen_y})_via={method}")
 
 
 class Win32MemoryBackend:

@@ -258,8 +258,9 @@ class OldGuiMemoryProvider:
             gui_obj_offset = parse_int(widgets_cfg["checkbox"]["gui_object_offset"])
         elif kind == WidgetKind.EDITBOX:
             gui_obj_offset = parse_int(widgets_cfg["edit_box"]["gui_object_offset"])
-        elif kind == WidgetKind.LIST and collection_name == "smoothListboxType":
-            slb_cfg = widgets_cfg.get("smooth_listbox", {})
+        elif kind == WidgetKind.LIST and collection_name in ("smoothListboxType", "listboxType"):
+            cfg_key = "smooth_listbox" if collection_name == "smoothListboxType" else "listbox"
+            slb_cfg = widgets_cfg.get(cfg_key, {})
             gui_obj_offset = parse_int(slb_cfg.get("gui_object_offset", "0x08"))
 
         gui_obj_ptr = widget_ptr + gui_obj_offset
@@ -481,8 +482,9 @@ class OldGuiMemoryProvider:
         depth: int,
         out_widgets: list[RawWidgetNode],
         raw_nodes: list[dict[str, Any]] | None,
+        list_cfg_key: str = "smooth_listbox",
     ) -> None:
-        slb_cfg = self._schema["widgets"].get("smooth_listbox")
+        slb_cfg = self._schema["widgets"].get(list_cfg_key)
         if not isinstance(slb_cfg, dict) or not ancestor_visible:
             return
         max_rows = int(slb_cfg.get("max_rows", 128))
@@ -655,7 +657,7 @@ class OldGuiMemoryProvider:
                                     out_widgets=out_widgets,
                                     raw_nodes=raw_nodes,
                                 )
-                        if col_name == "smoothListboxType" and widget.visible:
+                        if col_name in ("smoothListboxType", "listboxType") and widget.visible:
                             self._traverse_smooth_listbox_rows(
                                 list_ptr=child_ptr,
                                 list_path=widget.container_path,
@@ -669,6 +671,7 @@ class OldGuiMemoryProvider:
                                 depth=depth,
                                 out_widgets=out_widgets,
                                 raw_nodes=raw_nodes,
+                                list_cfg_key=("smooth_listbox" if col_name == "smoothListboxType" else "listbox"),
                             )
                         if kind == WidgetKind.SCROLLBAR and child_name.lower().endswith("_slider"):
                             sb_cfg = self._schema["widgets"].get("scrollbar", {})
@@ -816,10 +819,17 @@ class OldGuiMemoryProvider:
             return ("", tuple(windows))
 
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int, int]:
-            # Prefer secondary/modal overlays over base HUD views (frontendgui, maingui, outliner, zorder).
-            is_secondary = 1 if win.source not in ("frontendgui", "maingui", "outliner", "zorder") else 0
+            # Priority tiers: 3 context menu, 2 modals/overlays, 1 entity views, 0 base HUD.
+            if win.source == "context_orders":
+                tier = 3
+            elif win.source in ("frontendgui", "maingui", "outliner", "zorder"):
+                tier = 0
+            elif win.source in ("planet_view", "fleet_view", "starbase_view"):
+                tier = 1
+            else:
+                tier = 2
             prefer_main = 1 if win.source == "maingui" else 0
-            return (is_secondary, prefer_main, win.z_index, 1 if win.enabled else 0)
+            return (tier, prefer_main, win.z_index, 1 if win.enabled else 0)
 
         active_win = max(visible_windows, key=_window_priority)
         active_name = active_win.name
@@ -1123,6 +1133,102 @@ class OldGuiMemoryProvider:
             widgets=tuple(widgets),
         )
 
+    def _read_context_orders_window(
+        self,
+        ordered_z_owners: list[int],
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+    ) -> WindowSnapshot | None:
+        """Detect the live right-click 'Ordini'/'Orders' context menu at the tail of Z-order."""
+        if not ordered_z_owners:
+            return None
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
+        tail = ordered_z_owners[-24:]
+        base_idx = len(ordered_z_owners) - len(tail)
+        header_pos = -1
+        header_label = ""
+        for i in range(len(tail) - 1, -1, -1):
+            owner = tail[i]
+            if read_u64(self._reader, owner) != vt_txt:
+                continue
+            nd = self._read_widget_entry(
+                widget_ptr=owner, widget_name="header", kind=WidgetKind.TEXT,
+                gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                container_path="context_orders",
+            )
+            if nd is not None and nd.visible and nd.text.strip().lower() in ("ordini", "orders"):
+                header_pos = i
+                header_label = nd.text.strip()
+                break
+        if header_pos < 0:
+            return None
+        items: list[RawWidgetNode] = []
+        pending_btn: RawWidgetNode | None = None
+        for i in range(header_pos + 1, len(tail)):
+            owner = tail[i]
+            vt = read_u64(self._reader, owner)
+            if vt == vt_btn:
+                tp = read_u64(self._reader, owner + go_type_off)
+                tn = read_std_string(self._reader, tp + type_name_off, max_len=64) if (tp and is_valid_user_ptr(tp)) else ""
+                if tn == "background":
+                    btn_nd = self._read_widget_entry(
+                        widget_ptr=owner, widget_name=f"order_btn_{len(items)}", kind=WidgetKind.BUTTON,
+                        gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                        ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                        container_path="context_orders",
+                    )
+                    if btn_nd is not None and btn_nd.visible:
+                        pending_btn = btn_nd
+            elif vt == vt_txt and pending_btn is not None:
+                txt_nd = self._read_widget_entry(
+                    widget_ptr=owner, widget_name="label", kind=WidgetKind.TEXT,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path="context_orders",
+                )
+                if txt_nd is not None and txt_nd.visible and txt_nd.text.strip():
+                    items.append(
+                        RawWidgetNode(
+                            address=pending_btn.address,
+                            name=pending_btn.name,
+                            kind=WidgetKind.BUTTON,
+                            text=txt_nd.text.strip(),
+                            visible=True,
+                            enabled=pending_btn.enabled,
+                            transparent=False,
+                            checked=None,
+                            focused=pending_btn.focused,
+                            covered=False,
+                            z_index=max(pending_btn.z_index, txt_nd.z_index),
+                            rect=pending_btn.rect if (pending_btn.rect and pending_btn.rect.client_center) else txt_nd.rect,
+                            container_path=f"context_orders/{pending_btn.name}",
+                            paired_text_name=header_label,
+                        )
+                    )
+                    pending_btn = None
+        if not items:
+            return None
+        eff_z = max(w.z_index for w in items)
+        return WindowSnapshot(
+            name="context_orders",
+            template_name="context_orders_zorder",
+            address=tail[header_pos],
+            source="context_orders",
+            visible=True,
+            enabled=True,
+            active=False,
+            z_index=eff_z + base_idx,
+            widgets=tuple(items),
+        )
+
     def _collect_hud_alerts_and_messages(
         self,
         ordered_z_owners: list[int],
@@ -1306,7 +1412,9 @@ class OldGuiMemoryProvider:
                     ("pause_view_offset", "pause_menu", False),
                     ("planet_view_offset", "planet_view", False),
                     ("fleet_view_offset", "fleet_view", False),
+                    ("fleet_action_view_offset", "fleet_action_view", False),
                     ("starbase_view_offset", "starbase_view", False),
+                    ("gotobox_view_offset", "gotobox", False),
                     ("savegame_view_offset", "savegame_view", False),
                     ("loadgame_view_offset", "loadgame_view", False),
                 )
@@ -1368,6 +1476,17 @@ class OldGuiMemoryProvider:
                 if ol_snap is not None and ol_snap.visible:
                     seen_windows.add(ol_snap.address)
                     windows.append(ol_snap)
+                ctx_snap = self._read_context_orders_window(
+                    ordered_z_owners=ordered_z_owners,
+                    gui_ptr=gui_ptr,
+                    module_base=module_base,
+                    viewport=viewport,
+                    focused_addr=focused_addr,
+                    zmap=zmap,
+                )
+                if ctx_snap is not None and ctx_snap.visible:
+                    seen_windows.add(ctx_snap.address)
+                    windows.append(ctx_snap)
 
         # Fallback: detect any visible CContainerWindow in z-order if frontend views are empty.
         if not any(w.visible for w in windows):

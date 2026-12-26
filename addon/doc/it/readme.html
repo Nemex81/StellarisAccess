@@ -2,22 +2,20 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <title>StellarisAccess 0.4.0 - Guida rapida</title>
+  <title>StellarisAccess 0.4.5 - Guida rapida</title>
 </head>
 <body>
-  <h1>StellarisAccess 0.4.0</h1>
+  <h1>StellarisAccess 0.4.5</h1>
   <p>Livello di accessibilità nativa NVDA in sola lettura per Stellaris (motore pdx_oldgui). Nessuna scrittura nella memoria del gioco e nessuna dipendenza obbligatoria dall'OCR.</p>
 
-  <h2>Ambito della versione 0.4.0</h2>
+  <h2>Ambito della versione 0.4.5</h2>
   <ul>
-    <li>Outliner virtualizzato (outliner.gui): navigazione per categorie (Settori, Pianeti, Flotte Militari, Navi di Servizio, Cantieri Navali), espansione e compressione categorie, cambio schede (Panoramica, Navi), chiavi stabili contro la perdita di focus, apertura diretta di pianeti e flotte e ritorno automatico alla stessa riga chiudendo la scheda con Escape.</li>
+    <li>Sistema centralizzato di telemetria e log a 2 livelli (ispirato a CK3Access): modalità Leggera standard per uso quotidiano (2 MB, 2 backup) e modalità Debug completa (10 MB, 3 backup) attivabile al volo con Alt+Shift+L o NVDA+Shift+L, con persistenza in %LOCALAPPDATA%\StellarisAccess\logs e segnalazioni diagnostiche JSON in %LOCALAPPDATA%\StellarisAccess\diagnostics con redazione automatica dei campi di testo.</li>
+    <li>Ricerca Rapida Sistemi (gotobox.gui): lettura CListBox dei sistemi solari conosciuti, campo ricerca, elenco risultati cliccabile e priorità modale sopra la scheda flotta.</li>
+    <li>Scheda Flotta e Menu Ordini (fleet_view.gui e Menu Ordini contestuale Z-order): lettura di nome, tipo, comandante, coda ordini corrente, attività, scafo, corazza e scudi, lettura rapida con Alt+Q, e ordine tramite clic destro al centro della mappa con Ctrl+Shift+Invio.</li>
+    <li>Outliner virtualizzato (outliner.gui): navigazione per categorie (Settori, Pianeti, Flotte Militari, Navi di Servizio, Cantieri Navali), espansione e compressione categorie, cambio schede, chiavi stabili contro la perdita di focus e ritorno automatico alla stessa riga chiudendo la scheda con Escape.</li>
     <li>Aiuto Generale navigabile e Aiuto Contestuale dinamico: catalogo comandi completo suddiviso per categorie e aiuto mirato alla schermata o modalità attiva, entrambi richiudibili con Escape o ripremendo il tasto.</li>
-    <li>HUD in partita (maingui): data corrente, stato pausa, velocità, risorse principali con saldi mensili, avvisi e notifiche attive (accessibili anche restando nell'Outliner).</li>
-    <li>Menu principale (frontendgui): lettura versione ed esplorazione delle voci reali del menu, filtrando ritratti ed elementi decorativi.</li>
-    <li>Impostazioni (settings_view): navigazione completa delle cinque schede (Grafica, Audio, Gioco/Gameplay, Messaggi e Avvisi, Accessibilità), selettori, caselle di controllo, campi di testo e cursori volume.</li>
-    <li>Nuova Partita (game_setup): lettura e navigazione di Selezione Impero e Dettagli Partita e Galassia, con azioni Modifica, Seleziona, Gioca e Torna al Menu.</li>
-    <li>Carica Partita (loadgame_view): lettura salvataggi e azioni Carica Ultimo Salvataggio, Carica Selezionato e Annulla.</li>
-    <li>Menu di pausa in partita (pause_menu): comandi principali con filtro automatico dei pulsanti decorativi esterni.</li>
+    <li>HUD in partita (maingui), Menu principale (frontendgui), Impostazioni (settings_view), Nuova Partita (game_setup), Carica Partita (loadgame_view) e Menu di pausa (pause_menu).</li>
   </ul>
 
   <h2>Comandi da tastiera e tastierino numerico</h2>
@@ -30,10 +28,13 @@
     <li>Pagina Su / Shift+Destra: aumento rapido del cursore (5 passi) o salto avanti di 5 voci.</li>
     <li>Tab / Numpad 9: salta alla sezione o categoria successiva.</li>
     <li>Shift+Tab / Numpad 7: salta alla sezione o categoria precedente.</li>
-    <li>Invio / Numpad Invio: attiva il controllo corrente (o apre l'entità selezionata nell'Outliner).</li>
+    <li>Invio / Numpad Invio: attiva il controllo corrente (o apre l'entità selezionata nell'Outliner / conferma un ordine nel Menu Ordini).</li>
     <li>Spazio: attiva il controllo corrente nei menu; mette o toglie la pausa in partita (anche nell'Outliner).</li>
-    <li>Escape: chiude aiuto, Outliner o finestra secondaria tornando alla vista e riga precedente.</li>
-    <li>Alt+O / NVDA+Shift+O: passa tra HUD di partita e Outliner virtualizzato (apre l'Outliner se chiuso).</li>
+    <li>Escape: chiude aiuto, ricerca rapida, Menu Ordini, Outliner o finestra secondaria tornando alla vista e riga precedente.</li>
+    <li>Alt+O / NVDA+Shift+O: passa tra HUD di partita e Outliner virtualizzato.</li>
+    <li>Alt+F / NVDA+Shift+F: apre o chiude la Ricerca Rapida Sistemi (gotobox).</li>
+    <li>Alt+Q / NVDA+Shift+Q: legge stato e coda ordini della flotta o nave selezionata.</li>
+    <li>Ctrl+Shift+Invio: esegue clic destro al centro della mappa per aprire il Menu Ordini sul sistema centrato.</li>
     <li>Alt+T / NVDA+Shift+T: legge data, pausa e velocità in partita.</li>
     <li>Alt+R / NVDA+Shift+R: legge tutte le risorse visibili nella barra superiore.</li>
     <li>Alt+A / NVDA+Shift+A: legge avvisi e notifiche attive.</li>
@@ -42,8 +43,9 @@
     <li>Numpad . (Punto/Canc): silenzio vocale immediato.</li>
     <li>NVDA+H / F1 / Alt+H: apre o chiude l'Aiuto Generale navigabile per categorie.</li>
     <li>Alt+Shift+H / NVDA+Shift+H: apre o chiude l'Aiuto Contestuale della schermata attiva.</li>
-    <li>NVDA+Shift+S: annuncia lo stato corrente dell'add-on e della finestra attiva.</li>
-    <li>NVDA+Shift+D: salva uno snapshot diagnostico JSON.</li>
+    <li>Alt+Shift+L / NVDA+Shift+L: alterna il livello di log runtime tra Leggero standard e Debug completo.</li>
+    <li>NVDA+Shift+S: annuncia stato dell'add-on, livello log e finestra attiva.</li>
+    <li>NVDA+Shift+D: salva una segnalazione diagnostica JSON completa di telemetria e comandi recenti.</li>
     <li>NVDA+Shift+E: attiva o sospende temporaneamente StellarisAccess.</li>
   </ul>
 </body>

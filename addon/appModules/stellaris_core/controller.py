@@ -16,8 +16,10 @@ from .models import ProbeSnapshot, ProviderStatus
 from .navigation import NavigationState
 from .speech_pipeline import SpeechPipeline
 from .speech_priority import SpeechPriority
+from .telemetry import TelemetryLogger, TelemetryRecorder
 from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
+from .views.fleet_view import build_fleet_view, format_fleet_orders_summary
 from .views.ingame_hud_view import (
     build_ingame_hud_view,
     format_alerts_summary,
@@ -27,6 +29,7 @@ from .views.ingame_hud_view import (
 from .views.models import VirtualItemKind, VirtualView
 from .views.outliner_view import build_outliner_view
 
+VK_F = 0x46
 VK_O = 0x4F
 HELP_TEXT_IT = format_global_help_text()
 
@@ -53,12 +56,14 @@ class AccessibilityController:
         speech: SpeechPipeline,
         clock: Callable[[], float] = time.monotonic,
         on_log: Callable[[str], None] | None = None,
+        logger: TelemetryLogger | None = None,
     ) -> None:
         self._provider = provider
         self._executor = executor
         self._speech = speech
         self._clock = clock
         self._on_log = on_log
+        self._telemetry = TelemetryRecorder(logger=logger)
         self._nav = NavigationState()
         self._enabled = True
         self._last_snapshot: ProbeSnapshot | None = None
@@ -72,6 +77,10 @@ class AccessibilityController:
         self._outliner_mode: bool = False
         self._help_mode: str = ""
         self._help_return_view: VirtualView | None = None
+
+    @property
+    def telemetry(self) -> TelemetryRecorder:
+        return self._telemetry
 
     @property
     def help_mode(self) -> str:
@@ -97,8 +106,9 @@ class AccessibilityController:
     def navigation(self) -> NavigationState:
         return self._nav
 
-    def _log(self, msg: str) -> None:
-        if self._on_log is not None:
+    def _log(self, msg: str, *, level: str = "info", debug_only: bool = False) -> None:
+        self._telemetry.record_event("controller", msg, level=level, debug_only=debug_only)
+        if self._on_log is not None and not debug_only:
             self._on_log(msg)
 
     def _announce_view_header(self, view: VirtualView) -> str:
@@ -130,6 +140,12 @@ class AccessibilityController:
         snap = self._provider.read_snapshot()
         self._last_snapshot = snap
         self._last_poll_ms = max(0.0, (self._clock() - t0) * 1000.0)
+        self._telemetry.record_poll(
+            self._last_poll_ms,
+            snap.status,
+            snap.active_window_name,
+            int(snap.stats.get("widgets_total", 0)) if snap.stats else 0,
+        )
 
         if snap.status != ProviderStatus.READY:
             err_key = f"{snap.status.value}:{snap.reason}"
@@ -386,21 +402,167 @@ class AccessibilityController:
         self._announce_unavailable()
         return False
 
+    def toggle_log_level(self) -> str | None:
+        """Toggle centralized runtime logger between LIGHT and DEBUG levels."""
+        new_level = self._telemetry.toggle_level()
+        if new_level is None:
+            self._speech.say(
+                "Logger runtime non configurato in questa sessione.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return None
+        label = "Debug completo" if new_level == "debug" else "Leggero standard"
+        self._speech.say(
+            f"Log runtime: {label}.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        self._telemetry.record_command("toggle_log_level", detail=new_level)
+        return new_level
+
+    def open_gotobox(self) -> None:
+        """Open or toggle Stellaris quick solar system search (gotobox, shortcut F)."""
+        if self._help_mode:
+            self._close_help_overlay(announce=False)
+        snap = self._last_snapshot
+        if snap is None or snap.status != ProviderStatus.READY:
+            snap = self.poll_once()
+        if snap is None or snap.status != ProviderStatus.READY:
+            self._announce_unavailable()
+            return
+        in_game = any(
+            w.name in ("maingui", "outliner", "fleet_view", "gotobox")
+            or w.source in ("maingui", "outliner", "fleet_view", "gotobox")
+            for w in snap.windows
+        )
+        if not in_game:
+            self._speech.say(
+                "La ricerca rapida sistemi è disponibile solo in partita.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        ok, reason = self._executor.send_key_vk(VK_F)
+        self._telemetry.record_command(
+            "open_gotobox",
+            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
+            detail=f"ok={ok} reason={reason}",
+        )
+        if not ok:
+            self._speech.say(
+                f"Impossibile aprire la ricerca rapida: {reason}.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        if reason != "dispatched_async":
+            self.poll_once()
+
+    def _find_fleet_view(self, snap: ProbeSnapshot | None) -> VirtualView | None:
+        if snap is None or snap.status != ProviderStatus.READY:
+            return None
+        fv_win = next(
+            (w for w in snap.windows if (w.name == "fleet_view" or w.source == "fleet_view") and w.visible),
+            None,
+        )
+        if fv_win is None:
+            return None
+        return build_fleet_view(snap, fv_win)
+
+    def read_fleet_orders(self) -> None:
+        """Read current status and order queue of the selected fleet or ship."""
+        snap = self._last_snapshot
+        if snap is None or snap.status != ProviderStatus.READY:
+            snap = self.poll_once()
+        fv = self._find_fleet_view(snap)
+        if fv is None:
+            self._speech.say(
+                "Nessuna flotta o nave selezionata.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        msg = format_fleet_orders_summary(fv)
+        self._telemetry.record_command("read_fleet_orders", view_id="fleet_view", detail=msg)
+        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+
+    def issue_map_center_order(self) -> None:
+        """Right-click viewport center to open the Orders menu or issue an order."""
+        if self._help_mode:
+            self._close_help_overlay(announce=False)
+        snap = self._last_snapshot
+        if snap is None or snap.status != ProviderStatus.READY:
+            snap = self.poll_once()
+        if snap is None or snap.status != ProviderStatus.READY or snap.viewport is None:
+            self._announce_unavailable()
+            return
+        in_game = any(
+            w.name in ("maingui", "outliner", "fleet_view")
+            or w.source in ("maingui", "outliner", "fleet_view")
+            for w in snap.windows
+        )
+        if not in_game:
+            self._speech.say(
+                "Gli ordini su mappa sono disponibili solo in partita.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        vp_w = int(snap.viewport.viewport_width)
+        vp_h = int(snap.viewport.viewport_height)
+        if vp_w <= 0 or vp_h <= 0:
+            self._announce_unavailable()
+            return
+        rc_fn = getattr(self._executor, "right_click_client", None)
+        if rc_fn is None:
+            self._speech.say(
+                "Clic destro non supportato da questo esecutore.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        cx, cy = vp_w // 2, vp_h // 2
+        ok, reason = rc_fn(cx, cy)
+        self._telemetry.record_command(
+            "map_center_order",
+            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
+            detail=f"pt=({cx},{cy}) ok={ok} reason={reason}",
+        )
+        if not ok:
+            self._speech.say(
+                f"Ordine non inviato: {reason}.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        if reason == "dispatched_async":
+            self._pending_action_kind = "map_order"
+            self._pending_item_id = ""
+            self._pending_before_val = ""
+            return
+        self.poll_once()
+        if self._nav.current_view is not None and self._nav.current_view.view_id != "context_orders":
+            fv = self._find_fleet_view(self._last_snapshot)
+            if fv is not None:
+                self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
+
     def get_status_text(self) -> str:
         """Return a concise Italian diagnostic summary for NVDA+Shift+S."""
         state = "attivo" if self._enabled else "sospeso"
+        log_lbl = "debug" if self._telemetry.is_debug() else ("leggero" if self._telemetry.logger is not None else "disattivo")
         snap = self._last_snapshot
         if snap is None:
-            return f"StellarisAccess {ADDON_VERSION}, {state}. Nessuna lettura ancora eseguita."
+            return f"StellarisAccess {ADDON_VERSION}, {state}, log {log_lbl}. Nessuna lettura ancora eseguita."
         status_txt = f"{snap.status.value} ({snap.reason})" if snap.reason else snap.status.value
         view = self._nav.current_view
         if view is not None:
             return (
-                f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}. "
+                f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}. "
                 f"Lettore: {status_txt}. Finestra: {view.title}, {len(view.items)} voci."
             )
         return (
-            f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}. "
+            f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}. "
             f"Lettore: {status_txt}. Nessuna vista attiva."
         )
 
@@ -436,7 +598,16 @@ class AccessibilityController:
         self.poll_once()
         after_view_id = self._nav.current_view.view_id if self._nav.current_view is not None else ""
         if after_view_id == before_view_id:
+            if kind == "map_order" and after_view_id != "context_orders":
+                fv = self._find_fleet_view(self._last_snapshot)
+                if fv is not None:
+                    self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
+                    return
             self._emit_post_action_feedback(kind, item_id, before_val)
+        elif before_view_id == "context_orders":
+            fv = self._find_fleet_view(self._last_snapshot)
+            if fv is not None:
+                self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
 
     def is_editing_text(self) -> bool:
         item = self._nav.current_item()
@@ -455,6 +626,13 @@ class AccessibilityController:
             return
         if wrapped:
             self._speech.beep(520.0, 25, volume=24)
+        self._telemetry.record_command(
+            "navigate_next",
+            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
+            item_id=item.item_id,
+            item_label=item.label,
+            debug_only=True,
+        )
         self._announce_current_item(SpeechPriority.NAVIGATION)
 
     def navigate_prev(self) -> None:
@@ -464,6 +642,13 @@ class AccessibilityController:
             return
         if wrapped:
             self._speech.beep(420.0, 25, volume=24)
+        self._telemetry.record_command(
+            "navigate_prev",
+            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
+            item_id=item.item_id,
+            item_label=item.label,
+            debug_only=True,
+        )
         self._announce_current_item(SpeechPriority.NAVIGATION)
 
     def next_section(self) -> None:
@@ -605,9 +790,12 @@ class AccessibilityController:
             )
             return
         ok, reason = self._executor.click_client(item.target_point.x, item.target_point.y)
-        self._log(
-            f"activate item={item.item_id} kind={item.kind.value} "
-            f"pt=({item.target_point.x},{item.target_point.y}) ok={ok} reason={reason}"
+        self._telemetry.record_command(
+            "activate",
+            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
+            item_id=item.item_id,
+            item_label=item.label,
+            detail=f"kind={item.kind.value} pt=({item.target_point.x},{item.target_point.y}) ok={ok} reason={reason}",
         )
         if not ok:
             self._speech.say(
@@ -621,7 +809,13 @@ class AccessibilityController:
             self._pending_item_id = item.item_id
             self._pending_before_val = item.value
             return
+        prev_view_id = self._nav.current_view.view_id if self._nav.current_view else ""
         self.poll_once()
+        if prev_view_id == "context_orders":
+            fv = self._find_fleet_view(self._last_snapshot)
+            if fv is not None:
+                self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
+                return
         self._emit_post_action_feedback("activate", item.item_id, item.value)
 
     def go_back(self) -> bool:
@@ -765,11 +959,24 @@ class AccessibilityController:
             return None
         output_dir.mkdir(parents=True, exist_ok=True)
         out_path = output_dir / f"diag_stellaris_{int(time.time())}.json"
+        payload = self._telemetry.build_diagnostic_payload(
+            snap,
+            addon_version=ADDON_VERSION,
+            controller_state={
+                "enabled": self._enabled,
+                "outliner_mode": self._outliner_mode,
+                "help_mode": self._help_mode,
+                "active_virtual_view": self._nav.current_view.view_id if self._nav.current_view else "",
+                "current_index": self._nav.current_index,
+            },
+            include_raw=self._telemetry.is_debug(),
+        )
         with out_path.open("w", encoding="utf-8", newline="\r\n") as handle:
-            json.dump(snap.to_dict(include_raw=True), handle, indent=2, ensure_ascii=False, allow_nan=False)
+            json.dump(payload, handle, indent=2, ensure_ascii=False, allow_nan=False)
             handle.write("\n")
+        self._telemetry.record_command("save_diagnostic_snapshot", detail=out_path.name)
         self._speech.say(
-            f"Snapshot diagnostico salvato in {out_path.name}.",
+            f"Segnalazione diagnostica salvata in {out_path.name}.",
             priority=SpeechPriority.USER_ACTION,
         )
         return out_path

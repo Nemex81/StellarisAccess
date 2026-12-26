@@ -25,10 +25,11 @@ from .stellaris_core.version import ADDON_VERSION
 from .stellaris_platform.action_executor import Win32ActionExecutor
 from .stellaris_platform.nvda_speech import NvdaSpeechSink
 from .stellaris_platform.oldgui_reader import OldGuiMemoryProvider
+from .stellaris_platform.runtime_logger import RuntimeFileLogger, resolve_diagnostics_dir
 from .stellaris_platform.win32_memory_backend import Win32MemoryBackend
 
 POLL_INTERVAL_MS = 200
-SNAPSHOT_DIR = Path(__file__).resolve().parents[1] / "snapshots"
+DIAG_DIR = resolve_diagnostics_dir()
 
 
 def _purge_submodules(*, force: bool = False) -> int:
@@ -54,6 +55,7 @@ class AppModule(appModuleHandler.AppModule):
         self._has_app_focus = False
         self._terminated = False
         self._sync_focus()
+        self._logger = RuntimeFileLogger()
         self._backend = Win32MemoryBackend(process_name="stellaris.exe", pid=self._pid)
         self._provider = OldGuiMemoryProvider(reader=self._backend, include_raw=False, skip_hidden_subtrees=True)
         self._speech = SpeechPipeline(sink=NvdaSpeechSink())
@@ -68,15 +70,15 @@ class AppModule(appModuleHandler.AppModule):
         )
         self._controller = AccessibilityController(
             provider=self._provider, executor=self._executor, speech=self._speech,
-            on_log=lambda msg: log.info(f"StellarisAccess: {msg}"),
+            on_log=lambda msg: log.info(f"StellarisAccess: {msg}"), logger=self._logger,
         )
         self._timer: wx.Timer | None = None
         self._timer_window: wx.Window | None = None
         self._timer_interval_ms = POLL_INTERVAL_MS
         self._fast_streak = 0
         self._init_timer()
-        if self._has_app_focus:
-            wx.CallAfter(self._safe_poll)
+        if self._has_app_focus: wx.CallAfter(self._safe_poll)
+        self._logger.log_info("lifecycle", f"StellarisAccess {ADDON_VERSION} loaded for PID {self._pid} level={self._logger.level_name}")
         log.info(f"StellarisAccess {ADDON_VERSION} loaded for PID {self._pid}")
 
     def _on_async_action_done(self, ok: bool, reason: str) -> None:
@@ -120,28 +122,23 @@ class AppModule(appModuleHandler.AppModule):
         if self._timer is not None and self._timer.IsRunning(): self._timer.Stop()
 
     def _safe_poll(self) -> None:
-        if self._terminated or not self._has_app_focus or not self._controller.enabled:
-            return
+        if self._terminated or not self._has_app_focus or not self._controller.enabled: return
         t0 = time.perf_counter()
-        try:
-            self._controller.poll_once()
+        try: self._controller.poll_once()
         except Exception:
+            self._logger.log_error("poll", "poll error", exc_info=True)
             log.error("StellarisAccess: poll error", exc_info=True)
             return
         elapsed = (time.perf_counter() - t0) * 1000.0
         new_iv = self._timer_interval_ms
-        if elapsed > 150.0:
-            self._fast_streak, new_iv = 0, min(500, max(POLL_INTERVAL_MS, int(elapsed * 2.5)))
+        if elapsed > 150.0: self._fast_streak, new_iv = 0, min(500, max(POLL_INTERVAL_MS, int(elapsed * 2.5)))
         elif elapsed < 90.0:
             self._fast_streak += 1
-            if self._fast_streak >= 5:
-                new_iv = POLL_INTERVAL_MS
-        else:
-            self._fast_streak = 0
+            if self._fast_streak >= 5: new_iv = POLL_INTERVAL_MS
+        else: self._fast_streak = 0
         if self._timer is not None and new_iv != self._timer_interval_ms:
             self._timer_interval_ms = new_iv
-            if self._timer.IsRunning():
-                self._timer.Start(new_iv)
+            if self._timer.IsRunning(): self._timer.Start(new_iv)
 
     def chooseNVDAObjectOverlayClasses(self, obj, clsList) -> None: clsList.insert(0, _SilentMouseMoveOverlay)
 
@@ -174,6 +171,8 @@ class AppModule(appModuleHandler.AppModule):
         self._timer = self._timer_window = None
         self._executor.close()
         self._backend.close()
+        self._logger.log_info("lifecycle", f"StellarisAccess terminating for PID {self._pid}")
+        self._logger.close()
         super().terminate()
         try: _purge_submodules()
         except Exception: pass
@@ -216,6 +215,12 @@ class AppModule(appModuleHandler.AppModule):
     def script_readHudAlerts(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_alerts, respect_edit=False)
     @script(gestures=["kb:alt+o", "kb:NVDA+shift+o"], description="Passa tra HUD di partita e Outliner virtualizzato")
     def script_toggleOutliner(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_outliner_mode, respect_edit=False)
+    @script(gestures=["kb:alt+f", "kb:NVDA+shift+f"], description="Apre Ricerca Rapida Sistemi (gotobox)")
+    def script_openGotobox(self, g) -> None: self._handle_or_pass(g, self._controller.open_gotobox, respect_edit=False)
+    @script(gestures=["kb:alt+q", "kb:NVDA+shift+q"], description="Legge stato e coda ordini della flotta selezionata")
+    def script_readFleetOrders(self, g) -> None: self._handle_or_pass(g, self._controller.read_fleet_orders, respect_edit=False)
+    @script(gestures=["kb:control+shift+enter", "kb:control+shift+numpadEnter"], description="Clic destro al centro mappa per ordine sul sistema")
+    def script_mapCenterOrder(self, g) -> None: self._handle_or_pass(g, self._controller.issue_map_center_order, respect_edit=False)
     @script(gesture="kb:escape", description="Chiude aiuto, Outliner o finestra secondaria con Escape")
     def script_goBack(self, g) -> None:
         if not self._controller.enabled: g.send(); return
@@ -232,9 +237,11 @@ class AppModule(appModuleHandler.AppModule):
     def script_help(self, g) -> None: self._controller.toggle_global_help()
     @script(gestures=["kb:alt+shift+h", "kb:NVDA+shift+h"], description="Apre o chiude Aiuto Contestuale schermata attiva")
     def script_contextHelp(self, g) -> None: self._controller.toggle_context_help()
+    @script(gestures=["kb:alt+shift+l", "kb:NVDA+shift+l"], description="Alterna log runtime tra Leggero e Debug completo")
+    def script_toggleLogLevel(self, g) -> None: self._controller.toggle_log_level()
     @script(gesture="kb:NVDA+shift+s", description="Annuncia lo stato di StellarisAccess e della finestra attiva")
     def script_reportStatus(self, g) -> None: self._speech.say(self._controller.get_status_text(), interrupt=True)
-    @script(gesture="kb:NVDA+shift+d", description="Salva snapshot diagnostico JSON")
-    def script_saveDiag(self, g) -> None: self._controller.save_diagnostic_snapshot(SNAPSHOT_DIR)
+    @script(gesture="kb:NVDA+shift+d", description="Salva segnalazione diagnostica JSON con telemetria")
+    def script_saveDiag(self, g) -> None: self._controller.save_diagnostic_snapshot(DIAG_DIR)
     @script(gesture="kb:NVDA+shift+e", description="Attiva o sospende StellarisAccess")
     def script_toggleAddon(self, g) -> None: self._controller.toggle_enabled()

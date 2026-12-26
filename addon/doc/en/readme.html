@@ -2,22 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>StellarisAccess 0.4.0 - Quick Guide</title>
+  <title>StellarisAccess 0.4.5 - Quick Guide</title>
 </head>
 <body>
-  <h1>StellarisAccess 0.4.0</h1>
+  <h1>StellarisAccess 0.4.5</h1>
   <p>Read-only native NVDA accessibility layer for Stellaris (pdx_oldgui). Zero memory writes and no mandatory OCR dependency.</p>
 
-  <h2>Scope of version 0.4.0</h2>
+  <h2>Scope of version 0.4.5</h2>
   <ul>
-    <li>Virtualized Outliner (outliner.gui): navigates categories (Sectors, Planets, Military Fleets, Civilian Ships, Shipyards), expands/collapses categories, switches tabs, preserves stable row focus across updates, opens planet/fleet/starbase views, and returns to the exact same row on Escape.</li>
-    <li>Navigable General Help and dynamic Contextual Help: categorized command catalog and context-filtered help for the active view, both closed with Escape or by repeating the shortcut.</li>
-    <li>In-game HUD (maingui): current date, pause state, speed, topbar resources with monthly balances, and active alerts/notifications (also reachable while inside Outliner).</li>
-    <li>Main menu (frontendgui): reads version info and navigates real menu actions while filtering decorative portraits and logos.</li>
-    <li>Settings (settings_view): navigates all five tabs (Graphics, Sound, Gameplay, Messages &amp; Alerts, Accessibility), spinners, checkboxes, edit boxes, and audio sliders.</li>
-    <li>New Game (game_setup): navigates Empire Selection and Galaxy Setup details with action buttons.</li>
-    <li>Load Game (loadgame_view): reads saved games and exposes Load Last Save, Load Selected, and Cancel actions.</li>
-    <li>In-game Pause Menu (pause_menu): exposes core pause actions while filtering decorative mod buttons.</li>
+    <li>Centralized dual-level telemetry and runtime logging: Light mode for everyday use (2 MB, 2 backups) and Debug mode for troubleshooting (10 MB, 3 backups), hot-toggled via Alt+Shift+L or NVDA+Shift+L and persisted in %LOCALAPPDATA%\StellarisAccess\logs. Diagnostic reports with redacted editbox content are saved to %LOCALAPPDATA%\StellarisAccess\diagnostics.</li>
+    <li>Quick Solar System Search (gotobox.gui): reads CListBox known-system results with editbox search and modal priority above fleet_view.</li>
+    <li>Fleet View and Orders Context Menu (fleet_view.gui and Z-order Orders menu): reads fleet name, type, commander, order queue, activity, hull, armor, and shields, quick readout via Alt+Q, and map-center right-click orders via Ctrl+Shift+Enter.</li>
+    <li>Virtualized Outliner (outliner.gui), navigable General Help and dynamic Contextual Help, in-game HUD (maingui), Main Menu (frontendgui), Settings (settings_view), New Game (game_setup), Load Game (loadgame_view), and Pause Menu (pause_menu).</li>
   </ul>
 
   <h2>Keyboard and Numpad Commands</h2>
@@ -30,10 +26,13 @@
     <li>Page Up / Shift+Right: coarse slider increase (5 steps) or jump forward 5 items.</li>
     <li>Tab / Numpad 9: next section or category.</li>
     <li>Shift+Tab / Numpad 7: previous section or category.</li>
-    <li>Enter / Numpad Enter: activate current control (or open selected Outliner item).</li>
+    <li>Enter / Numpad Enter: activate current control.</li>
     <li>Space: activate current control in menus; pause/unpause in game (including inside Outliner).</li>
-    <li>Escape: close help, Outliner, or secondary window and return to previous context.</li>
-    <li>Alt+O / NVDA+Shift+O: toggle between in-game HUD and virtualized Outliner (opens Outliner if collapsed).</li>
+    <li>Escape: close help, quick search, Orders menu, Outliner, or secondary window.</li>
+    <li>Alt+O / NVDA+Shift+O: toggle between in-game HUD and virtualized Outliner.</li>
+    <li>Alt+F / NVDA+Shift+F: open Quick Solar System Search (gotobox).</li>
+    <li>Alt+Q / NVDA+Shift+Q: read selected fleet status and order queue.</li>
+    <li>Ctrl+Shift+Enter: right-click map center to open the Orders menu on the centered system.</li>
     <li>Alt+T / NVDA+Shift+T: read in-game date, pause state, and speed.</li>
     <li>Alt+R / NVDA+Shift+R: read visible topbar resources.</li>
     <li>Alt+A / NVDA+Shift+A: read active alerts and notifications.</li>
@@ -41,9 +40,10 @@
     <li>Numpad /: window summary.</li>
     <li>Numpad . (Decimal/Delete): stop speech.</li>
     <li>NVDA+H / F1 / Alt+H: toggle navigable General Help.</li>
-    <li>Alt+Shift+H / NVDA+Shift+H: toggle dynamic Contextual Help for the active view.</li>
-    <li>NVDA+Shift+S: announce current add-on status and active window.</li>
-    <li>NVDA+Shift+D: save diagnostic JSON snapshot.</li>
+    <li>Alt+Shift+H / NVDA+Shift+H: toggle dynamic Contextual Help.</li>
+    <li>Alt+Shift+L / NVDA+Shift+L: toggle runtime log level between Light and Debug.</li>
+    <li>NVDA+Shift+S: announce add-on status, log level, and active window.</li>
+    <li>NVDA+Shift+D: save diagnostic JSON report with telemetry and recent commands.</li>
     <li>NVDA+Shift+E: toggle StellarisAccess on or off.</li>
   </ul>
 </body>

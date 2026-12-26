@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
+from .fleet_view import build_fleet_view
 from .frontend_view import build_frontend_view
 from .game_setup_view import build_game_setup_view
+from .gotobox_view import build_gotobox_view
 from .ingame_hud_view import build_ingame_hud_view, build_start_screen_view
 from .loadgame_view import build_loadgame_view
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -15,6 +17,8 @@ from .settings_view import build_settings_view
 _WINDOW_TITLES_IT: dict[str, str] = {
     "planet_view": "Scheda Pianeta",
     "fleet_view": "Scheda Flotta",
+    "fleet_action_view": "Menu Ordini Flotta",
+    "context_orders": "Menu Ordini",
     "starbase_view": "Base Stellare",
     "savegame_view": "Salva Partita",
 }
@@ -93,6 +97,10 @@ def build_virtual_view(
         return build_loadgame_view(snapshot, active)
     if active.name == "maingui" or active.source == "maingui":
         return build_ingame_hud_view(snapshot, active)
+    if active.name == "gotobox" or active.source == "gotobox":
+        return build_gotobox_view(snapshot, active)
+    if active.name == "fleet_view" or active.source == "fleet_view":
+        return build_fleet_view(snapshot, active)
     if active.name == "start_screen" or active.source == "start_screen":
         return build_start_screen_view(snapshot, active)
     if active.name == "pause_menu" or active.source == "pause_menu":
