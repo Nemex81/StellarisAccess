@@ -59,6 +59,7 @@ from .views.market_view import format_market_summary, format_monthly_trade_summa
 from .views.models import VirtualItemKind, VirtualView
 from .views.outliner_view import build_outliner_view
 from .views.planet_view import format_planet_summary
+from .views.popup_dialog_view import format_popup_dialog_summary
 from .views.starbase_view import format_starbase_summary
 from .views.technology_view import format_technology_summary
 
@@ -1739,6 +1740,7 @@ class AccessibilityController:
             "war_goals_view": ("fw:action:close",),
             "claims_view": ("fw:action:close",),
             "empire_creation": ("ec:action:back",),
+            "popup_dialog": ("popup:decline",),
         }
         if view.view_id in _smart_close_map:
             for target_id in _smart_close_map[view.view_id]:
@@ -1995,6 +1997,9 @@ class AccessibilityController:
             "espionage_operation_view", "agreement_negotiation_view",
         ):
             self._speech.say(format_diplomacy_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "popup_dialog":
+            self._speech.say(format_popup_dialog_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         if view.view_id == "empire_creation":
             self._speech.say(format_empire_creation_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)

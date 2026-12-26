@@ -46,6 +46,7 @@ from .market_view import build_market_view, build_monthly_trade_view
 from .models import VirtualItem, VirtualItemKind, VirtualView
 from .outliner_view import build_outliner_view
 from .pause_menu_view import build_pause_menu_view
+from .popup_dialog_view import build_popup_dialog_view
 from .planet_view import build_planet_view
 from .settings_view import build_settings_view
 from .starbase_view import build_starbase_view
@@ -89,6 +90,7 @@ _WINDOW_TITLES_IT: dict[str, str] = {
     "claims_view": "Rivendicazioni",
     "customize_species_view": "Creazione Impero",
     "gamesetup_customization": "Creazione Impero",
+    "popup_dialog": "Finestra di Conferma",
     "savegame_view": "Salva Partita",
 }
 
@@ -238,4 +240,6 @@ def build_virtual_view(
         return build_start_screen_view(snapshot, active)
     if active.name == "pause_menu" or active.source == "pause_menu":
         return build_pause_menu_view(snapshot, active)
+    if active.name == "popup_dialog" or active.source == "popup_dialog":
+        return build_popup_dialog_view(snapshot, active)
     return _build_generic_view(active)

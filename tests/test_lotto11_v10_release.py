@@ -39,6 +39,10 @@ from stellaris_core.views.empire_creation_view import (
     format_empire_creation_summary,
     is_empire_creation_window,
 )
+from stellaris_core.views.popup_dialog_view import (
+    build_popup_dialog_view,
+    format_popup_dialog_summary,
+)
 from stellaris_platform.galaxy_reader import GalaxyMemoryProvider
 from stellaris_platform.oldgui_reader import OldGuiMemoryProvider
 from stellaris_platform.oldgui_structures import load_oldgui_schema, parse_int
@@ -404,10 +408,47 @@ class TestLotto11V10Release(unittest.TestCase):
         self.assertEqual(mid - before, 4)
         self.assertEqual(after - mid, 1)
 
+    def test_popup_dialog_view_and_escape_decline(self) -> None:
+        win = WindowSnapshot(
+            name="popup_dialog",
+            template_name="popup_dialog_zorder",
+            address=0x9000,
+            source="popup_dialog",
+            visible=True,
+            enabled=True,
+            active=True,
+            z_index=307,
+            widgets=(
+                _w("DeclineButton", WidgetKind.BUTTON, "Annulla", x=550, y=420, cpath="popup_dialog/DeclineButton"),
+                _w("AgreeButton", WidgetKind.BUTTON, "Torna al Menu", x=730, y=420, cpath="popup_dialog/AgreeButton"),
+                _w("title", WidgetKind.TEXT, "Torna al Menu Principale", x=640, y=280, cpath="popup_dialog/title"),
+                _w("description", WidgetKind.TEXT, "Vuoi arrenderti e tornare al menu principale?", x=640, y=340, cpath="popup_dialog/description"),
+            ),
+        )
+        view = build_virtual_view(_snap(win))
+        assert view is not None
+        self.assertEqual(view.view_id, "popup_dialog")
+        self.assertEqual(view.title, "Torna al Menu Principale")
+        self.assertEqual([i.item_id for i in view.items], ["popup:description", "popup:decline", "popup:agree"])
+        summary = format_popup_dialog_summary(view)
+        self.assertIn("Torna al Menu Principale", summary)
+        self.assertIn("Vuoi arrenderti e tornare al menu principale?", summary)
+        self.assertIn("Annulla", summary)
+        self.assertIn("Torna al Menu", summary)
+
+        sink = _Sink()
+        ex = _Exec()
+        ctrl = AccessibilityController(provider=_FakeProvider(_snap(win)), executor=ex, speech=SpeechPipeline(sink=sink))
+        ctrl.poll_once()
+        self.assertTrue(ctrl.go_back())
+        self.assertEqual(ex.clicks[-1], (550, 420))
+        ctx_help = build_context_help_view(view)
+        self.assertIn("Finestra di Conferma", ctx_help.title)
+
     def test_v10_manuals_version_and_governance(self) -> None:
-        self.assertEqual(ADDON_VERSION, "1.0.0")
+        self.assertRegex(ADDON_VERSION, r"^1\.\d+\.\d+$")
         manifest = (_REPO_ROOT / "addon" / "manifest.ini").read_text(encoding="utf-8")
-        self.assertIn("version = 1.0.0", manifest)
+        self.assertIn(f"version = {ADDON_VERSION}", manifest)
 
         it_doc = (_REPO_ROOT / "addon" / "doc" / "it" / "readme.html").read_text(encoding="utf-8")
         en_doc = (_REPO_ROOT / "addon" / "doc" / "en" / "readme.html").read_text(encoding="utf-8")
@@ -441,6 +482,7 @@ class TestLotto11V10Release(unittest.TestCase):
         # UTF-8 without BOM & CRLF on all Lotto 11 files
         for rel in (
             "addon/appModules/stellaris_core/views/empire_creation_view.py",
+            "addon/appModules/stellaris_core/views/popup_dialog_view.py",
             "addon/appModules/stellaris_core/dlc_compat.py",
             "addon/appModules/stellaris_core/views/builder.py",
             "addon/appModules/stellaris_core/controller.py",

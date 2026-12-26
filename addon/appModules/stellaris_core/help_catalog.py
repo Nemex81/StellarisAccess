@@ -128,6 +128,15 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Escape", "Torna indietro dall'editor corrente al menu categorie o a Nuova Partita."),
         ),
     ),
+    "popup_dialog": (
+        "Finestra di Conferma",
+        (
+            ("Su e Giù o Numpad 8 e 2", "Leggi il messaggio e spostati tra Annulla e Conferma."),
+            ("Invio", "Attiva il pulsante selezionato (Annulla è sempre proposto per primo per sicurezza)."),
+            ("Numpad diviso", "Rilegge titolo, messaggio completo e opzioni disponibili."),
+            ("Escape", "Annulla in sicurezza e chiude la finestra di conferma."),
+        ),
+    ),
     "loadgame_view": (
         "Carica Partita",
         (

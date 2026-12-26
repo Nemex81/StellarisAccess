@@ -1001,7 +1001,7 @@ class OldGuiMemoryProvider:
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int, int]:
             # Priority tiers: 3 events/dialogs/modals, 2 overlays, 1 entity/panel views, 0 base HUD.
             if win.source in (
-                "event_window", "context_orders", "monthly_trade_view", "colonize_planet_view", "combat_stats_view",
+                "event_window", "popup_dialog", "context_orders", "monthly_trade_view", "colonize_planet_view", "combat_stats_view",
                 "assign_trait_view", "select_leader_view", "assign_leader_view", "ascension_perks_view",
                 "war_goals_view", "agreement_negotiation_view", "espionage_operation_view",
             ):
@@ -1649,6 +1649,113 @@ class OldGuiMemoryProvider:
             widgets=tuple(items),
         )
 
+    def _read_popup_dialog_window(
+        self,
+        ordered_z_owners: list[int],
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+        owner_vtables: dict[int, int] | None = None,
+    ) -> WindowSnapshot | None:
+        """Detect live modal confirmation popups (AgreeButton/DeclineButton/title/description) in Z-order tail."""
+        if not ordered_z_owners:
+            return None
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
+        tail = ordered_z_owners[-24:]
+        base_idx = len(ordered_z_owners) - len(tail)
+
+        primary_btns = {"AgreeButton", "DeclineButton"}
+        pair_a = {"YesButton", "NoButton"}
+        pair_b = {"ConfirmButton", "CancelButton"}
+        all_target_btns = primary_btns | pair_a | pair_b
+        target_txts = {"title", "description", "text", "message"}
+
+        matched_btns: list[tuple[int, str]] = []
+        for i, owner in enumerate(tail):
+            if not is_valid_user_ptr(owner):
+                continue
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt != vt_btn:
+                continue
+            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            tn = read_std_string(self._reader, tp + type_name_off, max_len=64)
+            if tn in all_target_btns:
+                matched_btns.append((i, tn))
+        if not matched_btns:
+            return None
+
+        matched_names = {nm for _, nm in matched_btns}
+        has_valid_popup = (
+            bool(matched_names & primary_btns)
+            or pair_a.issubset(matched_names)
+            or pair_b.issubset(matched_names)
+        )
+        if not has_valid_popup:
+            return None
+
+        first_idx = matched_btns[0][0]
+        last_idx = matched_btns[-1][0]
+        lo = max(0, first_idx - 4)
+        hi = min(len(tail), last_idx + 5)
+
+        widgets: list[RawWidgetNode] = []
+        for i in range(lo, hi):
+            owner = tail[i]
+            if not is_valid_user_ptr(owner):
+                continue
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt not in (vt_btn, vt_txt):
+                continue
+            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            tn = read_std_string(self._reader, tp + type_name_off, max_len=64)
+            if vt == vt_btn and tn in all_target_btns:
+                nd = self._read_widget_entry(
+                    widget_ptr=owner, widget_name=tn, kind=WidgetKind.BUTTON,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path=f"popup_dialog/{tn}",
+                )
+                if nd is not None and nd.visible:
+                    widgets.append(nd)
+            elif vt == vt_txt and tn.lower() in target_txts:
+                nd = self._read_widget_entry(
+                    widget_ptr=owner, widget_name=tn, kind=WidgetKind.TEXT,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path=f"popup_dialog/{tn}",
+                )
+                if nd is not None and nd.visible and nd.text.strip():
+                    widgets.append(nd)
+        if not any(w.kind == WidgetKind.BUTTON for w in widgets):
+            return None
+        eff_z = max([w.z_index for w in widgets if w.z_index >= 0] + [base_idx + last_idx])
+        return WindowSnapshot(
+            name="popup_dialog",
+            template_name="popup_dialog_zorder",
+            address=tail[first_idx],
+            source="popup_dialog",
+            visible=True,
+            enabled=True,
+            active=False,
+            z_index=eff_z,
+            widgets=tuple(widgets),
+        )
+
     def _collect_hud_alerts_and_messages(
         self,
         ordered_z_owners: list[int],
@@ -2080,6 +2187,20 @@ class OldGuiMemoryProvider:
                 if ctx_snap is not None and ctx_snap.visible:
                     seen_windows.add(ctx_snap.address)
                     windows.append(ctx_snap)
+
+        # Detect live modal confirmation popups in Z-order tail (both frontend and in-game).
+        popup_snap = self._read_popup_dialog_window(
+            ordered_z_owners=ordered_z_owners,
+            gui_ptr=gui_ptr,
+            module_base=module_base,
+            viewport=viewport,
+            focused_addr=focused_addr,
+            zmap=zmap,
+            owner_vtables=owner_vtables,
+        )
+        if popup_snap is not None and popup_snap.visible:
+            seen_windows.add(popup_snap.address)
+            windows.append(popup_snap)
 
         # Fallback: detect any visible CContainerWindow in z-order if frontend views are empty.
         if not any(w.visible for w in windows):
