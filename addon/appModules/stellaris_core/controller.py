@@ -165,6 +165,9 @@ class AccessibilityController:
         self._active_combat_fleet_ids: set[int] = set()
         self._empire_menu_mode: bool = False
         self._empire_menu_return_view: VirtualView | None = None
+        self._system_bodies_mode: bool = False
+        self._system_bodies_return_view: VirtualView | None = None
+        self._system_bodies_system_name: str = ""
 
     @property
     def feed_verbosity(self) -> FeedVerbosity:
@@ -280,6 +283,9 @@ class AccessibilityController:
             self._reset_atlas_state()
             self._empire_menu_mode = False
             self._empire_menu_return_view = None
+            self._system_bodies_mode = False
+            self._system_bodies_return_view = None
+            self._system_bodies_system_name = ""
 
         if self._help_mode:
             return snap
@@ -294,6 +300,13 @@ class AccessibilityController:
             if view is not None and view.view_id == "event_window":
                 self._empire_menu_mode = False
                 self._empire_menu_return_view = None
+            else:
+                return snap
+        if self._system_bodies_mode:
+            if view is not None and view.view_id == "event_window":
+                self._system_bodies_mode = False
+                self._system_bodies_return_view = None
+                self._system_bodies_system_name = ""
             else:
                 return snap
         if view is None:
@@ -460,7 +473,7 @@ class AccessibilityController:
 
     def should_passthrough_space(self) -> bool:
         """Let Space natively pause/unpause Stellaris when on the main HUD or Outliner."""
-        if self._help_mode or self._atlas_mode or self._empire_menu_mode:
+        if self._help_mode or self._atlas_mode or self._empire_menu_mode or self._system_bodies_mode:
             return False
         view = self._nav.current_view
         return bool(view is not None and view.view_id in ("maingui", "outliner"))
@@ -555,6 +568,13 @@ class AccessibilityController:
     def toggle_empire_menu(self) -> None:
         """Open or close the Empire & Diplomacy quick launcher overlay (Alt+U)."""
         _overlay_flow.toggle_empire_menu(self)
+
+    def _close_system_bodies_overlay(self, *, announce: bool = True) -> bool:
+        return _overlay_flow.close_system_bodies_overlay(self, announce=announce)
+
+    def toggle_system_bodies_view(self) -> None:
+        """Open or close live single celestial-body targeting view (Alt+B / NVDA+Alt+B)."""
+        _overlay_flow.toggle_system_bodies_view(self)
 
     def open_government_view(self) -> None:
         """Open or toggle Government & Council via left sidebar (Alt+J)."""
@@ -920,6 +940,9 @@ class AccessibilityController:
                     cmd_name=f"empire_open_{key}",
                 )
             return
+        if self._system_bodies_mode and item.item_id.startswith("sysbody:"):
+            _overlay_flow.activate_system_bodies_item(self, item.item_id)
+            return
         if self._atlas_mode and item.item_id.startswith("atlas:"):
             if not item.enabled:
                 self._speech.beep(260.0, 40, volume=26)
@@ -1034,6 +1057,8 @@ class AccessibilityController:
             return self._close_help_overlay(announce=True)
         if self._empire_menu_mode:
             return self._close_empire_menu(announce=True)
+        if self._system_bodies_mode:
+            return self._close_system_bodies_overlay(announce=True)
         if self._atlas_mode:
             if self._atlas_mode == "system" and self._atlas_snapshot is not None:
                 if self._atlas_parent_mode == "bookmarks":

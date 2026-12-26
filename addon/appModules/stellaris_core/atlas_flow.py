@@ -398,6 +398,81 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
         else:
             ctrl._speech.say("Tutti i 9 slot segnalibro sono occupati.", priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
+    if item_id.startswith("atlas:body:"):
+        parts = item_id.split(":")
+        if len(parts) == 4:
+            try:
+                sid = int(parts[2])
+                bidx = int(parts[3])
+            except ValueError:
+                return
+            node = snap.system_map().get(sid)
+            if node is None or not (0 <= bidx < len(node.bodies)):
+                return
+            body = node.bodies[bidx]
+            reader_fn = getattr(ctrl._provider, "read_system_map_bodies", None)
+            if callable(reader_fn):
+                try:
+                    in_sys, sys_name, icons = reader_fn()
+                except Exception:
+                    in_sys, sys_name, icons = (False, "", ())
+                if in_sys and sys_name.strip().lower() == node.name.strip().lower():
+                    match = next(
+                        (
+                            ic
+                            for ic in icons
+                            if ic.name.strip().lower() == body.name.strip().lower()
+                            and ic.on_screen
+                            and ic.target_point is not None
+                        ),
+                        None,
+                    )
+                    if match is not None and match.target_point is not None:
+                        close_atlas_overlay(ctrl, announce=False)
+                        ok, reason = ctrl._executor.click_client(match.target_point.x, match.target_point.y)
+                        ctrl._telemetry.record_command(
+                            "atlas_select_body",
+                            detail=f"sys={node.name} body={body.name} ok={ok} reason={reason}",
+                        )
+                        if ok:
+                            ctrl._speech.beep(660.0, 20, volume=24)
+                            ctrl._speech.say(
+                                f"Selezione di {body.name} nel sistema {node.name}.",
+                                priority=SpeechPriority.USER_ACTION,
+                                interrupt=True,
+                            )
+                            if reason != "dispatched_async":
+                                ctrl.poll_once()
+                        else:
+                            ctrl._speech.say(
+                                f"Impossibile selezionare {body.name}: {reason}.",
+                                priority=SpeechPriority.USER_ACTION,
+                                interrupt=True,
+                            )
+                        return
+            close_atlas_overlay(ctrl, announce=False)
+            gotobox_fn = getattr(ctrl._executor, "open_gotobox_and_type", None)
+            if gotobox_fn is not None:
+                ok, reason = gotobox_fn(node.name)
+            else:
+                ok, reason = ctrl._executor.send_key_vk(VK_F)
+            ctrl._telemetry.record_command(
+                "atlas_body_center_system",
+                detail=f"sys={node.name} body={body.name} ok={ok} reason={reason}",
+            )
+            if ok:
+                ctrl._speech.say(
+                    f"Ricerca rapida aperta per {node.name}. Entra nel sistema con E e premi Alt B per selezionare {body.name}.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+            else:
+                ctrl._speech.say(
+                    f"Impossibile centrare {node.name}: {reason}.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+            return
     if item_id.startswith("atlas:action:center:"):
         try:
             sid = int(item_id.rsplit(":", 1)[1])

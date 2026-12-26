@@ -8,10 +8,13 @@ from typing import Any, Callable
 
 try:
     from ..stellaris_core.models import (
+        BodyDeposit,
         GuiRect,
         ProbeSnapshot,
         ProviderStatus,
         RawWidgetNode,
+        ScreenPoint,
+        SystemBodyMapIcon,
         ViewportInfo,
         WidgetKind,
         WindowSnapshot,
@@ -19,10 +22,13 @@ try:
     from ..stellaris_core.text_cleaner import clean_stellaris_text
 except ImportError:
     from stellaris_core.models import (
+        BodyDeposit,
         GuiRect,
         ProbeSnapshot,
         ProviderStatus,
         RawWidgetNode,
+        ScreenPoint,
+        SystemBodyMapIcon,
         ViewportInfo,
         WidgetKind,
         WindowSnapshot,
@@ -2496,3 +2502,208 @@ class OldGuiMemoryProvider:
             },
             raw_debug=raw_debug,
         )
+
+    _RESOURCE_SPRITE_LABELS_IT: dict[str, str] = {
+        "GFX_resource_energy": "Energia",
+        "GFX_resource_minerals": "Minerali",
+        "GFX_resource_food": "Cibo",
+        "GFX_resource_physics_research": "Ricerca Fisica",
+        "GFX_resource_society_research": "Ricerca Sociologica",
+        "GFX_resource_engineering_research": "Ricerca Ingegneristica",
+        "GFX_resource_alloys": "Leghe",
+        "GFX_resource_consumer_goods": "Beni di Consumo",
+        "GFX_resource_trade": "Commercio",
+        "GFX_resource_unity": "Unita'",
+        "GFX_resource_influence": "Influenza",
+        "GFX_resource_volatile_motes": "Particelle Volatili",
+        "GFX_resource_exotic_gases": "Gas Esotici",
+        "GFX_resource_rare_crystals": "Cristalli Rari",
+        "GFX_resource_sr_living_metal": "Metallo Vivente",
+        "GFX_resource_sr_zro": "Zro",
+        "GFX_resource_sr_dark_matter": "Materia Oscura",
+        "GFX_resource_nanites": "Naniti",
+        "GFX_resource_minor_artifacts": "Manufatti Minori",
+        "GFX_resource_astral_threads": "Fili Astrali",
+    }
+
+    def _read_mapicon_sprite(self, obj_ptr: int) -> str:
+        """Read sprite name from a CIcon mapicon node (verified live at +0x188)."""
+        for gfx_off in (0x188, 0x128, 0x190):
+            gp = read_u64(self._reader, obj_ptr + gfx_off)
+            if gp is None or not is_valid_user_ptr(gp):
+                continue
+            sp = read_u64(self._reader, gp + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]))
+            if sp is None or not is_valid_user_ptr(sp):
+                continue
+            name = read_std_string(self._reader, sp + 0x18, max_len=80) or ""
+            if name.startswith("GFX_"):
+                return name
+        return ""
+
+    def _humanize_resource_sprite(self, sprite_name: str) -> tuple[str, str]:
+        if sprite_name in self._RESOURCE_SPRITE_LABELS_IT:
+            return (sprite_name, self._RESOURCE_SPRITE_LABELS_IT[sprite_name])
+        cleaned = sprite_name
+        if cleaned.startswith("GFX_resource_"):
+            cleaned = cleaned[len("GFX_resource_"):]
+        elif cleaned.startswith("GFX_"):
+            cleaned = cleaned[4:]
+        label = cleaned.replace("_", " ").strip().capitalize() or "Risorsa"
+        return (sprite_name, label)
+
+    def read_system_map_bodies(self) -> tuple[bool, str, tuple[SystemBodyMapIcon, ...]]:
+        """Read live celestial body map icons inside the active Stellaris system view (read-only)."""
+        if not self._reader.ensure_attached():
+            return (False, "", ())
+        module_base = self._reader.get_module_base()
+        pid = self._reader.get_process_id()
+        if self._validated_identity != (pid, module_base):
+            ok_pe, _reason = validate_pe_header(self._reader, module_base, self._schema)
+            if not ok_pe:
+                return (False, "", ())
+            self._validated_identity = (pid, module_base)
+        gui_ptr = read_u64(self._reader, module_base + parse_int(self._schema["globals_rva"]["g_pGui"]))
+        if gui_ptr is None or not is_valid_user_ptr(gui_ptr):
+            return (False, "", ())
+        gfx_ptr = read_u64(self._reader, gui_ptr + parse_int(self._schema["cgui"]["graphics"]))
+        if gfx_ptr is None or not is_valid_user_ptr(gfx_ptr):
+            return (False, "", ())
+        viewport = read_viewport(self._reader, gfx_ptr, self._schema)
+        if viewport is None:
+            return (False, "", ())
+        vp_w = int(viewport.logical_width) or int(viewport.viewport_width)
+        vp_h = int(viewport.logical_height) or int(viewport.viewport_height)
+        scale_x = float(viewport.scale_x) if viewport.scale_x > 0 else 1.0
+        scale_y = float(viewport.scale_y) if viewport.scale_y > 0 else 1.0
+        if vp_w <= 0 or vp_h <= 0:
+            return (False, "", ())
+
+        _zmap, ordered_owners, owner_vts = self._read_zorder_map_with_vtables(gfx_ptr, module_base)
+        if not ordered_owners:
+            return (False, "", ())
+
+        tp_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        vis_off = parse_int(self._schema["cgui_object"]["visible"])
+        vt_txt = parse_int(self._schema["vtables_rva"]["CInstantTextBox"])
+        vt_btn = parse_int(self._schema["vtables_rva"]["CButton"])
+        txt_cstr_off = parse_int(self._schema["widgets"]["instant_text_box"]["text_cstring"])
+        txt_gfx_off = parse_int(self._schema["widgets"]["instant_text_box"]["graphics_node"])
+        btn_gfx_off = parse_int(self._schema["widgets"]["button"]["graphics_node"])
+        raw_x_off = parse_int(self._schema["cgraphics_object"]["raw_x"])
+
+        def _is_on_screen(x: int, y: int) -> bool:
+            return 44 <= x <= (vp_w - 44) and 44 <= y <= (vp_h - 60)
+
+        def _read_xy(obj_ptr: int, g_off: int) -> tuple[float, float] | None:
+            gp = read_u64(self._reader, obj_ptr + g_off)
+            if gp is None or not is_valid_user_ptr(gp):
+                return None
+            raw = self._reader.read_bytes(gp + raw_x_off, 8)
+            if raw is None or len(raw) < 8:
+                return None
+            return struct.unpack("<ff", raw)
+
+        in_system_view = False
+        system_name = ""
+        entries: list[tuple[int, int, str, str, str]] = []
+        for ow in ordered_owners:
+            vb = self._reader.read_bytes(ow + vis_off, 1)
+            if not vb or vb[0] == 0:
+                continue
+            tp = read_u64(self._reader, ow + tp_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            tf = read_std_string(self._reader, tp + 0x78, max_len=120) or ""
+            if tf == "interface/main_bottom.gui":
+                tn = read_std_string(self._reader, tp + 0x48, max_len=80) or ""
+                if tn == "starsystem_panel":
+                    in_system_view = True
+                elif tn == "system_name":
+                    in_system_view = True
+                    raw_sn = read_cstring(self._reader, ow + txt_cstr_off, self._schema) or ""
+                    clean_sn = clean_stellaris_text(raw_sn).strip()
+                    if clean_sn:
+                        system_name = clean_sn
+            elif tf == "interface/mapicons.gui":
+                tn = read_std_string(self._reader, tp + 0x48, max_len=80) or ""
+                vt_rva = owner_vts.get(ow, 0) - module_base
+                raw_t = ""
+                if vt_rva == vt_txt:
+                    raw_t = read_cstring(self._reader, ow + txt_cstr_off, self._schema) or ""
+                entries.append((ow, vt_rva, tf, tn, raw_t))
+
+        icons: list[SystemBodyMapIcon] = []
+        n = len(entries)
+        i = 0
+        while i < n:
+            ow, vt_rva, _tf, tn, _rt = entries[i]
+            if vt_rva == vt_btn and tn in ("bg", "bg_capital") and (i + 1) < n:
+                n_ow, n_vt, _n_tf, n_tn, n_raw = entries[i + 1]
+                if n_vt == vt_txt and n_tn == "name":
+                    body_name = clean_stellaris_text(n_raw).strip()
+                    xy = _read_xy(n_ow, txt_gfx_off)
+                    pt: ScreenPoint | None = None
+                    on_screen = False
+                    if xy is not None:
+                        cx = int(round(xy[0] * scale_x))
+                        cy = int(round((-xy[1] + 14.0) * scale_y))
+                        if _is_on_screen(cx, cy):
+                            pt = ScreenPoint(x=cx, y=cy)
+                            on_screen = True
+                    deposits: list[BodyDeposit] = []
+                    anomaly_pt: ScreenPoint | None = None
+                    arch_pt: ScreenPoint | None = None
+                    proj_pt: ScreenPoint | None = None
+                    last_sprite = ""
+                    j = i + 2
+                    while j < n:
+                        j_ow, j_vt, _j_tf, j_tn, j_raw = entries[j]
+                        if j_vt == vt_btn and j_tn in ("bg", "bg_capital"):
+                            break
+                        if j_tn in ("armor", "shield", "offensive_power", "ship_counters"):
+                            break
+                        if j_tn == "icon":
+                            sp_name = self._read_mapicon_sprite(j_ow)
+                            if sp_name:
+                                last_sprite = sp_name
+                        elif j_vt == vt_txt and j_tn == "num":
+                            exploited = "\x11G" in j_raw
+                            amt = clean_stellaris_text(j_raw).strip()
+                            if amt and last_sprite:
+                                rkey, rlbl = self._humanize_resource_sprite(last_sprite)
+                                deposits.append(BodyDeposit(rkey, rlbl, amt, exploited))
+                            last_sprite = ""
+                        elif j_vt == vt_btn and j_tn in ("anomaly", "arch_site", "special_project"):
+                            bxy = _read_xy(j_ow, btn_gfx_off)
+                            if bxy is not None:
+                                bcx = int(round(vp_w * 0.5 + bxy[0] * scale_x))
+                                bcy = int(round(vp_h * 0.5 - bxy[1] * scale_y))
+                                if _is_on_screen(bcx, bcy):
+                                    bpt = ScreenPoint(x=bcx, y=bcy)
+                                    if j_tn == "anomaly":
+                                        anomaly_pt = bpt
+                                    elif j_tn == "arch_site":
+                                        arch_pt = bpt
+                                    elif j_tn == "special_project":
+                                        proj_pt = bpt
+                        j += 1
+                    if body_name:
+                        icons.append(
+                            SystemBodyMapIcon(
+                                name=body_name,
+                                target_point=pt,
+                                on_screen=on_screen,
+                                is_capital=(tn == "bg_capital"),
+                                deposits=tuple(deposits),
+                                anomaly_point=anomaly_pt,
+                                arch_site_point=arch_pt,
+                                special_project_point=proj_pt,
+                            )
+                        )
+                    i = j
+                    continue
+            i += 1
+
+        if not in_system_view and not icons:
+            return (False, "", ())
+        return (True, system_name, tuple(icons))

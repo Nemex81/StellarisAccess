@@ -668,10 +668,10 @@ def build_system_detail_view(
                 b_parts.append("non ispezionato")
             items.append(
                 VirtualItem(
-                    item_id=f"atlas:body:{idx}",
+                    item_id=f"atlas:body:{node.system_id}:{idx}",
                     label=body.name,
                     value=", ".join(b_parts),
-                    kind=VirtualItemKind.TEXT,
+                    kind=VirtualItemKind.BUTTON,
                     enabled=True,
                     checked=None,
                     focused=False,

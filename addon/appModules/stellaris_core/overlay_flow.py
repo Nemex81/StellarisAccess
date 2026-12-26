@@ -11,6 +11,7 @@ from .views.builder import build_virtual_view
 from .views.government_view import build_empire_launcher_view
 from .views.models import VirtualView
 from .views.outliner_view import build_outliner_view
+from .views.system_bodies_view import build_system_bodies_view
 
 if TYPE_CHECKING:
     from .controller import AccessibilityController
@@ -314,5 +315,149 @@ def open_gotobox(ctrl: AccessibilityController) -> None:
             interrupt=True,
         )
         return
+    if reason != "dispatched_async":
+        ctrl.poll_once()
+
+
+def close_system_bodies_overlay(ctrl: AccessibilityController, *, announce: bool = True) -> bool:
+    if not ctrl._system_bodies_mode:
+        return False
+    ctrl._system_bodies_mode = False
+    fallback = ctrl._system_bodies_return_view
+    ctrl._system_bodies_return_view = None
+    ctrl._system_bodies_system_name = ""
+    restored: VirtualView | None = None
+    if ctrl._last_snapshot is not None and ctrl._last_snapshot.status == ProviderStatus.READY:
+        restored = build_virtual_view(ctrl._last_snapshot, prefer_outliner=ctrl._outliner_mode)
+    if restored is None:
+        restored = fallback
+    if restored is not None:
+        ctrl._nav.apply_view(restored)
+        if announce:
+            ctrl._speech.say(
+                f"Corpi Celesti chiusi. {ctrl._announce_view_header(restored)}",
+                priority=SpeechPriority.WINDOW_CHANGE,
+                interrupt=True,
+            )
+    elif announce:
+        ctrl._speech.say("Corpi Celesti chiusi.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+    return True
+
+
+def _find_matching_system_node(ctrl: AccessibilityController, system_name: str):
+    if not system_name:
+        return None
+    snap = ctrl._atlas_snapshot
+    if snap is None or getattr(snap.status, "value", "") != "ready":
+        if ctrl._galaxy_provider is not None:
+            try:
+                cand = ctrl._galaxy_provider.read_galaxy_snapshot()
+                if getattr(cand.status, "value", "") == "ready":
+                    ctrl._atlas_snapshot = cand
+                    snap = cand
+            except Exception:
+                snap = None
+    if snap is None:
+        return None
+    target = system_name.strip().lower()
+    return next((s for s in snap.systems if s.name.strip().lower() == target), None)
+
+
+def open_system_bodies_view(ctrl: AccessibilityController, *, announce: bool = True) -> bool:
+    reader_fn = getattr(ctrl._provider, "read_system_map_bodies", None)
+    if not callable(reader_fn):
+        ctrl._speech.say(
+            "Lettura corpi celesti del sistema non disponibile in questa sessione.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return False
+    try:
+        in_sys, sys_name, icons = reader_fn()
+    except Exception:
+        in_sys, sys_name, icons = (False, "", ())
+    if not in_sys:
+        ctrl._speech.beep(260.0, 40, volume=26)
+        ctrl._speech.say(
+            "Vista sistema non attiva. Premi E per entrare nella vista sistema, oppure apri l'Atlante con Alt G.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return False
+    if not ctrl._system_bodies_mode:
+        ctrl._system_bodies_return_view = ctrl._nav.current_view
+    sys_node = _find_matching_system_node(ctrl, sys_name)
+    view = build_system_bodies_view(sys_name, icons, system_node=sys_node)
+    ctrl._system_bodies_mode = True
+    ctrl._system_bodies_system_name = sys_name or (sys_node.name if sys_node is not None else "")
+    ctrl._nav.apply_view(view)
+    ctrl._telemetry.record_command(
+        "open_system_bodies",
+        detail=f"sys={ctrl._system_bodies_system_name!r} icons={len(icons)}",
+    )
+    if announce:
+        ctrl._speech.say(
+            ctrl._announce_view_header(view),
+            priority=SpeechPriority.WINDOW_CHANGE,
+            interrupt=True,
+        )
+    return True
+
+
+def toggle_system_bodies_view(ctrl: AccessibilityController) -> None:
+    """Open or close live single celestial-body targeting view (Alt+B / NVDA+Alt+B)."""
+    if ctrl._help_mode:
+        close_help_overlay(ctrl, announce=False)
+    if ctrl._empire_menu_mode:
+        close_empire_menu(ctrl, announce=False)
+    if ctrl._atlas_mode:
+        ctrl._close_atlas_overlay(announce=False)
+    if ctrl._system_bodies_mode:
+        close_system_bodies_overlay(ctrl, announce=True)
+        return
+    open_system_bodies_view(ctrl, announce=True)
+
+
+def activate_system_bodies_item(ctrl: AccessibilityController, item_id: str) -> None:
+    item = ctrl._nav.current_item()
+    if item_id == "sysbody:action:close":
+        close_system_bodies_overlay(ctrl, announce=True)
+        return
+    if item_id == "sysbody:action:refresh":
+        open_system_bodies_view(ctrl, announce=True)
+        return
+    if item_id == "sysbody:action:open_atlas":
+        sys_name = ctrl._system_bodies_system_name
+        sys_node = _find_matching_system_node(ctrl, sys_name)
+        close_system_bodies_overlay(ctrl, announce=False)
+        if sys_node is not None and ctrl._atlas_snapshot is not None:
+            ctrl._atlas_return_view = ctrl._nav.current_view
+            ctrl._show_atlas_system(ctrl._atlas_snapshot, sys_node.system_id, parent_mode="overview", announce=True)
+        else:
+            ctrl.toggle_galaxy_atlas()
+        return
+    if item is None or not item.enabled or item.target_point is None:
+        ctrl._speech.beep(260.0, 40, volume=26)
+        ctrl._speech.say(
+            "Corpo fuori dall'area visibile o coperto dall'HUD. Sposta la camera e premi Aggiorna elenco corpi.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    label = item.label
+    pt = item.target_point
+    close_system_bodies_overlay(ctrl, announce=False)
+    ok, reason = ctrl._executor.click_client(pt.x, pt.y)
+    ctrl._telemetry.record_command(
+        "sysbody_select",
+        item_id=item_id,
+        item_label=label,
+        detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}",
+    )
+    if not ok:
+        ctrl._speech.say(f"Selezione di {label} non riuscita: {reason}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        return
+    ctrl._speech.beep(660.0, 20, volume=24)
+    ctrl._speech.say(f"Selezione di {label}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
     if reason != "dispatched_async":
         ctrl.poll_once()

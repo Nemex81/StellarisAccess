@@ -43,6 +43,7 @@ from .views.models import VirtualView
 from .views.planet_view import format_planet_summary
 from .views.popup_dialog_view import format_popup_dialog_summary
 from .views.starbase_view import format_starbase_summary
+from .views.system_bodies_view import format_system_bodies_summary
 from .views.technology_view import format_technology_summary
 
 if TYPE_CHECKING:
@@ -162,9 +163,33 @@ def read_fleet_orders(ctrl: AccessibilityController) -> None:
 
 
 def issue_map_center_order(ctrl: AccessibilityController) -> None:
-    """Right-click viewport center to open the Orders menu or issue an order."""
+    """Right-click selected celestial body (in system_bodies) or viewport center."""
     if ctrl._help_mode:
         ctrl._close_help_overlay(announce=False)
+    rc_fn = getattr(ctrl._executor, "right_click_client", None)
+    if ctrl._system_bodies_mode and ctrl._nav.current_item() is not None:
+        cur_item = ctrl._nav.current_item()
+        if cur_item is not None and cur_item.item_id.startswith("sysbody:body:") and cur_item.enabled and cur_item.target_point is not None:
+            if rc_fn is None:
+                ctrl._speech.say("Clic destro non supportato da questo esecutore.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                return
+            pt = cur_item.target_point
+            lbl = cur_item.label
+            ctrl._close_system_bodies_overlay(announce=False)
+            ok, reason = rc_fn(pt.x, pt.y)
+            ctrl._telemetry.record_command("sysbody_order", item_id=cur_item.item_id, item_label=lbl, detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}")
+            if not ok:
+                ctrl._speech.say(f"Ordine su {lbl} non inviato: {reason}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                return
+            ctrl._speech.beep(660.0, 20, volume=24)
+            ctrl._speech.say(f"Menu ordini su {lbl}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            if reason == "dispatched_async":
+                ctrl._pending_action_kind = "map_order"
+                ctrl._pending_item_id = ""
+                ctrl._pending_before_val = ""
+                return
+            ctrl.poll_once()
+            return
     snap = ctrl._last_snapshot
     if snap is None or snap.status != ProviderStatus.READY:
         snap = ctrl.poll_once()
@@ -188,7 +213,6 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
     if vp_w <= 0 or vp_h <= 0:
         ctrl._announce_unavailable()
         return
-    rc_fn = getattr(ctrl._executor, "right_click_client", None)
     if rc_fn is None:
         ctrl._speech.say(
             "Clic destro non supportato da questo esecutore.",
@@ -300,6 +324,7 @@ def read_summary(ctrl: AccessibilityController) -> None:
         "empire_creation": format_empire_creation_summary,
         "game_setup": format_game_setup_summary,
         "discoveries_view": format_discoveries_summary,
+        "system_bodies": format_system_bodies_summary,
         "federation_view": format_federation_war_summary,
         "galactic_community_view": format_federation_war_summary,
         "waroverview": format_federation_war_summary,

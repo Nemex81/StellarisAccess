@@ -171,6 +171,8 @@ class AppModule(appModuleHandler.AppModule):
     def script_toggleAtlas(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_galaxy_atlas, respect_edit=False)
     @script(gestures=["kb:alt+shift+b", "kb:NVDA+shift+b"], description="Apre o chiude Segnalibri Galattici")
     def script_toggleBookmarks(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_bookmarks_view, respect_edit=False)
+    @script(gestures=["kb:alt+b", "kb:NVDA+alt+b"], description="Apre o chiude Corpi Celesti nel sistema attivo")
+    def script_toggleSystemBodies(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_system_bodies_view, respect_edit=False)
     @script(gestures=[f"kb:control+numpad{i}" for i in range(1, 10)], description="Apre sistema dello slot segnalibro")
     def script_bookmarkJump(self, g) -> None: self._handle_slot(g, save=False)
     @script(gestures=[f"kb:control+shift+numpad{i}" for i in range(1, 10)], description="Salva sistema nello slot segnalibro")

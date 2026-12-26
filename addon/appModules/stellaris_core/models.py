@@ -258,3 +258,27 @@ class ProbeSnapshot:
         if include_raw and self.raw_debug is not None:
             data["raw_debug"] = self.raw_debug
         return data
+
+
+@dataclass(frozen=True)
+class BodyDeposit:
+    """Single orbital resource deposit icon attached to a celestial body map icon."""
+
+    resource_key: str
+    resource_label: str
+    amount: str
+    exploited: bool
+
+
+@dataclass(frozen=True)
+class SystemBodyMapIcon:
+    """Live screen-space map icon for a celestial body inside the active system view."""
+
+    name: str
+    target_point: ScreenPoint | None
+    on_screen: bool
+    is_capital: bool = False
+    deposits: tuple[BodyDeposit, ...] = ()
+    anomaly_point: ScreenPoint | None = None
+    arch_site_point: ScreenPoint | None = None
+    special_project_point: ScreenPoint | None = None
