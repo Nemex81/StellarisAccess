@@ -1,12 +1,13 @@
-# StellarisAccess v1.0.0
+# StellarisAccess v1.0.3 (Beta Giocabile)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
 
-## Copertura v1.0.0
+## Copertura v1.0.3
 
-- Menu Principale, Impostazioni con regolazione cursori e selettori, Carica Partita, Nuova Partita.
+- Menu Principale, Impostazioni con regolazione cursori e selettori, Carica Partita, **Menu di Pausa** e **finestre modali di conferma** (`popup_dialog_view.py` con `Annulla` sicuro e supporto `Escape`).
+- **Nuova Partita / Dettagli Partita e Galassia** con righe accoppiate (`Difficolta'`, `Dimensione Galassia`, `Densita' Iperlinee`, `Imperi IA`, `IA Avanzate`, `Imperi Caduti`, caselle `Ironman` e `Casuale`, 9 forme galassia, `Scorri Impostazioni Su/Giu'`).
 - **Creazione Impero Personalizzato** (`customize_species` e sotto-editor con `CEditBox`, tratti, origine, governo, etiche, bandiera, consigliere, riepilogo e validazione).
-- HUD di partita, tempo, velocita', risorse, **Bilancio Imperiale** (`Alt+I`), avvisi, notifiche e **Outliner** virtualizzato (`Alt+O`).
+- HUD di partita, tempo, velocita', risorse, **Bilancio Imperiale** (`Alt+I`), avvisi e notifiche HUD localizzati in italiano (`alerticon` `GFX_alert_*` e chiavi messaggio), e **Outliner** virtualizzato (`Alt+O`).
 - **Atlante Galattico Dinamico** (`Alt+G`) con rispetto assoluto della nebbia di guerra, iperlinee, confini chiusi, corpi celesti decodificati ricorsivamente, ricerca rapida (`Alt+F`) e segnalibri persistenti per partita (`Alt+Shift+B`, `Control+Shift+Numpad 1..9`, `Control+Numpad 1..9`).
 - Flotte, ordini (`Alt+Q`), menu ordini contestuale (`Control+Shift+Invio`), Gestore Flotte (`Alt+V`), Pianificatore Espansione e Colonizzazione (`Alt+P`), Basi Stellari e Cantieri (`Z/X/C/V`), monitor combattimenti (`Alt+C`).
 - Eventi prioritari, Ricerca Scientifica (`Alt+K`), Scheda Pianeta (`CGridBox`), Mercato Interno e Scambi Mensili Automatici (`Alt+M`).
@@ -15,10 +16,12 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 
 ## Architettura
 
-- `addon/appModules/stellaris.py`: router NVDA sottile (entro 250 righe).
+- `addon/appModules/stellaris.py`: router NVDA sottile (`247` righe, limite `<= 250`).
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), viste virtualizzate, Atlante Galattico, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
-- `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy, action executor e archivio segnalibri JSON.
-- `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: manuali utente completi v1.0.0.
+- `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
+- `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.0.3`.
+- `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer
 
@@ -33,6 +36,8 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-## Licenza e Autori
+Stato verificato su `v1.0.3`: **110/110 test superati**.
+
+## Autori
 
 Sviluppato da Luca & Antigravity (con revisione di Codex) secondo governance Astralis 3.

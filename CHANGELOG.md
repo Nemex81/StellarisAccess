@@ -1,5 +1,87 @@
-# StellarisAccess
+# Changelog — StellarisAccess
 
-## In preparazione
+Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
+Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
-- Inizializzata la struttura del progetto per NVDA.
+## [1.0.3] — 2026-12-26 (Beta Giocabile Verificata)
+
+### Corretto
+- Risolte in italiano le etichette degli avvisi HUD (`alerticon_banner`): ora il lettore legge lo sprite `GFX_alert_*` dell'`alerticon` adiacente in Z-order e restituisce titolo e descrizione dalla mod attiva `2611194666` (esempio: *Ricerca Fisica: Tecnologie Fisiche pronte allo sviluppo.*).
+- Risolte in italiano le chiavi delle notifiche HUD (`message_icon_button`, ad esempio `game_start.74.title`), con normalizzazione su riga singola dei ritorni a capo `\n`.
+- Condivisa un'unica istanza di `StellarisLocalisationResolver` tra `OldGuiMemoryProvider` e `GalaxyMemoryProvider` in `addon/appModules/stellaris.py` (`247` righe, entro il limite `250`).
+- Verificati dal vivo `110/110` test automatici, `17901` voci localizzate caricate in `319.9 ms` e latenza media `read_snapshot()` invariata (`32.61 ms`).
+
+## [1.0.2] — 2026-12-26
+
+### Corretto
+- Riscritta la vista **Nuova Partita / Dettagli Partita e Galassia** (`game_setup_view.py`) con accoppiamento geometrico delle righe:
+  - Eliminati i nomi grezzi delle caselle (`chk_110`, `chk_154`, `chk_163`, `chk_172`) e i testi fuori schermo (`Scorciatoia: return|1`).
+  - Esclusi i pulsanti DLC di sfondo a destra (`x=1193/1243`).
+  - Convertiti in veri selettori regolabili (`Sinistra`/`Destra` o `Numpad 4`/`6`): `Difficolta'`, `Dimensione Galassia`, `Densita' Iperlinee`, `Imperi IA`, `IA Avanzate`, `Imperi Caduti`.
+  - Etichettate tutte le caselle (`Modalita' Ironman`, `Imperi IA (Casuale)`, `IA Avanzate (Casuale)`, `Imperi Caduti (Casuale)`).
+  - Resi cliccabili i 9 pulsanti `Forma Galassia` con stato `(selezionata)` e aggiunti `Scorri Impostazioni Su/Giu'`.
+- Aggiunto riepilogo dedicato `Numpad /` (`format_game_setup_summary`) e aggiornato l'aiuto contestuale.
+
+## [1.0.1] — 2026-12-26
+
+### Aggiunto
+- Supporto universale per le **finestre modali di conferma** (`popup_dialog_view.py` + `_read_popup_dialog_window()` in `oldgui_reader.py`): intercetta in Z-order `AgreeButton`/`DeclineButton`, `YesButton`/`NoButton`, `ConfirmButton`/`CancelButton` con `title` e `description` sia nei menu sia in partita (priorita' Tier 3).
+- `Annulla` sempre proposto per primo per sicurezza, `Escape` collegato a `popup:decline`, riepilogo completo su `Numpad /` e aiuto contestuale dedicato.
+
+## [1.0.0] — 2026-12-26
+
+### Aggiunto
+- **Creazione Impero Personalizzato** (`empire_creation_view.py`): vista virtualizzata per `customize_species.gui` e gli editor di singola sezione (`customize_species_editors.gui`, `game_setup/customization.gui`), inclusi campi di testo `CEditBox`, opzioni, riepilogo/validazione, `Numpad /` e chiusura intelligente `Escape`.
+- **Matrice dichiarata DLC, Mod e Checksum** (`dlc_compat.py`): copertura verificata su Stellaris Base `4.6.2 (9281)`, Utopia, Synthetic Dawn, Horizon Signal, Arachnoid Portrait Pack, compatibilita' dinamica per le principali espansioni e garanzia `PROCESS_VM_READ` (Ironman, Obiettivi Steam e Multiplayer).
+- **Ottimizzazione latenza e polling**: lettura singola bulk in `_read_gui_object_flags()`, riuso vtable Z-order, fast-skip finestre nascoste, cache sicura dei 12 pulsanti laterali (`oldgui_reader.py`: `-20.1%` latenza media, `-36.0%` syscall), `pool_cache` per singola chiamata e lettura bulk `fleet_pool` in `galaxy_reader.py` (`-26.0%` latenza monitor flotte).
+- Manuali utente completi in italiano e inglese (`addon/doc/it/readme.html`, `addon/doc/en/readme.html`) e `README.md`.
+
+## [0.9.0] — Lotto 10
+
+### Aggiunto
+- Menu Rapido Impero e Diplomazia (`Alt+U`, tutti i 12 pannelli laterali), Governo e Consiglio (`Alt+J`), Leader, Tradizioni, Benefici di Ascensione, Specie, Contatti, Diplomazia, Primo Contatto, Spionaggio, Accordi, Federazione, Comunita' Galattica, Guerra, Obiettivi di Guerra, Rivendicazioni e monitor RAM read-only (`Alt+W`, filtrato su `has_communications`).
+
+## [0.8.0] — Lotto 9
+
+### Aggiunto
+- Basi Stellari e Cantieri (`Z/X/C/V`), Gestore Flotte (`Alt+V`), Pianificatore Espansione e Colonizzazione (`Alt+P`), Scheda Flotta potenziata, Combattimento UI e monitor RAM solo flotte giocatore (`Alt+C`).
+
+## [0.7.0] — Lotto 8
+
+### Aggiunto
+- Atlante Galattico Dinamico (`Alt+G`) con rispetto rigoroso della nebbia di guerra, iperlinee attraversabili, confini chiusi (`CRelationsManager`), distanze BFS, nomi procedurali in italiano (`CLocalisationString` ricorsiva) e segnalibri persistenti per partita (`Alt+Shift+B`, `Control+Shift+Numpad 1..9`, `Control+Numpad 1..9`).
+
+## [0.6.0] — Lotto 7
+
+### Aggiunto
+- Scheda Pianeta (`CGridBox`, schede `Z/X/C/V/B`, `Decisioni` ed `Escape` intelligente), Bilancio Imperiale (`Alt+I`), Mercato Interno e Scambi Mensili Automatici (`Alt+M`).
+
+## [0.5.0] — Lotto 6
+
+### Aggiunto
+- Finestre Evento ad alta priorita' (`CRITICAL`) e Ricerca Scientifica (`Alt+K`).
+
+## [0.4.5] — Lotto 5
+
+### Aggiunto
+- Telemetria e logging centralizzati a 2 livelli (`LIGHT`/`DEBUG`, `Alt+Shift+L`, export JSON `NVDA+Shift+D`) e spike spaziale (`Alt+F` gotobox, `Control+Shift+Invio` menu ordini, `Alt+Q` coda ordini flotta).
+
+## [0.4.0] — Lotto 4
+
+### Aggiunto
+- Outliner virtualizzato (`Alt+O`) e Aiuto Generale (`F1`/`Alt+H`/`NVDA+H`) e Contestuale (`Alt+Shift+H`).
+
+## [0.3.0] — Lotto 3
+
+### Aggiunto
+- HUD in partita (`g_pIngameIdler`, `maingui`): tempo e velocita' (`Alt+T`), risorse e saldi mensili (`Alt+R`), avvisi e notifiche (`Alt+A`).
+
+## [0.2.0] — Lotto 2
+
+### Aggiunto
+- Decodifica righe `CSmoothListBox`, fallback Z-order, Nuova Partita (`game_setup`), Carica Partita (`loadgame_view`) e Menu di Pausa (`pause_menu`).
+
+## [0.1.0] — Lotto 0 e Lotto 1
+
+### Aggiunto
+- Struttura `AppModule` NVDA (`stellaris.py`, `stellaris_core`, `stellaris_platform`), pipeline vocale, viste `frontendgui` e `settings_view`, cursori regolabili e supporto DPI 4K.

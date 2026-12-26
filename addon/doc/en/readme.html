@@ -2,71 +2,55 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>StellarisAccess 1.0.0 User Manual</title>
+<title>StellarisAccess 1.0.3</title>
 </head>
 <body>
-<h1>StellarisAccess 1.0.0 — User Manual</h1>
+<h1>StellarisAccess 1.0.3 (Playable Beta)</h1>
+<p>NVDA add-on making Paradox Interactive's Stellaris (4.6.2 Corona Borealis, checksum 9281, Steam build 27144646) accessible via keyboard and Numpad through strictly external read-only inspection (no OCR, no game file changes).</p>
 
-<p>StellarisAccess makes Paradox Interactive's Stellaris accessible with NVDA, full keyboard, and Numpad (zero mouse, zero OCR), through strictly external read-only inspection of <code>pdx_oldgui</code> and official fog-of-war-gated game state.</p>
-
-<h2>1. Requirements and Safety Principles</h2>
+<h2>Requirements</h2>
 <ul>
-  <li><strong>Supported game version:</strong> Stellaris <code>4.6.2 (9281) Corona Borealis</code> (Steam Build <code>27144646</code>).</li>
-  <li><strong>Screen reader:</strong> NVDA 2023.1 or newer (tested up to NVDA 2026.3).</li>
-  <li><strong>Memory and checksum safety:</strong> uses <code>PROCESS_VM_READ</code> only. Never writes to game memory, never modifies Stellaris installation files, and preserves <code>checksum_manifest.txt</code>. Fully safe for Ironman, Steam Achievements, and Multiplayer.</li>
-  <li><strong>Strict fog of war:</strong> the Galaxy Atlas, bookmarks, and diplomacy monitor expose only star systems, hyperlanes, celestial bodies, and empires legally known by the player.</li>
+<li>NVDA 2023.1 or newer (tested up to NVDA 2026.3.3).</li>
+<li>Stellaris 4.6.2 (9281) running.</li>
+<li>Recommended Italian mod: Stellaris Traduzione Italiana (Steam Workshop ID 2611194666). Legacy Screen reader friendly UI (2184749828) is not required.</li>
+<li>Checksum safety: uses PROCESS_VM_READ only; fully compatible with Ironman, Steam Achievements, and Multiplayer.</li>
 </ul>
 
-<h2>2. Installation and Recommended Setup</h2>
-<ol>
-  <li>Install <code>stellaris-1.0.0.nvda-addon</code> in NVDA or copy the contents of <code>addon</code> into <code>%APPDATA%\nvda\addons\stellaris</code>.</li>
-  <li>Restart NVDA to activate version 1.0.0.</li>
-  <li><strong>Recommended Italian mod:</strong> enable <em>Stellaris Traduzione Italiana</em> (Steam Workshop ID <code>2611194666</code>). It is also automatically resolved by the Galaxy Atlas lazy localisation loader.</li>
-  <li>The legacy <em>Screen reader friendly UI</em> mod (ID <code>2184749828</code>) is not needed and is fully superseded by StellarisAccess virtualized views.</li>
-</ol>
-
-<h2>3. Full Gameplay Coverage</h2>
+<h2>Installation</h2>
 <ul>
-  <li><strong>Main Menu and Settings:</strong> browse menu entries with Up and Down; navigate settings tabs with Tab and Shift+Tab; adjust sliders and spinners with Left and Right (or Shift / Page Up and Down for steps of 5); press Escape to return.</li>
-  <li><strong>New Game and Custom Empire Creation:</strong> select preset or custom empires and galaxy options, or enter Custom Empire Creation (Create New or Edit). The virtualized view automatically separates the Empire Categories Menu (Portrait, Species Name, Traits, Homeworld, Origin, Ethics and Government, Ruler, Flag, Ship and City Appearance, Advisor Voice, Secondary Species) from Single-Section Editors (Text Fields, Options and Selectors, Summary and Requirements, Editor Actions). Press Numpad Slash for remaining points and validation summary, Enter on text fields to type, Save or Apply and Close to confirm, and Escape to step back.</li>
-  <li><strong>Load Game:</strong> browse saved games with Up and Down and press Enter to select or load.</li>
-  <li><strong>In-Game HUD, Outliner, and Time:</strong> Space pauses or unpauses, Plus and Minus change speed. Alt+T reads time and speed, Alt+R reads resources, Alt+I reads the Empire Budget highlighting deficits first, Alt+A reads active alerts and messages. Alt+O toggles the virtualized Outliner.</li>
-  <li><strong>Galaxy Atlas and Bookmarks:</strong> Alt+G opens the dynamic Galaxy Atlas ordered by jump distance. Enter opens system details with hyperlanes, closed borders, and celestial bodies. Control+Shift+Numpad 1..9 saves a per-campaign bookmark; Control+Numpad 1..9 jumps straight to it; Alt+Shift+B opens bookmark management.</li>
-  <li><strong>Exploration, Fleets, and Orders:</strong> Alt+F opens Gotobox system search. Alt+Q reads selected fleet status and order queue. Control+Shift+Enter performs a right-click at map center to open the Orders context menu.</li>
-  <li><strong>Planets, Internal Market, and Economy:</strong> open any planet from the Outliner to switch tabs (Z, X, C, V, B), build districts/buildings, and review queues. Alt+M opens the Internal Market including automatic monthly trades.</li>
-  <li><strong>Events and Technology:</strong> events preempt the current view with priority announcements; Numpad Slash rereads full text and options. Alt+K opens Technology research.</li>
-  <li><strong>Starbases, Fleet Manager, Expansion, and Combat:</strong> full starbase tabs (Z, X, C, V), Alt+V for Fleet Manager, Alt+P for Expansion Planner and Colonization, Alt+C for live player-only combat monitoring and critical alerts.</li>
-  <li><strong>Government, Council, Leaders, Traditions, Species, Diplomacy, and War:</strong> Alt+U opens the 12-panel Empire and Diplomacy Quick Launcher. Alt+J opens Government and Council directly. Alt+W reads contacted empires, closed borders, and active wars straight from read-only RAM.</li>
+<li>Open stellaris-1.0.3.nvda-addon with NVDA and confirm installation.</li>
+<li>Restart NVDA.</li>
+<li>Launch Stellaris: the add-on activates automatically.</li>
 </ul>
 
-<h2>4. Complete Keyboard Reference</h2>
+<h2>Help and Navigation</h2>
 <ul>
-  <li>Up and Down (or Numpad 8 and 2): previous or next item with wrap-around.</li>
-  <li>Tab and Shift+Tab (or Numpad 9 and 7): next or previous section or category.</li>
-  <li>Page Up and Page Down: jump 5 items or adjust sliders by 5 steps.</li>
-  <li>Left and Right (or Numpad 4 and 6): adjust sliders or selectors (Shift for 5 steps).</li>
-  <li>Enter (or Numpad Enter): activate control or enter text edit mode.</li>
-  <li>Space: activate in menus; pause or unpause in game.</li>
-  <li>Escape: smart close of active sub-panel, editor, or window.</li>
-  <li>Numpad 5: reread current item.</li>
-  <li>Numpad Slash: read active window summary.</li>
-  <li>Numpad Dot: immediate speech silence.</li>
-  <li>Alt+O: Outliner; Alt+G: Galaxy Atlas; Alt+Shift+B: Bookmarks; Alt+M: Market; Alt+I: Empire Budget; Alt+F: Gotobox; Alt+K: Technology; Alt+Q: Fleet Orders; Alt+V: Fleet Manager; Alt+P: Expansion Planner; Alt+C: Combat Status; Alt+U: Empire Launcher; Alt+J: Government and Council; Alt+W: Diplomacy and Wars; Alt+T: Time; Alt+R: Resources; Alt+A: Alerts.</li>
-  <li>NVDA+H, F1, or Alt+H: General Help; Alt+Shift+H: Context Help; Alt+Shift+L: toggle Light/Debug logging; NVDA+Shift+S: status; NVDA+Shift+D: export JSON diagnostics; NVDA+Shift+E: suspend or resume add-on.</li>
+<li>NVDA+H, F1, or Alt+H: General Help catalog by category.</li>
+<li>Alt+Shift+H or NVDA+Shift+H: Context Help for the active screen.</li>
+<li>Up and Down (or Numpad 8 and 2): previous or next item with wrap-around.</li>
+<li>Tab and Shift+Tab (or Numpad 9 and 7): next or previous section.</li>
+<li>Page Up and Page Down: jump 5 items or adjust sliders by 5 steps.</li>
+<li>Left and Right (or Numpad 4 and 6): adjust selectors or sliders (Shift for 5 steps).</li>
+<li>Enter (or Numpad Enter): activate control or enter text edit mode.</li>
+<li>Space: activate in menus; pause or unpause in game.</li>
+<li>Escape: smart close for sub-panels, editors, Outliner, and modal confirmation dialogs (choosing Cancel safely).</li>
+<li>Numpad 5: reread current item. Numpad Slash: read active window summary. Numpad Dot: immediate silence.</li>
 </ul>
 
-<h2>5. DLC, Mod, Checksum, and Multiplayer Compatibility</h2>
+<h2>Key v1.0.3 Features</h2>
 <ul>
-  <li><strong>Verified full coverage:</strong> Stellaris Base 4.6.2 (9281), Utopia (<code>dlc014_utopia</code>), Synthetic Dawn (<code>dlc016_synthetic_dawn</code>), Horizon Signal (<code>dlc013_horizon_signal</code>), Arachnoid Portrait Pack (<code>dlc002_arachnoid</code>).</li>
-  <li><strong>Core compatible expansions:</strong> Federations, Nemesis, Overlord, Galactic Paragons, First Contact, The Machine Age, Astral Planes, Cosmic Storms, Grand Archive, and BioGenesis work through dynamic <code>pdx_oldgui</code> traversal and dedicated views, with graceful generic view fallback for any extra panels.</li>
-  <li><strong>Mods:</strong> <em>Stellaris Traduzione Italiana</em> (<code>2611194666</code>) verified and recommended; <em>Screen reader friendly UI</em> (<code>2184749828</code>) obsolete.</li>
-  <li><strong>Checksum and Multiplayer:</strong> zero game files modified, zero memory writes, Ironman, Achievement, and Multiplayer safe.</li>
+<li>New Game / Galaxy Details: paired interactive spinners (Difficulty, Galaxy Size, Hyperlane Density, AI Empires, Advanced AI, Fallen Empires), labeled checkboxes (Ironman and Random), 9 Galaxy Shapes with selected state, and scroll list buttons.</li>
+<li>Custom Empire Creation: categories menu and single-section editors with CEditBox text fields, validation summary on Numpad Slash, Save and Apply/Close actions.</li>
+<li>Modal Confirmation Popups: automatic Z-order detection across menus and in-game screens, Cancel listed first, Escape declines safely.</li>
+<li>In-Game HUD, Outliner, Economy, and Fleets: localized Italian HUD alerts and notification messages, Alt+O Outliner, Alt+G Galaxy Atlas with strict fog of war, Alt+Shift+B Bookmarks, Alt+T Time, Alt+R Resources, Alt+I Empire Budget, Alt+A Alerts, Alt+M Market and monthly trades, Alt+F Gotobox, Alt+K Technology, Alt+Q Fleet Orders, Alt+V Fleet Manager, Alt+P Expansion Planner, Alt+C Combat Monitor, Control+Shift+Enter Orders Menu.</li>
+<li>Government, Diplomacy, and War: Alt+U 12-panel quick launcher, Alt+J Government and Council, Alt+W read-only diplomacy and active wars monitor.</li>
+<li>Service and Diagnostics: NVDA+Shift+E toggle add-on, NVDA+Shift+S status, NVDA+Shift+D export JSON diagnostics, Alt+Shift+L toggle Light/Debug logging.</li>
 </ul>
 
-<h2>6. Diagnostics and Troubleshooting</h2>
-<ul>
-  <li>If a schema mismatch is announced, confirm your game build is <code>4.6.2 (9281)</code> (Steam Build <code>27144646</code>).</li>
-  <li>To capture a bug report: press Alt+Shift+L to enable Debug logging, reproduce the issue, press NVDA+Shift+D to save a JSON snapshot, then press Alt+Shift+L to return to Light logging.</li>
-</ul>
+<h2>Full Documentation</h2>
+<p>See docs/manuale_utente/README.md (Italian full player manual) and CHANGELOG.md in the repository.</p>
+
+<h2>Authors</h2>
+<p>Luca and Antigravity (reviewed by Codex).</p>
 </body>
 </html>

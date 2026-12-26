@@ -558,13 +558,13 @@ class TestLotto11V10Release(unittest.TestCase):
         it_doc = (_REPO_ROOT / "addon" / "doc" / "it" / "readme.html").read_text(encoding="utf-8")
         en_doc = (_REPO_ROOT / "addon" / "doc" / "en" / "readme.html").read_text(encoding="utf-8")
         readme = (_REPO_ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("1.0.0", it_doc)
+        self.assertIn(ADDON_VERSION, it_doc)
         self.assertIn("Creazione Impero", it_doc)
         self.assertIn("checksum", it_doc.lower())
-        self.assertIn("1.0.0", en_doc)
+        self.assertIn(ADDON_VERSION, en_doc)
         self.assertIn("Custom Empire", en_doc)
         self.assertIn("checksum", en_doc.lower())
-        self.assertIn("1.0.0", readme)
+        self.assertIn(ADDON_VERSION, readme)
 
         router = _REPO_ROOT / "addon" / "appModules" / "stellaris.py"
         self.assertLessEqual(len(router.read_text(encoding="utf-8").splitlines()), 250)

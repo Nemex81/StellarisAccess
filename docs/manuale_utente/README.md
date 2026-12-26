@@ -1,3 +1,127 @@
-# Manuale di StellarisAccess
+# Manuale Giocatore — StellarisAccess v1.0.3 (Beta Giocabile)
 
-La prima versione è in preparazione. I comandi saranno documentati dopo la verifica con tastiera e NVDA.
+Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.0.3`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
+
+---
+
+## 1. Requisiti, Installazione e Sicurezza
+
+- **Screen reader**: NVDA `2023.1` o successivo (collaudato su NVDA `2026.3.3`).
+- **Gioco**: Stellaris `4.6.2 (9281)` in esecuzione.
+- **Mod consigliata**: *Stellaris Traduzione Italiana* (Steam Workshop ID `2611194666`). La vecchia mod *Screen reader friendly UI* (`2184749828`) non e' necessaria ed e' sostituita dalle viste virtualizzate native.
+- **Installazione**: apri `dist\stellaris-1.0.3.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
+- **Sicurezza memoria e checksum**: StellarisAccess legge solo tramite `PROCESS_VM_READ`, non scrive mai nella memoria del gioco, non modifica alcun file nella cartella di installazione di Stellaris (`checksum_manifest.txt` intatto) ed e' pienamente compatibile con **Ironman**, **Obiettivi Steam** e **Multiplayer**.
+- **Nebbia di guerra rigorosa**: Atlante Galattico, segnalibri e monitor diplomatico espongono soltanto sistemi, iperlinee, corpi celesti e imperi legalmente conosciuti dal giocatore.
+
+---
+
+## 2. Aiuto e Guida Vocale in Gioco
+
+- `NVDA+H`, `F1` o `Alt+H`: apre o chiude il catalogo generale dei comandi diviso per categorie.
+- `Alt+Shift+H` o `NVDA+Shift+H`: apre o chiude l'aiuto contestuale filtrato sulla schermata, pannello o finestra modale attiva.
+
+---
+
+## 3. Navigazione Schermate, Sezioni, Cursori e Testo
+
+- `Freccia Su` e `Freccia Giu'` (oppure `Numpad 8` e `Numpad 2`): sposta la selezione alla voce precedente o successiva con ciclo sicuro (`Safe Loop`).
+- `Tab` e `Shift+Tab` (oppure `Numpad 9` e `Numpad 7`): salta alla sezione o categoria successiva o precedente.
+- `Pagina Su` e `Pagina Giu'`: sposta di 5 voci alla volta oppure regola di 5 passi i cursori.
+- `Freccia Sinistra` e `Freccia Destra` (oppure `Numpad 4` e `Numpad 6`): regola i selettori e cursori (tieni premuto `Shift` per passi da 5).
+- `Invio` (oppure `Numpad Invio`): attiva il controllo selezionato, apre una scheda o entra in un campo di testo.
+- `Spazio`: attiva il controllo nei menu; mette o toglie la pausa quando sei in partita.
+- `Escape`: chiusura intelligente. Se e' aperto un popup modale sceglie `Annulla` in sicurezza; se e' aperto un editor o pannello laterale chiude prima il sottopannello; se sei nell'Outliner torna all'HUD senza aprire il menu di pausa.
+- `Numpad 5`: rilegge il controllo corrente.
+- `Numpad diviso`: legge il riepilogo completo della finestra attiva.
+- `Numpad punto`: silenzio vocale immediato.
+
+---
+
+## 4. Menu Principale, Impostazioni, Nuova Partita e Creazione Impero
+
+- **Menu Principale**: scorri `Nuova Partita`, `Carica Partita`, `Impostazioni` ed `Esci` con `Su` e `Giu'`, poi premi `Invio`.
+- **Impostazioni**: usa `Tab` e `Shift+Tab` per cambiare scheda; `Sinistra` e `Destra` per regolare selettori e cursori audio o di gioco; `Invio` o `Spazio` su caselle e campi di testo; `Escape` per tornare indietro.
+- **Nuova Partita / Dettagli Partita e Galassia**:
+  - Sezione `Schede`: `Impostazioni Generali`, `Impostazioni Avanzate`.
+  - Sezione `Impostazioni Partita`: selettori regolabili con `Sinistra` e `Destra` (`Difficolta'`, `Dimensione Galassia`, `Densita' Iperlinee`, `Imperi IA`, `IA Avanzate`, `Imperi Caduti`) e caselle etichettate (`Modalita' Ironman`, `Imperi IA (Casuale)`, `IA Avanzate (Casuale)`, `Imperi Caduti (Casuale)`).
+  - Sezione `Forma Galassia`: 9 pulsanti diretti (`Ellisse`, `Spirale 2/3/4 Bracci`, `Anello`, `Spirale Barrata`, `Primordiale`, `Ruota di Carro`, `A Raggi`), con indicazione `(selezionata)` su quella attiva.
+  - Sezione `Scorrimento Lista`: `Scorri Impostazioni Su` e `Scorri Impostazioni Giu'` per mostrare altri parametri.
+  - Sezione `Impero Selezionato` e `Azioni` (`Indietro`, `Gioca`, `Ripristina Predefinite`).
+  - `Numpad diviso`: legge impero selezionato, parametri principali e forma galassia.
+- **Creazione Impero Personalizzato**:
+  - Dal Menu Categorie Impero accedi ad Aspetto Specie, Nome Specie, Tratti, Pianeta Natale, Origine, Governo ed Etiche, Governante, Bandiera, Aspetto Navi e Citta', Voce Consigliere e Specie Secondaria.
+  - Negli Editor di Singola Sezione i campi `CEditBox` sono separati in `Campi di Testo`; premi `Invio` per digitare, `Numpad diviso` per leggere riepilogo e punti rimanenti, `Applica e Chiudi` o `Salva` per confermare, `Escape` per tornare indietro.
+- **Finestre Modali di Conferma** (esempio: *Torna al Menu Principale* dal menu di pausa):
+  - Intercettate automaticamente sopra qualsiasi schermata.
+  - `Su` e `Giu'` leggono il messaggio e alternano tra `Annulla` (sempre proposto per primo per sicurezza) e `Conferma`.
+  - `Escape` annulla in sicurezza. `Numpad diviso` rilegge titolo, messaggio e opzioni.
+
+---
+
+## 5. HUD in Partita, Outliner, Avvisi e Notifiche
+
+- `Alt+O` o `NVDA+Shift+O`: passa tra HUD di partita e Outliner virtualizzato.
+- `Alt+T` o `NVDA+Shift+T`: legge data corrente, stato di pausa e velocita'.
+- `Alt+R` o `NVDA+Shift+R`: legge tutte le risorse principali con i saldi mensili.
+- `Alt+I` o `NVDA+Shift+I`: legge il Bilancio Imperiale evidenziando subito eventuali deficit.
+- `Alt+A` o `NVDA+Shift+A`: legge avvisi attivi (`Ricerca Fisica`, `Ricerca Sociologica`, `Ricerca Ingegneristica`, ecc.) e notifiche tradotte in italiano.
+- `Piu'` e `Meno`: aumenta o riduce la velocita' di gioco.
+- `Spazio`: mette o toglie la pausa in partita.
+
+---
+
+## 6. Atlante Galattico Dinamico e Segnalibri
+
+- `Alt+G` o `NVDA+Shift+G`: apre o chiude l'Atlante Galattico Dinamico con i sistemi conosciuti ordinati per distanza in salti.
+- `Invio` su un sistema: apre il dettaglio con iperlinee, permessi di transito, confini chiusi e corpi celesti localizzati in italiano.
+- `Invio` su un'iperlinea conosciuta: si sposta direttamente al sistema collegato restando nell'Atlante.
+- `Alt+Shift+B` o `NVDA+Shift+B`: apre o chiude i Segnalibri Galattici persistenti della partita corrente.
+- `Control+Shift+Numpad` da `1` a `9`: salva il sistema attivo o selezionato nello slot corrispondente.
+- `Control+Numpad` da `1` a `9`: apre direttamente nell'Atlante il sistema salvato nello slot.
+
+---
+
+## 7. Esplorazione, Flotte, Basi Stellari e Combattimento
+
+- `Alt+F` o `NVDA+Shift+F`: apre o chiude la Ricerca Rapida Sistemi (`gotobox`).
+- `Alt+Q` o `NVDA+Shift+Q`: legge stato e coda ordini della flotta o nave selezionata.
+- `Control+Shift+Invio`: esegue clic destro al centro della mappa per aprire il Menu Ordini sul sistema centrato.
+- `Alt+V` o `NVDA+Shift+V`: apre o chiude il Gestore Flotte (usa `Sinistra` e `Destra` per regolare la composizione navi).
+- `Alt+P` o `NVDA+Shift+P`: apre o chiude il Pianificatore Espansione e Colonizzazione.
+- `Alt+C` o `NVDA+Shift+C`: legge stato dei combattimenti attivi e posizione delle flotte del tuo impero.
+- Nelle **Basi Stellari** usa le schede `Z`, `X`, `C`, `V` per moduli, difese, costruttore e cantiere.
+
+---
+
+## 8. Pianeti, Mercato Interno, Eventi e Ricerca Scientifica
+
+- **Scheda Pianeta** (aperta dall'Outliner): usa le schede `Z`, `X`, `C`, `V`, `B`, costruisci distretti ed edifici, gestisci la coda di costruzione e apri `Decisioni`. `Escape` chiude prima i pannelli laterali.
+- `Alt+M` o `NVDA+Shift+M`: apre o chiude il Mercato Interno (ordini immediati e scambi mensili automatici).
+- `Alt+K` o `NVDA+Shift+K`: apre o chiude la Ricerca Scientifica (Fisica, Sociologia, Ingegneria).
+- **Eventi**: interrompono automaticamente la vista corrente con annuncio prioritario; `Numpad diviso` rilegge titolo, testo e scelte disponibili.
+
+---
+
+## 9. Governo, Leader, Tradizioni, Diplomazia e Guerra
+
+- `Alt+U` o `NVDA+Shift+U`: apre o chiude il Menu Rapido Impero e Diplomazia con tutte le 12 schermate laterali.
+- `Alt+J` o `NVDA+Shift+J`: apre o chiude Governo e Consiglio (agende, editti, politiche, fazioni, rapporto situazioni, colonie e settori).
+- `Alt+W` o `NVDA+Shift+W`: legge contatti diplomatici conosciuti, confini chiusi e guerre attive direttamente dalla memoria read-only.
+
+---
+
+## 10. Compatibilita' DLC, Mod e Checksum
+
+- **Copertura completa verificata**: Stellaris Base `4.6.2 (9281)`, Utopia (`dlc014_utopia`), Synthetic Dawn (`dlc016_synthetic_dawn`), Horizon Signal (`dlc013_horizon_signal`), Arachnoid Portrait Pack (`dlc002_arachnoid`).
+- **Espansioni compatibili dinamicamente**: Federations, Nemesis, Overlord, Galactic Paragons, First Contact, The Machine Age, Astral Planes, Cosmic Storms, Grand Archive e BioGenesis.
+- **Mod**: *Stellaris Traduzione Italiana* (`2611194666`) consigliata e verificata.
+
+---
+
+## 11. Servizio, Diagnostica e Risoluzione Problemi
+
+- `NVDA+Shift+E`: sospende o riattiva temporaneamente StellarisAccess.
+- `NVDA+Shift+S`: annuncia versione, stato del lettore, livello log e finestra attiva.
+- `Alt+Shift+L` o `NVDA+Shift+L`: alterna il livello di log runtime tra **Leggero** standard e **Debug** completo.
+- `NVDA+Shift+D`: esporta una segnalazione diagnostica JSON completa (in `%LOCALAPPDATA%\StellarisAccess\diagnostics`).
+- **Procedura consigliata per segnalare un problema**: attiva il livello Debug con `Alt+Shift+L`, riproduci il passaggio, premi `NVDA+Shift+D` per salvare lo snapshot e torna subito al livello Leggero con `Alt+Shift+L`.
