@@ -111,9 +111,11 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "game_setup": (
         "Nuova Partita",
         (
-            ("Tab e Shift Tab", "Spostati tra elenco imperi, dettagli partita e pulsanti azione."),
-            ("Su e Giù", "Scorri gli imperi disponibili o le opzioni della galassia."),
-            ("Invio", "Seleziona l'impero corrente, entra in Creazione Impero Personalizzato (Crea Nuovo o Modifica) o avvia la partita."),
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta tra Schede, Impostazioni Partita, Forma Galassia, Scorrimento Lista, Impero Selezionato e Azioni."),
+            ("Su e Giù o Numpad 8 e 2", "Scorri le impostazioni, gli imperi disponibili o le forme galassia."),
+            ("Sinistra e Destra o Numpad 4 e 6", "Modifica direttamente i valori dei selettori di partita e galassia."),
+            ("Invio", "Attiva schede, caselle (come Ironman o Casuale), forme galassia, Scorrimento Lista, Creazione Impero oppure Gioca."),
+            ("Numpad diviso", "Legge riepilogo impero, impostazioni principali e forma galassia selezionata."),
             ("Escape", "Torna alla schermata precedente o al menu principale."),
         ),
     ),

@@ -33,6 +33,7 @@ from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
 from .views.combat_view import format_combat_summary
 from .views.empire_creation_view import format_empire_creation_summary
+from .views.game_setup_view import format_game_setup_summary
 from .views.diplomacy_view import format_diplomacy_summary
 from .views.event_view import format_event_announcement, format_event_full_text
 from .views.expansion_planner_view import (
@@ -2003,6 +2004,9 @@ class AccessibilityController:
             return
         if view.view_id == "empire_creation":
             self._speech.say(format_empire_creation_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "game_setup":
+            self._speech.say(format_game_setup_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         if view.view_id in (
             "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",

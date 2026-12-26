@@ -39,6 +39,8 @@ from stellaris_core.views.empire_creation_view import (
     format_empire_creation_summary,
     is_empire_creation_window,
 )
+from stellaris_core.views.game_setup_view import format_game_setup_summary
+from stellaris_core.views.models import VirtualItemKind
 from stellaris_core.views.popup_dialog_view import (
     build_popup_dialog_view,
     format_popup_dialog_summary,
@@ -407,6 +409,89 @@ class TestLotto11V10Release(unittest.TestCase):
         after = mem.read_calls
         self.assertEqual(mid - before, 4)
         self.assertEqual(after - mid, 1)
+
+    def test_game_setup_galaxy_settings_pairing(self) -> None:
+        win = WindowSnapshot(
+            name="game_setup",
+            template_name="interface/game_setup/main.gui",
+            address=0x9100,
+            source="game_setup",
+            visible=True,
+            enabled=True,
+            active=True,
+            z_index=189,
+            widgets=(
+                _w("btn_94", WidgetKind.BUTTON, "Impostazioni Generali", x=720, y=87),
+                _w("btn_95", WidgetKind.BUTTON, "Impostazioni Avanzate", x=910, y=87),
+                _w("btn_2", WidgetKind.BUTTON, "Gioca", x=1119, y=684),
+                _w("btn_185", WidgetKind.BUTTON, "Indietro", x=162, y=684),
+                _w("txt_59", WidgetKind.TEXT, "Dettagli Partita", x=205, y=34),
+                _w("txt_67", WidgetKind.TEXT, "Nazioni Unite della Terra", x=154, y=387),
+                _w("txt_102", WidgetKind.TEXT, "Difficoltà", x=748, y=170),
+                _w("txt_104", WidgetKind.TEXT, "Guardiamarina", x=1048, y=172),
+                _w("btn_106", WidgetKind.BUTTON, "", x=952, y=172),
+                _w("btn_105", WidgetKind.BUTTON, "", x=1232, y=172),
+                _w("txt_108", WidgetKind.TEXT, "Modalità Ironman", x=748, y=211),
+                _w("chk_110", WidgetKind.CHECKBOX, "", x=956, y=214, checked=False),
+                _w("txt_111", WidgetKind.TEXT, "Disattivato", x=1048, y=214),
+                _w("txt_116", WidgetKind.TEXT, "Dimensione Galassia", x=748, y=299),
+                _w("txt_118", WidgetKind.TEXT, "Media (600 Stelle)", x=1048, y=302),
+                _w("btn_119", WidgetKind.BUTTON, "", x=1232, y=302),
+                _w("btn_120", WidgetKind.BUTTON, "", x=952, y=302),
+                _w("btn_24", WidgetKind.BUTTON, "", x=1193, y=288),
+                _w("btn_26", WidgetKind.BUTTON, "", x=1243, y=288),
+                _w("txt_123", WidgetKind.TEXT, "Ellisse", x=705, y=365),
+                _w("btn_122", WidgetKind.BUTTON, "", x=705, y=388, enabled=False),
+                _w("txt_125", WidgetKind.TEXT, "Spirale (2 Bracci)", x=825, y=365),
+                _w("btn_124", WidgetKind.BUTTON, "", x=825, y=388, enabled=True),
+                _w("txt_153", WidgetKind.TEXT, "Imperi IA", x=748, y=649),
+                _w("chk_154", WidgetKind.CHECKBOX, "", x=865, y=652, checked=False),
+                _w("txt_155", WidgetKind.TEXT, "9", x=670, y=648),
+                _w("btn_159", WidgetKind.BUTTON, "", x=952, y=652),
+                _w("btn_158", WidgetKind.BUTTON, "", x=1232, y=652),
+                _w("btn_181", WidgetKind.BUTTON, "", x=1258, y=102),
+                _w("btn_182", WidgetKind.BUTTON, "", x=1258, y=634),
+                _w("txt_junk", WidgetKind.TEXT, "Scorciatoia: return|1", x=1329, y=637),
+            ),
+        )
+        view = build_virtual_view(_snap(win))
+        assert view is not None
+        self.assertEqual(view.view_id, "game_setup")
+        self.assertEqual(view.subtitle, "Dettagli Partita e Galassia")
+        labels = [i.label for i in view.items]
+        self.assertFalse(any(lbl.startswith("chk_") for lbl in labels), f"Raw chk label leaked: {labels}")
+        self.assertFalse(any("scorciatoia" in lbl.lower() for lbl in labels))
+
+        diff = next(i for i in view.items if i.label == "Difficoltà")
+        self.assertEqual(diff.kind, VirtualItemKind.SPIN_OPTION)
+        self.assertEqual(diff.value, "Guardiamarina")
+        self.assertTrue(diff.prev_enabled and diff.next_enabled)
+        self.assertEqual(diff.prev_point.x, 952)
+        self.assertEqual(diff.next_point.x, 1232)
+
+        ironman = next(i for i in view.items if i.label == "Modalità Ironman")
+        self.assertEqual(ironman.kind, VirtualItemKind.CHECKBOX)
+        self.assertEqual(ironman.value, "Disattivato")
+
+        ai_spin = next(i for i in view.items if i.label == "Imperi IA")
+        self.assertEqual(ai_spin.kind, VirtualItemKind.SPIN_OPTION)
+        self.assertEqual(ai_spin.value, "9")
+        ai_rnd = next(i for i in view.items if i.label == "Imperi IA (Casuale)")
+        self.assertEqual(ai_rnd.kind, VirtualItemKind.CHECKBOX)
+
+        dim = next(i for i in view.items if i.label == "Dimensione Galassia")
+        self.assertEqual(dim.kind, VirtualItemKind.SPIN_OPTION)
+        self.assertEqual(dim.value, "Media (600 Stelle)")
+
+        ell = next(i for i in view.items if i.item_id == "gs:shape:ellisse")
+        self.assertEqual(ell.section, "Forma Galassia")
+        self.assertTrue(ell.checked)
+        self.assertIn("selezionata", ell.label.lower())
+        self.assertIn("Scorri Impostazioni Su", labels)
+        self.assertIn("Scorri Impostazioni Giù", labels)
+        summary = format_game_setup_summary(view)
+        self.assertIn("Nazioni Unite della Terra", summary)
+        self.assertIn("Ellisse", summary)
 
     def test_popup_dialog_view_and_escape_decline(self) -> None:
         win = WindowSnapshot(
