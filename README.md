@@ -1,8 +1,8 @@
-# StellarisAccess v1.5.1 (Hotfix Clic Destro Ordini + Scoperte, Modularizzazione e Corpi Celesti)
+# StellarisAccess v1.5.2 (Hotfix Chiusura Escape Menu Ordini + Clic Destro Ordini + Corpi Celesti)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
 
-## Copertura v1.5.1
+## Copertura v1.5.2
 
 - Menu Principale, Impostazioni con regolazione cursori e selettori, Carica Partita, **Menu di Pausa** e **finestre modali di conferma** (`popup_dialog_view.py` con `Annulla` sicuro e supporto `Escape`).
 - **Nuova Partita / Dettagli Partita e Galassia** con righe accoppiate (`Difficolta'`, `Dimensione Galassia`, `Densita' Iperlinee`, `Imperi IA`, `IA Avanzate`, `Imperi Caduti`, caselle `Ironman` e `Casuale`, 9 forme galassia, `Scorri Impostazioni Su/Giu'`).
@@ -41,7 +41,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.5.1`: **145/145 test superati**.
+Stato verificato su `v1.5.2`: **146/146 test superati**.
 
 ## Autori
 

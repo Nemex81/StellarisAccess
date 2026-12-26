@@ -693,7 +693,7 @@ class AccessibilityController:
                     self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
                     return
             self._emit_post_action_feedback(kind, item_id, before_val)
-        elif before_view_id == "context_orders":
+        elif before_view_id == "context_orders" and kind != "go_back":
             fv = self._find_fleet_view(self._last_snapshot)
             if fv is not None:
                 self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
@@ -1086,6 +1086,42 @@ class AccessibilityController:
                 )
             else:
                 self._speech.say("Chiuso Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return True
+        if view.view_id == "context_orders":
+            vp = self._last_snapshot.viewport if self._last_snapshot is not None else None
+            vp_w = int(vp.logical_width or vp.viewport_width) if vp is not None else 1280
+            vp_h = int(vp.logical_height or vp.viewport_height) if vp is not None else 720
+            if vp_w <= 0:
+                vp_w = 1280
+            if vp_h <= 0:
+                vp_h = 720
+            cx = max(72, min(vp_w - 32, int(round(vp_w * 0.22))))
+            cy = max(64, min(vp_h - 36, int(round(vp_h * 0.90))))
+            if any(
+                it.target_point is not None
+                and abs(it.target_point.x - cx) < 80
+                and abs(it.target_point.y - cy) < 80
+                for it in view.items
+            ):
+                cx = max(72, min(vp_w - 32, int(round(vp_w * 0.72))))
+            ok, reason = self._executor.click_client(cx, cy)
+            self._telemetry.record_command(
+                "go_back",
+                view_id="context_orders",
+                detail=f"dismiss_pt=({cx},{cy}) ok={ok} reason={reason}",
+            )
+            if not ok:
+                self._speech.say(
+                    f"Impossibile chiudere Menu Ordini: {reason}.",
+                    priority=SpeechPriority.USER_ACTION,
+                )
+                return True
+            if reason == "dispatched_async":
+                self._pending_action_kind = "go_back"
+                self._pending_item_id = ""
+                self._pending_before_val = ""
+                return True
+            self.poll_once()
             return True
         _smart_close_map: dict[str, tuple[str, ...]] = {
             "starbase_view": ("starbase:side:close", "starbase:action:close"),

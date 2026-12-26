@@ -356,6 +356,40 @@ class TestSystemBodiesTargeting(unittest.TestCase):
         ctrl.toggle_system_bodies_view()
         self.assertIn("Premi E per entrare nella vista sistema", sink.spoken[-1])
 
+    def test_escape_closes_context_orders_via_safe_outside_click(self) -> None:
+        class _CtxProvider:
+            def __init__(self, btn_x: float, btn_y: float) -> None:
+                btn = _node(
+                    "order_btn",
+                    WidgetKind.BUTTON,
+                    "Entra nell'Orbita",
+                    path="context_orders/order_btn",
+                    x=btn_x,
+                    y=btn_y,
+                    w=120.0,
+                    h=28.0,
+                )
+                win = WindowSnapshot("context_orders", "interface/context_orders.gui", 0x3000, "context_orders", True, True, True, 50, (btn,))
+                vp = ViewportInfo(1280, 720, 1.0, 1.0, 1280, 720, 0, 0)
+                self._snap = ProbeSnapshot(ProviderStatus.READY, "ok", 1.0, 100, "4.6.2", "context_orders", 0, vp, (win,), 1.0)
+
+            def read_snapshot(self) -> ProbeSnapshot:
+                return self._snap
+
+        # Normal case: clicks (282, 648)
+        ex1 = _Exec()
+        ctrl1 = AccessibilityController(provider=_CtxProvider(699, 464), executor=ex1, speech=SpeechPipeline(sink=_Sink()))
+        ctrl1.poll_once()
+        self.assertTrue(ctrl1.go_back())
+        self.assertEqual(ex1.clicks, [(282, 648)])
+
+        # Collision case: an order sits near (282, 648) -> shifts to (922, 648)
+        ex2 = _Exec()
+        ctrl2 = AccessibilityController(provider=_CtxProvider(240, 635), executor=ex2, speech=SpeechPipeline(sink=_Sink()))
+        ctrl2.poll_once()
+        self.assertTrue(ctrl2.go_back())
+        self.assertEqual(ex2.clicks, [(922, 648)])
+
     def test_order_without_selected_fleet_announces_guidance(self) -> None:
         sink = _Sink()
         ex = _Exec()

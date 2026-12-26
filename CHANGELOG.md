@@ -3,6 +3,11 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.5.2] — 2026-12-26 (Hotfix Chiusura Escape di Menu Ordini)
+
+### Corretto
+- **Chiusura `Escape` su `context_orders`**: verificato dal vivo su Stellaris `4.6.2 (PID 25604)` che `VK_ESCAPE` non chiude il Menu Ordini contestuale, mentre un clic sinistro in zona morta sicura (`(282, 648)` su `1280x720`, con spostamento automatico a `0.72*w` se una voce d'ordine e' entro `80 px`) chiude subito `context_orders` preservando la flotta selezionata (`fleet_view`).
+
 ## [1.5.1] — 2026-12-26 (Hotfix Clic Destro Ordini su Corpi e Mappa)
 
 ### Corretto
