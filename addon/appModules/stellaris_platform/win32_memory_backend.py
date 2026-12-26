@@ -220,6 +220,8 @@ def _setup_win32() -> tuple[Any, Any, Any]:
     u32.GetWindowRect.restype = wt.BOOL
     u32.GetCursorPos.argtypes = [ctypes.POINTER(wt.POINT)]
     u32.GetCursorPos.restype = wt.BOOL
+    u32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+    u32.GetAsyncKeyState.restype = wt.SHORT
     u32.ClientToScreen.argtypes = [wt.HWND, ctypes.POINTER(wt.POINT)]
     u32.ClientToScreen.restype = wt.BOOL
     u32.SetForegroundWindow.argtypes = [wt.HWND]
@@ -506,7 +508,7 @@ def send_single_right_click(
     expected_pid: int | None = None,
     *,
     source_viewport: tuple[int, int] | None = None,
-    hover_delay_s: float = 0.060,
+    hover_delay_s: float = 0.080,
     hold_delay_s: float = 0.065,
     post_delay_s: float = 0.080,
 ) -> tuple[bool, str]:
@@ -554,12 +556,13 @@ def send_single_right_click(
     if not _U32.SetCursorPos(screen_x, screen_y):
         return (False, "set_cursor_pos_failed")
 
+    ax, ay, abs_flag = _to_virtual_abs(screen_x, screen_y)
+    _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_MOVE)
     lparam = ((phys_y & 0xFFFF) << 16) | (phys_x & 0xFFFF)
     _U32.PostMessageW(hwnd, WM_MOUSEMOVE, 0, lparam)
     if hover_delay_s > 0:
         time.sleep(hover_delay_s)
 
-    ax, ay, abs_flag = _to_virtual_abs(screen_x, screen_y)
     sent_down = _send_mouse_input(ax, ay, abs_flag, MOUSEEVENTF_RIGHTDOWN)
     if hold_delay_s > 0:
         time.sleep(hold_delay_s)

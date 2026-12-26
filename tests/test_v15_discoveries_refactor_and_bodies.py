@@ -118,13 +118,24 @@ class _Exec:
 
 
 class _BodyProvider:
-    def __init__(self, in_sys: bool, sys_name: str, icons: tuple[SystemBodyMapIcon, ...]) -> None:
+    def __init__(
+        self,
+        in_sys: bool,
+        sys_name: str,
+        icons: tuple[SystemBodyMapIcon, ...],
+        *,
+        with_fleet: bool = True,
+    ) -> None:
         self._in_sys = in_sys
         self._sys_name = sys_name
         self._icons = icons
-        win = WindowSnapshot("maingui", "interface/main.gui", 0x1000, "maingui", True, True, True, 10, ())
+        wins = [WindowSnapshot("maingui", "interface/main.gui", 0x1000, "maingui", True, True, True, 10, ())]
+        if with_fleet:
+            wins.append(
+                WindowSnapshot("fleet_view", "interface/fleet_view.gui", 0x2000, "fleet_view", True, True, False, 20, ())
+            )
         vp = ViewportInfo(1280, 720, 1.0, 1.0, 1280, 720, 0, 0)
-        self._snap = ProbeSnapshot(ProviderStatus.READY, "ok", 1.0, 100, "4.6.2", "maingui", 0, vp, (win,), 1.0)
+        self._snap = ProbeSnapshot(ProviderStatus.READY, "ok", 1.0, 100, "4.6.2", "maingui", 0, vp, tuple(wins), 1.0)
 
     def read_snapshot(self) -> ProbeSnapshot:
         return self._snap
@@ -279,8 +290,11 @@ class TestModularizationAndPurity(unittest.TestCase):
                                         gestures.append(str(elt.value).lower())
         self.assertIn("kb:alt+b", gestures)
         self.assertIn("kb:nvda+alt+b", gestures)
+        self.assertIn("kb:alt+shift+enter", gestures)
+        self.assertIn("kb:alt+shift+numpadenter", gestures)
         self.assertEqual(len(gestures), len(set(gestures)), f"Duplicate gestures: {gestures}")
         self.assertIn("Alt B", format_global_help_text())
+        self.assertIn("Alt Shift Invio", format_global_help_text())
 
 
 class TestSystemBodiesTargeting(unittest.TestCase):
@@ -341,6 +355,48 @@ class TestSystemBodiesTargeting(unittest.TestCase):
         ctrl.poll_once()
         ctrl.toggle_system_bodies_view()
         self.assertIn("Premi E per entrare nella vista sistema", sink.spoken[-1])
+
+    def test_order_without_selected_fleet_announces_guidance(self) -> None:
+        sink = _Sink()
+        ex = _Exec()
+        ctrl = AccessibilityController(
+            provider=_BodyProvider(True, "Sole", self._sample_icons(), with_fleet=False),
+            executor=ex,
+            speech=SpeechPipeline(sink=sink),
+        )
+        ctrl.poll_once()
+        ctrl.toggle_system_bodies_view()
+        while ctrl.navigation.current_item() and ctrl.navigation.current_item().label != "Marte":
+            ctrl.navigate_next()
+        ctrl.issue_map_center_order()
+        self.assertEqual(ex.rclicks, [])
+        self.assertIn("Nessuna flotta o nave selezionata", sink.spoken[-1])
+
+    def test_send_single_right_click_emits_mouse_move_before_buttons(self) -> None:
+        from unittest import mock
+        from stellaris_platform import win32_memory_backend as wmb
+
+        flags_seen: list[int] = []
+
+        def _capture(_ax, _ay, _abs, flag):
+            flags_seen.append(flag)
+            return 1
+
+        with mock.patch.object(wmb._U32, "IsWindow", return_value=True), \
+             mock.patch.object(wmb._U32, "IsWindowVisible", return_value=True), \
+             mock.patch.object(wmb, "get_client_rect_size", return_value=(1280, 720)), \
+             mock.patch.object(wmb, "_focus_window_strict", return_value=True), \
+             mock.patch.object(wmb, "get_client_origin_screen", return_value=(0, 0)), \
+             mock.patch.object(wmb._U32, "SetCursorPos", return_value=True), \
+             mock.patch.object(wmb._U32, "PostMessageW", return_value=True), \
+             mock.patch.object(wmb, "_send_mouse_input", side_effect=_capture), \
+             mock.patch.object(wmb.time, "sleep"):
+            ok, _ = wmb.send_single_right_click(42, 699, 464)
+            self.assertTrue(ok)
+        self.assertEqual(
+            flags_seen,
+            [wmb.MOUSEEVENTF_MOVE, wmb.MOUSEEVENTF_RIGHTDOWN, wmb.MOUSEEVENTF_RIGHTUP],
+        )
 
     def test_select_and_right_click_single_body_and_atlas_body_jump(self) -> None:
         sink = _Sink()

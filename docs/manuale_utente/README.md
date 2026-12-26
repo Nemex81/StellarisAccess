@@ -1,6 +1,6 @@
-# Manuale Giocatore — StellarisAccess v1.5.0
+# Manuale Giocatore — StellarisAccess v1.5.1
 
-Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.5.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
+Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.5.1`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
 
 ---
 
@@ -9,7 +9,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - **Screen reader**: NVDA `2023.1` o successivo (collaudato su NVDA `2026.3.3`).
 - **Gioco**: Stellaris `4.6.2 (9281)` in esecuzione.
 - **Mod consigliata**: *Stellaris Traduzione Italiana* (Steam Workshop ID `2611194666`). La vecchia mod *Screen reader friendly UI* (`2184749828`) non e' necessaria ed e' sostituita dalle viste virtualizzate native.
-- **Installazione**: apri `dist\stellaris-1.5.0.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
+- **Installazione**: apri `dist\stellaris-1.5.1.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
 - **Sicurezza memoria e checksum**: StellarisAccess legge solo tramite `PROCESS_VM_READ`, non scrive mai nella memoria del gioco, non modifica alcun file nella cartella di installazione di Stellaris (`checksum_manifest.txt` intatto) ed e' pienamente compatibile con **Ironman**, **Obiettivi Steam** e **Multiplayer**.
 - **Nebbia di guerra rigorosa**: Atlante Galattico, segnalibri e monitor diplomatico espongono soltanto sistemi, iperlinee, corpi celesti e imperi legalmente conosciuti dal giocatore.
 
@@ -78,7 +78,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 ## 6. Atlante Galattico Dinamico e Segnalibri
 
 - `Alt+G` o `NVDA+Shift+G`: apre o chiude l'Atlante Galattico Dinamico con i sistemi conosciuti ordinati per distanza in salti.
-- `Alt+B` o `NVDA+Alt+B`: apre o chiude **Corpi Celesti del Sistema** nella vista sistema attiva. Mostra corpi inquadrati con depositi `(sfruttato)` o `(non sfruttato)`, anomalie, siti archeologici e progetti speciali: `Invio` seleziona direttamente il singolo corpo celeste, `Control+Shift+Invio` apre il Menu Ordini direttamente su quel corpo.
+- `Alt+B` o `NVDA+Alt+B`: apre o chiude **Corpi Celesti del Sistema** nella vista sistema attiva. Mostra corpi inquadrati con depositi `(sfruttato)` o `(non sfruttato)`, anomalie, siti archeologici e progetti speciali: `Invio` seleziona direttamente il singolo corpo celeste, `Alt+Shift+Invio` (alias `Control+Shift+Invio`) apre il Menu Ordini direttamente su quel corpo (richiede una flotta selezionata).
 - `Invio` su un sistema: apre il dettaglio con iperlinee, permessi di transito, confini chiusi e corpi celesti localizzati in italiano.
 - `Invio` su un'iperlinea conosciuta: si sposta direttamente al sistema collegato restando nell'Atlante.
 - `Alt+Shift+B` o `NVDA+Shift+B`: apre o chiude i Segnalibri Galattici persistenti della partita corrente.

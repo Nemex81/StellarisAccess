@@ -3,6 +3,14 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.5.1] — 2026-12-26 (Hotfix Clic Destro Ordini su Corpi e Mappa)
+
+### Corretto
+- **Bug `send_single_right_click()`**: ora invia `_send_mouse_input(..., MOUSEEVENTF_MOVE)` subito dopo `SetCursorPos` prima di `RIGHTDOWN`/`RIGHTUP` (in precedenza Clausewitz eseguiva il clic destro sul punto parcheggiato precedente). Verificato dal vivo con `UNS Colorado` su `Terra (699, 464)`: apre regolarmente `context_orders` (`"Entra nell'Orbita"`).
+- **Rilascio modificatori in `right_click_client()`**: attende fino a `0.35s` il rilascio di `Ctrl`, `Shift` e `Alt` via `GetAsyncKeyState` prima di inviare il clic destro in modalita' asincrona (come in `CK3Access`).
+- **Nuova combinazione principale `Alt+Shift+Invio` (e `Alt+Shift+Numpad Invio`)**: evita il taglio della voce di NVDA causato dal tasto `Control`; `Control+Shift+Invio` resta disponibile come alias retrocompatibile.
+- **Guardia fail-operational in `issue_map_center_order()`**: se nessuna flotta o nave e' selezionata, avvisa subito di selezionarne prima una dall'Outliner (`Alt+O`); se il clic destro su un corpo non apre `context_orders`, rilegge automaticamente la coda ordini della flotta.
+
 ## [1.5.0] — 2026-12-26 (Scoperte, Modularizzazione Controller e Corpi Celesti)
 
 ### Aggiunto

@@ -201,7 +201,7 @@ class AppModule(appModuleHandler.AppModule):
     def script_readDiplomacyWar(self, g) -> None: self._handle_or_pass(g, self._controller.read_diplomacy_war_status, respect_edit=False)
     @script(gestures=["kb:alt+q", "kb:NVDA+shift+q"], description="Legge stato e coda ordini flotta selezionata")
     def script_readFleetOrders(self, g) -> None: self._handle_or_pass(g, self._controller.read_fleet_orders, respect_edit=False)
-    @script(gestures=["kb:control+shift+enter", "kb:control+shift+numpadEnter"], description="Clic destro al centro mappa")
+    @script(gestures=["kb:alt+shift+enter", "kb:alt+shift+numpadEnter", "kb:control+shift+enter", "kb:control+shift+numpadEnter"], description="Apre Menu Ordini su corpo celeste o centro mappa")
     def script_mapCenterOrder(self, g) -> None: self._handle_or_pass(g, self._controller.issue_map_center_order, respect_edit=False)
     @script(gesture="kb:escape", description="Chiude aiuto, Outliner o finestra secondaria con Escape")
     def script_goBack(self, g) -> None:

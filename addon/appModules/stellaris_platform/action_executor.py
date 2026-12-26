@@ -35,6 +35,9 @@ from .win32_memory_backend import (
     send_single_right_click,
 )
 
+VK_SHIFT = 0x10
+VK_CONTROL = 0x11
+VK_MENU = 0x12
 VK_ESCAPE = 0x1B
 VK_F = 0x46
 KEYEVENTF_UNICODE = 0x0004
@@ -74,6 +77,16 @@ class Win32ActionExecutor:
         with self._seq_lock:
             self._motion_seq += 1
             return self._motion_seq
+
+    def _wait_modifiers_release(self, max_wait_s: float = 0.35) -> None:
+        if not self._async_mode:
+            return
+        deadline = time.monotonic() + max_wait_s
+        vk_codes = (VK_SHIFT, VK_CONTROL, VK_MENU)
+        while time.monotonic() < deadline:
+            if not any((int(_U32.GetAsyncKeyState(vk)) & 0x8000) != 0 for vk in vk_codes):
+                return
+            time.sleep(0.015)
 
     @staticmethod
     def compute_inclient_park_point(
@@ -343,6 +356,7 @@ class Win32ActionExecutor:
             with self._lock:
                 if self._closed:
                     return
+                self._wait_modifiers_release()
                 time.sleep(0.03)
                 if self._closed:
                     return

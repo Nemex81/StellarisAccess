@@ -1,15 +1,15 @@
-# StellarisAccess v1.5.0 (Scoperte, Modularizzazione e Corpi Celesti)
+# StellarisAccess v1.5.1 (Hotfix Clic Destro Ordini + Scoperte, Modularizzazione e Corpi Celesti)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
 
-## Copertura v1.5.0
+## Copertura v1.5.1
 
 - Menu Principale, Impostazioni con regolazione cursori e selettori, Carica Partita, **Menu di Pausa** e **finestre modali di conferma** (`popup_dialog_view.py` con `Annulla` sicuro e supporto `Escape`).
 - **Nuova Partita / Dettagli Partita e Galassia** con righe accoppiate (`Difficolta'`, `Dimensione Galassia`, `Densita' Iperlinee`, `Imperi IA`, `IA Avanzate`, `Imperi Caduti`, caselle `Ironman` e `Casuale`, 9 forme galassia, `Scorri Impostazioni Su/Giu'`).
 - **Creazione Impero Personalizzato** (`customize_species` e sotto-editor con `CEditBox`, tratti, origine, governo, etiche, bandiera, consigliere, riepilogo e validazione).
 - HUD di partita, tempo, velocita', risorse, **Bilancio Imperiale** (`Alt+I`), avvisi e notifiche HUD localizzati in italiano (`alerticon` `GFX_alert_*` e chiavi messaggio), e **Outliner** virtualizzato (`Alt+O`).
 - **Atlante Galattico Dinamico** (`Alt+G`) con rispetto assoluto della nebbia di guerra, iperlinee, confini chiusi, corpi celesti interattivi, ricerca rapida (`Alt+F`) e segnalibri persistenti per partita (`Alt+Shift+B`, `Control+Shift+Numpad 1..9`, `Control+Numpad 1..9`).
-- **Corpi Celesti del Sistema** (`Alt+B` / `NVDA+Alt+B`): puntamento e selezione diretta del singolo pianeta, stella o asteroide nella vista sistema con depositi sfruttati/non sfruttati, anomalie e ordini `Control+Shift+Invio`.
+- **Corpi Celesti del Sistema** (`Alt+B` / `NVDA+Alt+B`): puntamento e selezione diretta del singolo pianeta, stella o asteroide nella vista sistema con depositi sfruttati/non sfruttati, anomalie e ordini `Alt+Shift+Invio` (alias `Control+Shift+Invio`).
 - **Scoperte e Reliquie dedicata** (`discoveries_view.py`): schede deduplicate `Z/X/C/V`, riepilogo, azioni manufatti, azioni astrali, collezione, vivario e chiusura sicura clampata nel viewport.
 - Flotte, ordini (`Alt+Q`), menu ordini contestuale (`Control+Shift+Invio`), Gestore Flotte (`Alt+V`), Pianificatore Espansione e Colonizzazione (`Alt+P`), Basi Stellari e Cantieri (`Z/X/C/V`), monitor combattimenti (`Alt+C`).
 - Eventi prioritari, Ricerca Scientifica (`Alt+K`), Scheda Pianeta (`CGridBox`), Mercato Interno e Scambi Mensili Automatici (`Alt+M`).
@@ -41,7 +41,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.5.0`: **143/143 test superati**.
+Stato verificato su `v1.5.1`: **145/145 test superati**.
 
 ## Autori
 

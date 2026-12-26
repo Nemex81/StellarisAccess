@@ -166,30 +166,6 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
     """Right-click selected celestial body (in system_bodies) or viewport center."""
     if ctrl._help_mode:
         ctrl._close_help_overlay(announce=False)
-    rc_fn = getattr(ctrl._executor, "right_click_client", None)
-    if ctrl._system_bodies_mode and ctrl._nav.current_item() is not None:
-        cur_item = ctrl._nav.current_item()
-        if cur_item is not None and cur_item.item_id.startswith("sysbody:body:") and cur_item.enabled and cur_item.target_point is not None:
-            if rc_fn is None:
-                ctrl._speech.say("Clic destro non supportato da questo esecutore.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-                return
-            pt = cur_item.target_point
-            lbl = cur_item.label
-            ctrl._close_system_bodies_overlay(announce=False)
-            ok, reason = rc_fn(pt.x, pt.y)
-            ctrl._telemetry.record_command("sysbody_order", item_id=cur_item.item_id, item_label=lbl, detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}")
-            if not ok:
-                ctrl._speech.say(f"Ordine su {lbl} non inviato: {reason}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-                return
-            ctrl._speech.beep(660.0, 20, volume=24)
-            ctrl._speech.say(f"Menu ordini su {lbl}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
-            if reason == "dispatched_async":
-                ctrl._pending_action_kind = "map_order"
-                ctrl._pending_item_id = ""
-                ctrl._pending_before_val = ""
-                return
-            ctrl.poll_once()
-            return
     snap = ctrl._last_snapshot
     if snap is None or snap.status != ProviderStatus.READY:
         snap = ctrl.poll_once()
@@ -208,6 +184,43 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
             interrupt=True,
         )
         return
+    if find_fleet_view(snap) is None:
+        ctrl._speech.beep(260.0, 40, volume=26)
+        ctrl._speech.say(
+            "Nessuna flotta o nave selezionata. Selezionane prima una dall'Outliner con Alt O per dare ordini.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    rc_fn = getattr(ctrl._executor, "right_click_client", None)
+    if ctrl._system_bodies_mode and ctrl._nav.current_item() is not None:
+        cur_item = ctrl._nav.current_item()
+        if cur_item is not None and cur_item.item_id.startswith("sysbody:body:") and cur_item.enabled and cur_item.target_point is not None:
+            if rc_fn is None:
+                ctrl._speech.say("Clic destro non supportato da questo esecutore.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                return
+            pt = cur_item.target_point
+            lbl = cur_item.label
+            ctrl._close_system_bodies_overlay(announce=False)
+            ok, reason = rc_fn(pt.x, pt.y)
+            ctrl._telemetry.record_command("sysbody_order", item_id=cur_item.item_id, item_label=lbl, detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}")
+            if not ok:
+                ctrl._speech.say(f"Ordine su {lbl} non inviato: {reason}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                return
+            ctrl._speech.beep(660.0, 20, volume=24)
+            if reason == "dispatched_async":
+                ctrl._pending_action_kind = "map_order"
+                ctrl._pending_item_id = ""
+                ctrl._pending_before_val = ""
+                return
+            ctrl.poll_once()
+            if ctrl._nav.current_view is not None and ctrl._nav.current_view.view_id != "context_orders":
+                fv = find_fleet_view(ctrl._last_snapshot)
+                if fv is not None:
+                    ctrl._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION, interrupt=True)
+                    return
+                ctrl._speech.say(f"Menu ordini su {lbl}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
     vp_w = int(snap.viewport.viewport_width)
     vp_h = int(snap.viewport.viewport_height)
     if vp_w <= 0 or vp_h <= 0:
