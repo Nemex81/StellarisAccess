@@ -407,7 +407,7 @@ class TestLotto10EmpireDiplomacyWar(unittest.TestCase):
         self.assertIn("Impero Ostile", sink.spoken[-1])
 
     def test_help_and_governance_invariants(self) -> None:
-        self.assertEqual(ADDON_VERSION, "0.9.0")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
         gdump = repr(build_global_help_view()) + format_global_help_text()
         self.assertIn("Alt U", gdump)
         self.assertIn("Alt J", gdump)

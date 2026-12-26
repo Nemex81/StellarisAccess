@@ -364,7 +364,7 @@ class TestLotto7PlanetMarketAndBudget(unittest.TestCase):
         self.assertIn("Colonia mostra Stabilità, Criminalità e Abitazioni.", desc)
 
     def test_v060_governance_invariants(self) -> None:
-        self.assertRegex(ADDON_VERSION, r"^0\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
         self.assertIn("Alt M", format_global_help_text())
         self.assertIn("Alt I", format_global_help_text())
         router = APP_MODULES / "stellaris.py"

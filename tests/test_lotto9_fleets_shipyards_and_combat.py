@@ -538,7 +538,7 @@ class TestLotto9ViewsAndActions(unittest.TestCase):
             self.assertIn("Aiuto Contestuale", ctx.title)
 
     def test_governance_invariants(self) -> None:
-        self.assertRegex(ADDON_VERSION, r"^0\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
         router = _REPO_ROOT / "addon" / "appModules" / "stellaris.py"
         lines = router.read_text(encoding="utf-8").splitlines()
         self.assertLessEqual(len(lines), 250, f"stellaris.py has {len(lines)} lines")

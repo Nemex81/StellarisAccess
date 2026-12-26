@@ -113,8 +113,19 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         (
             ("Tab e Shift Tab", "Spostati tra elenco imperi, dettagli partita e pulsanti azione."),
             ("Su e Giù", "Scorri gli imperi disponibili o le opzioni della galassia."),
-            ("Invio", "Seleziona l'impero corrente, modifica o avvia la partita."),
+            ("Invio", "Seleziona l'impero corrente, entra in Creazione Impero Personalizzato (Crea Nuovo o Modifica) o avvia la partita."),
             ("Escape", "Torna alla schermata precedente o al menu principale."),
+        ),
+    ),
+    "empire_creation": (
+        "Creazione Impero",
+        (
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta tra Categorie Impero, Campi di Testo, Opzioni, Riepilogo e Azioni."),
+            ("Su e Giù o Numpad 8 e 2", "Scorri le categorie dell'impero o i controlli dell'editor corrente."),
+            ("Invio", "Apre la categoria selezionata, entra in un campo di testo per digitare, oppure attiva Salva o Applica e Chiudi."),
+            ("Sinistra e Destra o Numpad 4 e 6", "Regola i selettori o cambia scelta quando disponibile."),
+            ("Numpad diviso", "Legge riepilogo, valori dei campi e stato di validazione."),
+            ("Escape", "Torna indietro dall'editor corrente al menu categorie o a Nuova Partita."),
         ),
     ),
     "loadgame_view": (

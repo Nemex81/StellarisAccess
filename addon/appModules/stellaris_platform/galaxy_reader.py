@@ -93,17 +93,30 @@ class GalaxyMemoryProvider:
         self._last_validation_error = reason
         return (False, reason)
 
-    def _pool_lookup(self, module_base: int, pool_rva: int, obj_id: int, gcfg: dict[str, Any]) -> int:
+    def _pool_lookup(
+        self,
+        module_base: int,
+        pool_rva: int,
+        obj_id: int,
+        gcfg: dict[str, Any],
+        pool_cache: dict[int, tuple[int, int]] | None = None,
+    ) -> int:
         if obj_id == _INVALID_ID:
             return 0
-        pool_ptr = read_u64(self._reader, module_base + pool_rva)
-        if pool_ptr is None or not is_valid_user_ptr(pool_ptr):
-            return 0
         pcfg = gcfg["pool"]
-        slots_base = read_u64(self._reader, pool_ptr + parse_int(pcfg["slots_ptr"]))
-        capacity = read_u32(self._reader, pool_ptr + parse_int(pcfg["capacity"]))
-        if slots_base is None or capacity is None or not is_valid_user_ptr(slots_base):
-            return 0
+        meta = pool_cache.get(pool_rva) if pool_cache is not None else None
+        if meta is None:
+            pool_ptr = read_u64(self._reader, module_base + pool_rva)
+            if pool_ptr is None or not is_valid_user_ptr(pool_ptr):
+                return 0
+            slots_base = read_u64(self._reader, pool_ptr + parse_int(pcfg["slots_ptr"]))
+            capacity = read_u32(self._reader, pool_ptr + parse_int(pcfg["capacity"]))
+            if slots_base is None or capacity is None or not is_valid_user_ptr(slots_base):
+                return 0
+            meta = (slots_base, capacity)
+            if pool_cache is not None:
+                pool_cache[pool_rva] = meta
+        slots_base, capacity = meta
         idx = obj_id & parse_int(pcfg["id_mask"])
         if idx >= capacity:
             return 0
@@ -177,6 +190,7 @@ class GalaxyMemoryProvider:
         country_id: int,
         gcfg: dict[str, Any],
         cache: dict[int, tuple[int, str]],
+        pool_cache: dict[int, tuple[int, int]] | None = None,
     ) -> tuple[int, str]:
         if country_id == _INVALID_ID:
             return (0, "")
@@ -185,7 +199,7 @@ class GalaxyMemoryProvider:
             return cached
         country_rva = parse_int(gcfg["globals_rva"]["country_pool"])
         ccfg = gcfg["country"]
-        cptr = self._pool_lookup(module_base, country_rva, country_id, gcfg)
+        cptr = self._pool_lookup(module_base, country_rva, country_id, gcfg, pool_cache)
         if not cptr:
             cache[country_id] = (0, "")
             return (0, "")
@@ -282,7 +296,11 @@ class GalaxyMemoryProvider:
         return surveyed
 
     def _read_extra_intel_systems(
-        self, module_base: int, player_ptr: int, gcfg: dict[str, Any]
+        self,
+        module_base: int,
+        player_ptr: int,
+        gcfg: dict[str, Any],
+        pool_cache: dict[int, tuple[int, int]] | None = None,
     ) -> set[int]:
         ccfg = gcfg["country"]
         max_extra = int(gcfg["limits"]["max_extra_intel"])
@@ -297,7 +315,7 @@ class GalaxyMemoryProvider:
         go_off = parse_int(gcfg["extra_intel"]["galactic_object_id"])
         revealed: set[int] = set()
         for eid in extra_ids:
-            eptr = self._pool_lookup(module_base, pool_rva, eid, gcfg)
+            eptr = self._pool_lookup(module_base, pool_rva, eid, gcfg, pool_cache)
             if not eptr:
                 continue
             sys_id = read_u32(self._reader, eptr + go_off)
@@ -306,7 +324,11 @@ class GalaxyMemoryProvider:
         return revealed
 
     def _read_system_owner(
-        self, module_base: int, sys_ptr: int, gcfg: dict[str, Any]
+        self,
+        module_base: int,
+        sys_ptr: int,
+        gcfg: dict[str, Any],
+        pool_cache: dict[int, tuple[int, int]] | None = None,
     ) -> int | None:
         gocfg = gcfg["galactic_object"]
         max_sb = int(gcfg["limits"]["max_starbases_per_system"])
@@ -321,7 +343,7 @@ class GalaxyMemoryProvider:
         for sb_id in sb_ids:
             if sb_id == _INVALID_ID:
                 continue
-            sb_ptr = self._pool_lookup(module_base, sb_pool_rva, sb_id, gcfg)
+            sb_ptr = self._pool_lookup(module_base, sb_pool_rva, sb_id, gcfg, pool_cache)
             if not sb_ptr:
                 continue
             owner_id = read_u32(self._reader, sb_ptr + sb_owner_off)
@@ -374,8 +396,9 @@ class GalaxyMemoryProvider:
             return self._empty(GalaxyStatus.NOT_IN_GAME, "invalid_player_country", t0)
 
         country_cache: dict[int, tuple[int, str]] = {}
+        pool_cache: dict[int, tuple[int, int]] = {}
         player_ptr, player_name = self._read_country_name(
-            module_base, player_country_id, gcfg, country_cache
+            module_base, player_country_id, gcfg, country_cache, pool_cache
         )
         if not player_ptr:
             return self._empty(GalaxyStatus.READ_ERROR, "player_country_lookup_failed", t0)
@@ -406,7 +429,7 @@ class GalaxyMemoryProvider:
         if not all_sys_ids:
             return self._empty(GalaxyStatus.NOT_IN_GAME, "systems_array_empty", t0)
 
-        extra_revealed = self._read_extra_intel_systems(module_base, player_ptr, gcfg)
+        extra_revealed = self._read_extra_intel_systems(module_base, player_ptr, gcfg, pool_cache)
         surveyed_planets = self._read_surveyed_planets(player_ptr, gcfg)
 
         # Strictly filter to systems allowed by official Stellaris fog of war.
@@ -443,7 +466,7 @@ class GalaxyMemoryProvider:
         transit_cache: dict[int, str] = {}
 
         for sid in intel_by_sys:
-            sptr = self._pool_lookup(module_base, go_pool_rva, sid, gcfg)
+            sptr = self._pool_lookup(module_base, go_pool_rva, sid, gcfg, pool_cache)
             if not sptr:
                 continue
             actual_id = read_u32(self._reader, sptr + id_off)
@@ -456,14 +479,14 @@ class GalaxyMemoryProvider:
             known_ptrs[sid] = sptr
             known_coords[sid] = (raw_x / fixed_scale, raw_y / fixed_scale)
 
-            owner_id = self._read_system_owner(module_base, sptr, gcfg)
+            owner_id = self._read_system_owner(module_base, sptr, gcfg, pool_cache)
             if owner_id is None:
                 known_owners[sid] = (None, "", "aperto")
             elif owner_id == player_country_id:
                 known_owners[sid] = (owner_id, player_name, "proprio")
             else:
                 owner_ptr, owner_name = self._read_country_name(
-                    module_base, owner_id, gcfg, country_cache
+                    module_base, owner_id, gcfg, country_cache, pool_cache
                 )
                 if owner_id in transit_cache:
                     t_status = transit_cache[owner_id]
@@ -529,7 +552,7 @@ class GalaxyMemoryProvider:
                         else:
                             # Read ONLY target coordinates to report outgoing line direction.
                             direction = ""
-                            uptr = self._pool_lookup(module_base, go_pool_rva, to_id, gcfg)
+                            uptr = self._pool_lookup(module_base, go_pool_rva, to_id, gcfg, pool_cache)
                             if uptr:
                                 ux = read_i32(self._reader, uptr + fx_off)
                                 uy = read_i32(self._reader, uptr + fy_off)
@@ -565,7 +588,7 @@ class GalaxyMemoryProvider:
                 p_cls_key_off = parse_int(plcfg["planet_class_key_std_string"])
                 p_size_off = parse_int(plcfg["planet_size"])
                 for p_id in planet_ids:
-                    pptr = self._pool_lookup(module_base, planet_pool_rva, p_id, gcfg)
+                    pptr = self._pool_lookup(module_base, planet_pool_rva, p_id, gcfg, pool_cache)
                     if not pptr:
                         continue
                     actual_pid = read_u32(self._reader, pptr + p_id_off)
@@ -587,7 +610,7 @@ class GalaxyMemoryProvider:
                     p_owner_name = ""
                     if is_colony and p_owner_raw is not None:
                         _, p_owner_name = self._read_country_name(
-                            module_base, p_owner_raw, gcfg, country_cache
+                            module_base, p_owner_raw, gcfg, country_cache, pool_cache
                         )
                     is_star = p_cls_key.startswith("pc_") and "star" in p_cls_key
                     is_surveyed = (
@@ -721,10 +744,17 @@ class GalaxyMemoryProvider:
         go_id_off = parse_int(gocfg["id"])
         go_name_off = parse_int(gocfg["name_std_string"])
         sys_name_cache: dict[int, str] = {}
+        pool_cache: dict[int, tuple[int, int]] = {}
         fleets: list[PlayerFleetEntry] = []
 
+        raw_slots = self._reader.read_bytes(slots_base, max_fleets * slot_stride)
+        use_bulk_slots = raw_slots is not None and len(raw_slots) >= max_fleets * slot_stride
+
         for idx in range(max_fleets):
-            fptr = read_u64(self._reader, slots_base + slot_obj_off + idx * slot_stride)
+            if use_bulk_slots:
+                fptr = struct.unpack_from("<Q", raw_slots, idx * slot_stride + slot_obj_off)[0]
+            else:
+                fptr = read_u64(self._reader, slots_base + slot_obj_off + idx * slot_stride)
             if fptr is None or not is_valid_user_ptr(fptr):
                 continue
             owner_id = read_u32(self._reader, fptr + fowner_off)
@@ -741,7 +771,7 @@ class GalaxyMemoryProvider:
                 if sys_id in sys_name_cache:
                     sys_name = sys_name_cache[sys_id]
                 else:
-                    sptr = self._pool_lookup(module_base, go_pool_rva, sys_id, gcfg)
+                    sptr = self._pool_lookup(module_base, go_pool_rva, sys_id, gcfg, pool_cache)
                     if sptr and read_u32(self._reader, sptr + go_id_off) == sys_id:
                         rname = read_std_string(self._reader, sptr + go_name_off) or ""
                         sys_name = self._loc.resolve(rname) if rname else f"Sistema {sys_id}"
@@ -814,8 +844,9 @@ class GalaxyMemoryProvider:
             return _fail(GalaxyStatus.NOT_IN_GAME, "invalid_player_country")
 
         country_cache: dict[int, tuple[int, str]] = {}
+        pool_cache: dict[int, tuple[int, int]] = {}
         player_ptr, player_name = self._read_country_name(
-            module_base, player_country_id, gcfg, country_cache
+            module_base, player_country_id, gcfg, country_cache, pool_cache
         )
         if not player_ptr:
             return _fail(GalaxyStatus.READ_ERROR, "player_country_lookup_failed")
@@ -865,7 +896,7 @@ class GalaxyMemoryProvider:
             flags = read_u32(self._reader, rel_ptr + flags_off)
             if flags is None or not ((flags >> comm_bit) & 1):
                 continue
-            tptr, tname = self._read_country_name(module_base, tid, gcfg, country_cache)
+            tptr, tname = self._read_country_name(module_base, tid, gcfg, country_cache, pool_cache)
             if not tptr or not tname:
                 continue
             at_war = (read_i32(self._reader, rel_ptr + war_off) or 0) != 0

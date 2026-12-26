@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 import time
 from typing import Any, Callable
 
@@ -83,6 +84,7 @@ class OldGuiMemoryProvider:
         self._validated_identity: tuple[int, int] | None = None
         self._last_validation_error: str = ""
         self._last_viewport_size: tuple[int, int] = (0, 0)
+        self._sidebar_cache: tuple[tuple[int, int, int], tuple[RawWidgetNode, ...]] | None = None
 
     def last_viewport_size(self) -> tuple[int, int]:
         """Return (viewport_width, viewport_height) from the latest valid snapshot."""
@@ -92,6 +94,7 @@ class OldGuiMemoryProvider:
         self._validated_identity = None
         self._last_validation_error = ""
         self._last_viewport_size = (0, 0)
+        self._sidebar_cache = None
 
     def _empty_snapshot(
         self,
@@ -120,18 +123,19 @@ class OldGuiMemoryProvider:
             },
         )
 
-    def _read_zorder_map(
+    def _read_zorder_map_with_vtables(
         self,
         gfx_ptr: int,
         module_base: int,
-    ) -> tuple[dict[int, int], list[int]]:
-        """Return (gui_obj_addr -> z_index, ordered_gui_objects_bottom_to_top)."""
+    ) -> tuple[dict[int, int], list[int], dict[int, int]]:
+        """Return (gui_obj_addr -> z_index, ordered_gui_objects, owner_vtable_map)."""
         cfg = self._schema["cgui_graphics"]
         go_owner_off = parse_int(self._schema["cgraphics_object"]["owner_gui_object"])
         max_z = int(self._schema["limits"]["max_zorder_count"])
 
         zmap: dict[int, int] = {}
         ordered_owners: list[int] = []
+        owner_vtables: dict[int, int] = {}
         rank = 0
         for key in ("zorder_primary_array", "zorder_secondary_array"):
             arr_addr = gfx_ptr + parse_int(cfg[key])
@@ -149,7 +153,17 @@ class OldGuiMemoryProvider:
                     continue
                 zmap[owner] = rank
                 ordered_owners.append(owner)
+                owner_vtables[owner] = vtable
                 rank += 1
+        return (zmap, ordered_owners, owner_vtables)
+
+    def _read_zorder_map(
+        self,
+        gfx_ptr: int,
+        module_base: int,
+    ) -> tuple[dict[int, int], list[int]]:
+        """Return (gui_obj_addr -> z_index, ordered_gui_objects_bottom_to_top)."""
+        zmap, ordered_owners, _ = self._read_zorder_map_with_vtables(gfx_ptr, module_base)
         return (zmap, ordered_owners)
 
     def _is_valid_container(
@@ -173,23 +187,31 @@ class OldGuiMemoryProvider:
         gui_ptr: int,
         module_base: int,
     ) -> tuple[bool, bool, bool, bool] | None:
-        """Validate a CGuiObject and return (always_transparent, visible, locked, enabled)."""
+        """Validate a CGuiObject in one bulk read and return (always_transparent, visible, locked, enabled)."""
         if not is_valid_user_ptr(gui_obj_ptr):
             return None
-        vtable = read_u64(self._reader, gui_obj_ptr)
-        if vtable is None or not is_in_rdata(vtable, module_base, self._schema):
-            return None
         go_cfg = self._schema["cgui_object"]
-        owner_gui = read_u64(self._reader, gui_obj_ptr + parse_int(go_cfg["gui_ptr"]))
+        gui_off = parse_int(go_cfg["gui_ptr"])
+        trans_off = parse_int(go_cfg["always_transparent"])
+        vis_off = parse_int(go_cfg["visible"])
+        locked_off = parse_int(go_cfg["locked"])
+        enabled_off = parse_int(go_cfg["enabled"])
+        span = max(0x48, gui_off + 8, trans_off + 1, vis_off + 1, locked_off + 1, enabled_off + 1)
+        raw = self._reader.read_bytes(gui_obj_ptr, span)
+        if raw is None or len(raw) < span:
+            return None
+        vtable = struct.unpack_from("<Q", raw, 0)[0]
+        if not is_in_rdata(vtable, module_base, self._schema):
+            return None
+        owner_gui = struct.unpack_from("<Q", raw, gui_off)[0]
         if owner_gui != gui_ptr:
             return None
-        trans_b = read_u8(self._reader, gui_obj_ptr + parse_int(go_cfg["always_transparent"]))
-        vis_b = read_u8(self._reader, gui_obj_ptr + parse_int(go_cfg["visible"]))
-        locked_b = read_u8(self._reader, gui_obj_ptr + parse_int(go_cfg["locked"]))
-        enabled_b = read_u8(self._reader, gui_obj_ptr + parse_int(go_cfg["enabled"]))
-        if trans_b is None or vis_b is None or locked_b is None or enabled_b is None:
-            return None
-        return (trans_b != 0, vis_b != 0, locked_b != 0, enabled_b != 0)
+        return (
+            raw[trans_off] != 0,
+            raw[vis_off] != 0,
+            raw[locked_off] != 0,
+            raw[enabled_off] != 0,
+        )
 
     def _read_container_template_name(self, win_ptr: int) -> str:
         cw_cfg = self._schema["ccontainer_window"]
@@ -1426,6 +1448,7 @@ class OldGuiMemoryProvider:
         zmap: dict[int, int],
         ordered_z_owners: list[int],
         raw_nodes: list[dict[str, Any]] | None,
+        owner_vtables: dict[int, int] | None = None,
     ) -> WindowSnapshot | None:
         """Detect visible EventWindow popups from CGui roots or event_option_button Z-order."""
         ev_cfg = self._schema.get("events", {})
@@ -1472,7 +1495,8 @@ class OldGuiMemoryProvider:
         for idx, owner in enumerate(ordered_z_owners):
             if not is_valid_user_ptr(owner):
                 continue
-            if read_u64(self._reader, owner) != vt_btn:
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt != vt_btn:
                 continue
             if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
                 continue
@@ -1499,7 +1523,8 @@ class OldGuiMemoryProvider:
         start_scan = max(0, first_opt_idx - 20)
         for idx in range(start_scan, first_opt_idx):
             owner = ordered_z_owners[idx]
-            if read_u64(self._reader, owner) != vt_txt:
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt != vt_txt:
                 continue
             tp = read_u64(self._reader, owner + go_type_off)
             tname = read_std_string(self._reader, tp + type_name_off, max_len=64) if (tp and is_valid_user_ptr(tp)) else ""
@@ -1534,6 +1559,7 @@ class OldGuiMemoryProvider:
         viewport: ViewportInfo | None,
         focused_addr: int,
         zmap: dict[int, int],
+        owner_vtables: dict[int, int] | None = None,
     ) -> WindowSnapshot | None:
         """Detect the live right-click 'Ordini'/'Orders' context menu at the tail of Z-order."""
         if not ordered_z_owners:
@@ -1549,7 +1575,8 @@ class OldGuiMemoryProvider:
         header_label = ""
         for i in range(len(tail) - 1, -1, -1):
             owner = tail[i]
-            if read_u64(self._reader, owner) != vt_txt:
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt != vt_txt:
                 continue
             nd = self._read_widget_entry(
                 widget_ptr=owner, widget_name="header", kind=WidgetKind.TEXT,
@@ -1567,7 +1594,7 @@ class OldGuiMemoryProvider:
         pending_btn: RawWidgetNode | None = None
         for i in range(header_pos + 1, len(tail)):
             owner = tail[i]
-            vt = read_u64(self._reader, owner)
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
             if vt == vt_btn:
                 tp = read_u64(self._reader, owner + go_type_off)
                 tn = read_std_string(self._reader, tp + type_name_off, max_len=64) if (tp and is_valid_user_ptr(tp)) else ""
@@ -1630,6 +1657,7 @@ class OldGuiMemoryProvider:
         viewport: ViewportInfo | None,
         focused_addr: int,
         zmap: dict[int, int],
+        owner_vtables: dict[int, int] | None = None,
     ) -> list[RawWidgetNode]:
         """Collect live visible alerticon_banner and message_icon_button nodes from Z-order."""
         vts = self._schema["vtables_rva"]
@@ -1647,7 +1675,8 @@ class OldGuiMemoryProvider:
         for owner in ordered_z_owners:
             if not is_valid_user_ptr(owner):
                 continue
-            if read_u64(self._reader, owner) != vt_btn:
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt != vt_btn:
                 continue
             if (read_u8(self._reader, owner + parse_int(self._schema["cgui_object"]["visible"])) or 0) == 0:
                 continue
@@ -1710,6 +1739,7 @@ class OldGuiMemoryProvider:
         viewport: ViewportInfo | None,
         focused_addr: int,
         zmap: dict[int, int],
+        owner_vtables: dict[int, int] | None = None,
     ) -> list[RawWidgetNode]:
         """Locate hidden/slid-out left sidebar navigation buttons from Z-order in a single pass."""
         if not ordered_z_owners:
@@ -1739,7 +1769,10 @@ class OldGuiMemoryProvider:
         for idx, owner in enumerate(ordered_z_owners):
             if len(found) == len(specs):
                 break
-            if not is_valid_user_ptr(owner) or read_u64(self._reader, owner) != vt_txt:
+            if not is_valid_user_ptr(owner):
+                continue
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt != vt_txt:
                 continue
             tp = read_u64(self._reader, owner + go_type_off)
             if tp is None or not is_valid_user_ptr(tp):
@@ -1753,7 +1786,10 @@ class OldGuiMemoryProvider:
             par = read_u64(self._reader, owner + owner_off) or 0
             for j in range(max(0, idx - 3), min(len(ordered_z_owners), idx + 4)):
                 cand = ordered_z_owners[j]
-                if not is_valid_user_ptr(cand) or read_u64(self._reader, cand) != vt_btn:
+                if not is_valid_user_ptr(cand):
+                    continue
+                cvt = owner_vtables.get(cand) if owner_vtables is not None else read_u64(self._reader, cand)
+                if cvt != vt_btn:
                     continue
                 if par and (read_u64(self._reader, cand + owner_off) or 0) != par:
                     continue
@@ -1830,11 +1866,13 @@ class OldGuiMemoryProvider:
         if viewport is not None and viewport.viewport_width > 0 and viewport.viewport_height > 0:
             self._last_viewport_size = (int(viewport.viewport_width), int(viewport.viewport_height))
         focused_addr = read_u64(self._reader, gui_ptr + parse_int(cgui_cfg["focus_object"])) or 0
-        zmap, ordered_z_owners = (
-            self._read_zorder_map(gfx_ptr, module_base)
-            if gfx_ptr is not None and is_valid_user_ptr(gfx_ptr)
-            else ({}, [])
-        )
+        if gfx_ptr is not None and is_valid_user_ptr(gfx_ptr):
+            zmap, ordered_z_owners, owner_vtables = self._read_zorder_map_with_vtables(gfx_ptr, module_base)
+        else:
+            zmap, ordered_z_owners, owner_vtables = {}, [], {}
+
+        cw_sub_off = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
 
         raw_nodes: list[dict[str, Any]] | None = [] if self._include_raw else None
         windows: list[WindowSnapshot] = []
@@ -1857,6 +1895,9 @@ class OldGuiMemoryProvider:
                         continue
                     known_name = known.get(str(idx), "")
                     source = known_name if known_name else f"frontend_view_{idx}"
+                    if self._skip_hidden_subtrees and known_name not in ("frontendgui", "settings_view"):
+                        if read_u8(self._reader, win_ptr + cw_sub_off + go_vis_off) == 0:
+                            continue
                     snap = self._build_window_snapshot(
                         win_ptr=win_ptr,
                         fallback_name=known_name,
@@ -1933,6 +1974,8 @@ class OldGuiMemoryProvider:
                     win_ptr = read_u64(self._reader, view_ptr + vw_off)
                     if win_ptr is None or not is_valid_user_ptr(win_ptr) or win_ptr in seen_windows:
                         continue
+                    if self._skip_hidden_subtrees and read_u8(self._reader, win_ptr + cw_sub_off + go_vis_off) == 0:
+                        continue
                     ig_snap = self._build_window_snapshot(
                         win_ptr=win_ptr,
                         fallback_name=win_name,
@@ -1953,15 +1996,23 @@ class OldGuiMemoryProvider:
                                 viewport=viewport,
                                 focused_addr=focused_addr,
                                 zmap=zmap,
+                                owner_vtables=owner_vtables,
                             )
-                            sb_btns = self._find_sidebar_buttons(
-                                ordered_z_owners=ordered_z_owners,
-                                gui_ptr=gui_ptr,
-                                module_base=module_base,
-                                viewport=viewport,
-                                focused_addr=focused_addr,
-                                zmap=zmap,
-                            )
+                            cache_key = (pid, module_base, win_ptr)
+                            if self._sidebar_cache is not None and self._sidebar_cache[0] == cache_key:
+                                sb_btns = list(self._sidebar_cache[1])
+                            else:
+                                sb_btns = self._find_sidebar_buttons(
+                                    ordered_z_owners=ordered_z_owners,
+                                    gui_ptr=gui_ptr,
+                                    module_base=module_base,
+                                    viewport=viewport,
+                                    focused_addr=focused_addr,
+                                    zmap=zmap,
+                                    owner_vtables=owner_vtables,
+                                )
+                                if sb_btns:
+                                    self._sidebar_cache = (cache_key, tuple(sb_btns))
                             if sb_btns:
                                 extra.extend(sb_btns)
                             if extra:
@@ -2012,6 +2063,7 @@ class OldGuiMemoryProvider:
                     zmap=zmap,
                     ordered_z_owners=ordered_z_owners,
                     raw_nodes=raw_nodes,
+                    owner_vtables=owner_vtables,
                 )
                 if ev_snap is not None and ev_snap.visible:
                     seen_windows.add(ev_snap.address)
@@ -2023,6 +2075,7 @@ class OldGuiMemoryProvider:
                     viewport=viewport,
                     focused_addr=focused_addr,
                     zmap=zmap,
+                    owner_vtables=owner_vtables,
                 )
                 if ctx_snap is not None and ctx_snap.visible:
                     seen_windows.add(ctx_snap.address)

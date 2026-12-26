@@ -32,6 +32,7 @@ from .telemetry import TelemetryLogger, TelemetryRecorder
 from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
 from .views.combat_view import format_combat_summary
+from .views.empire_creation_view import format_empire_creation_summary
 from .views.diplomacy_view import format_diplomacy_summary
 from .views.event_view import format_event_announcement, format_event_full_text
 from .views.expansion_planner_view import (
@@ -1737,6 +1738,7 @@ class AccessibilityController:
             "waroverview": ("fw:action:close",),
             "war_goals_view": ("fw:action:close",),
             "claims_view": ("fw:action:close",),
+            "empire_creation": ("ec:action:back",),
         }
         if view.view_id in _smart_close_map:
             for target_id in _smart_close_map[view.view_id]:
@@ -1993,6 +1995,9 @@ class AccessibilityController:
             "espionage_operation_view", "agreement_negotiation_view",
         ):
             self._speech.say(format_diplomacy_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "empire_creation":
+            self._speech.say(format_empire_creation_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         if view.view_id in (
             "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",

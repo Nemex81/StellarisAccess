@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
 from .combat_view import build_combat_stats_view, build_combat_view
+from .empire_creation_view import build_empire_creation_view, is_empire_creation_window
 from .diplomacy_view import (
     build_agreement_view,
     build_contacts_view,
@@ -86,6 +87,8 @@ _WINDOW_TITLES_IT: dict[str, str] = {
     "waroverview": "Panoramica Guerra",
     "war_goals_view": "Obiettivi di Guerra",
     "claims_view": "Rivendicazioni",
+    "customize_species_view": "Creazione Impero",
+    "gamesetup_customization": "Creazione Impero",
     "savegame_view": "Salva Partita",
 }
 
@@ -157,6 +160,8 @@ def build_virtual_view(
         return build_frontend_view(snapshot, active)
     if active.name == "settings_view" or active.source == "settings_view":
         return build_settings_view(snapshot, active)
+    if is_empire_creation_window(active):
+        return build_empire_creation_view(snapshot, active)
     if active.name == "game_setup" or active.source == "game_setup":
         return build_game_setup_view(snapshot, active)
     if active.name == "loadgame_view" or active.source == "loadgame_view":

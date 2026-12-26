@@ -481,7 +481,7 @@ class TestLotto4OutlinerAndHelp(unittest.TestCase):
         self.assertTrue(len(sink.spoken) > 0)
 
     def test_version_and_governance_invariants(self) -> None:
-        self.assertRegex(ADDON_VERSION, r"^0\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
         router = APP_MODULES / "stellaris.py"
         lines = router.read_text(encoding="utf-8").splitlines()
         self.assertLessEqual(len(lines), 250, f"stellaris.py has {len(lines)} lines (>250)")
