@@ -2,54 +2,40 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <title>StellarisAccess 0.7.0 - Guida rapida</title>
+  <title>StellarisAccess 0.8.0 - Guida rapida</title>
 </head>
 <body>
-  <h1>StellarisAccess 0.7.0</h1>
+  <h1>StellarisAccess 0.8.0</h1>
   <p>Livello di accessibilità nativa NVDA in sola lettura per Stellaris (motore pdx_oldgui). Nessuna scrittura nella memoria del gioco e nessuna dipendenza obbligatoria dall'OCR.</p>
 
-  <h2>Ambito della versione 0.7.0</h2>
+  <h2>Ambito della versione 0.8.0</h2>
   <ul>
-    <li>Atlante Galattico Dinamico (Alt+G / NVDA+Shift+G): elenco dei soli sistemi conosciuti nel pieno rispetto della nebbia di guerra ufficiale di Stellaris, iperlinee con attraversamento diretto del grafo e oscuramento dei sistemi inesplorati, permessi di transito e confini chiusi, distanze in salti BFS e rotta passo-passo, corpi celesti localizzati in italiano con stato di ispezione, e segnalibri persistenti per partita (Alt+Shift+B e Control+Shift+Numpad 1-9 / Control+Numpad 1-9).</li>
-    <li>Gestione Planetaria (planet_view.gui): indicatori di stato, schede (Z/X/C/V/B), distretti ed edifici (CGridBox), coda di costruzione e pannelli laterali come Decisioni.</li>
-    <li>Mercato Interno e Scambi Mensili Automatici (market_view.gui e monthly_trade_view.gui): apertura con Alt+M, selezione risorse, compravendita immediata e gestione completa degli scambi mensili automatici.</li>
-    <li>Bilancio Imperiale (Alt+I), Eventi (eventwindow.gui), Ricerca Scientifica (technology_view.gui), telemetria e log a 2 livelli (Leggero 2 MB / Debug 10 MB), Ricerca Rapida Sistemi, Scheda Flotta, Menu Ordini, Outliner virtualizzato e Aiuto Generale/Contestuale.</li>
+    <li>Basi Stellari e Cantieri Navali (starbase_view.gui): schede Z/X/C/V, moduli, edifici, costruzione navi, coda e pannello laterale con chiusura intelligente Escape.</li>
+    <li>Gestore Flotte (fleet_manager_view.gui, Alt+V / NVDA+Shift+V): schede Z/X/C, capacità navale, rinforzo globale, creazione flotte, composizione modelli regolabile con Sinistra e Destra, pannello aggiunta modelli e azioni operative.</li>
+    <li>Pianificatore Espansione e Colonizzazione (expansion_planner_view.gui, colonize_planet_view.gui, Alt+P / NVDA+Shift+P): filtri abitabilità/ispezione, elenco pianeti abitabili e dialogo di colonizzazione completo con selezione specie/nave colonia e conferma.</li>
+    <li>Stato Combattimenti UI e monitoraggio RAM (combat_view.gui, combat_stats_view.gui, Alt+C / NVDA+Shift+C): riepilogo battaglia attiva con Ritirata FTL di Emergenza, rapporto fine battaglia e allarme automatico per le sole flotte del tuo impero.</li>
+    <li>Atlante Galattico Dinamico (Alt+G, segnalibri Alt+Shift+B), Gestione Planetaria, Mercato Interno e Scambi Mensili (Alt+M), Bilancio Imperiale (Alt+I), Eventi, Ricerca Scientifica (Alt+K), Scheda Flotta potenziata (Alt+Q), Outliner virtualizzato e Telemetria a 2 livelli.</li>
   </ul>
 
   <h2>Comandi da tastiera e tastierino numerico</h2>
   <ul>
-    <li>Freccia Su / Numpad 8: elemento precedente (con ciclo sicuro).</li>
-    <li>Freccia Giù / Numpad 2: elemento successivo (con ciclo sicuro).</li>
-    <li>Freccia Sinistra / Numpad 4: valore precedente sullo spinner, cursore o scambio mensile, oppure voce precedente.</li>
-    <li>Freccia Destra / Numpad 6: valore successivo sullo spinner, cursore o scambio mensile, oppure voce successiva.</li>
-    <li>Pagina Giù / Shift+Sinistra: riduzione rapida del cursore (5 passi) o salto indietro di 5 voci.</li>
-    <li>Pagina Su / Shift+Destra: aumento rapido del cursore (5 passi) o salto avanti di 5 voci.</li>
-    <li>Tab / Numpad 9: salta alla sezione o ramo successivo.</li>
-    <li>Shift+Tab / Numpad 7: salta alla sezione o ramo precedente.</li>
-    <li>Invio / Numpad Invio: attiva il controllo corrente (o apre sistema / attraversa iperlinea nell'Atlante).</li>
-    <li>Spazio: attiva il controllo corrente nei menu; mette o toglie la pausa in partita.</li>
-    <li>Escape: chiude aiuto, dettaglio sistema, Atlante Galattico, Segnalibri, pannello laterale pianeta, scambio mensile, Mercato, sotto-pannello tecnologia, ricerca rapida, Menu Ordini, Outliner o finestra attiva.</li>
+    <li>Freccia Su / Numpad 8 e Freccia Giù / Numpad 2: navigazione voci con ciclo sicuro.</li>
+    <li>Freccia Sinistra / Numpad 4 e Freccia Destra / Numpad 6: regola spinner, cursori, scambi mensili o quantità modelli nel Gestore Flotte.</li>
+    <li>Tab / Numpad 9 e Shift+Tab / Numpad 7: salta tra le sezioni.</li>
+    <li>Invio / Numpad Invio: attiva il controllo corrente. Spazio: attiva nei menu, pausa in partita.</li>
+    <li>Escape: chiusura intelligente del pannello secondario o della finestra attiva.</li>
+    <li>Alt+V / NVDA+Shift+V: apre o chiude il Gestore Flotte.</li>
+    <li>Alt+P / NVDA+Shift+P: apre o chiude il Pianificatore Espansione.</li>
+    <li>Alt+C / NVDA+Shift+C: legge stato combattimenti e posizione delle flotte del tuo impero.</li>
     <li>Alt+G / NVDA+Shift+G: apre o chiude l'Atlante Galattico Dinamico.</li>
-    <li>Alt+Shift+B / NVDA+Shift+B: apre o chiude i Segnalibri Galattici della partita corrente.</li>
-    <li>Control+Shift+Numpad da 1 a 9: salva il sistema attivo o selezionato nell'Atlante nello slot segnalibro.</li>
-    <li>Control+Numpad da 1 a 9: apre direttamente nell'Atlante il sistema salvato nello slot segnalibro.</li>
-    <li>Alt+M / NVDA+Shift+M: apre o chiude il Mercato Interno.</li>
-    <li>Alt+I / NVDA+Shift+I: legge il Bilancio Imperiale evidenziando eventuali deficit.</li>
-    <li>Alt+O / NVDA+Shift+O: passa tra HUD di partita e Outliner virtualizzato.</li>
-    <li>Alt+K / NVDA+Shift+K: apre o chiude la Ricerca Scientifica.</li>
-    <li>Alt+F / NVDA+Shift+F: apre o chiude la Ricerca Rapida Sistemi (gotobox).</li>
-    <li>Alt+Q / NVDA+Shift+Q: legge stato e coda ordini della flotta o nave selezionata.</li>
-    <li>Ctrl+Shift+Invio: clic destro al centro della mappa per aprire il Menu Ordini sul sistema centrato.</li>
-    <li>Alt+T / Alt+R / Alt+A: legge tempo, risorse e avvisi in partita.</li>
-    <li>Numpad 5: rilegge l'elemento corrente.</li>
-    <li>Numpad /: riepilogo della finestra attiva (Atlante, Sistema, Segnalibri, Pianeta, Mercato, Scambio Mensile, Tecnologia, Eventi).</li>
-    <li>Numpad . (Punto/Canc): silenzio vocale immediato.</li>
-    <li>NVDA+H / F1 / Alt+H: apre o chiude l'Aiuto Generale navigabile.</li>
-    <li>Alt+Shift+H / NVDA+Shift+H: apre o chiude l'Aiuto Contestuale della schermata attiva.</li>
-    <li>Alt+Shift+L / NVDA+Shift+L: alterna il livello di log runtime tra Leggero e Debug completo.</li>
-    <li>NVDA+Shift+S: annuncia stato dell'add-on, livello log e finestra attiva.</li>
-    <li>NVDA+Shift+D: salva segnalazione diagnostica JSON con telemetria.</li>
-    <li>NVDA+Shift+E: attiva o sospende temporaneamente StellarisAccess.</li>
+    <li>Alt+Shift+B / NVDA+Shift+B: apre o chiude i Segnalibri Galattici.</li>
+    <li>Control+Shift+Numpad 1-9 / Control+Numpad 1-9: salva o richiama un segnalibro galattico.</li>
+    <li>Alt+M / Alt+I / Alt+O / Alt+K / Alt+F / Alt+Q: Mercato, Bilancio, Outliner, Tecnologia, Ricerca Sistemi, Ordini Flotta.</li>
+    <li>Ctrl+Shift+Invio: clic destro al centro mappa per Menu Ordini.</li>
+    <li>Alt+T / Alt+R / Alt+A: tempo, risorse e avvisi.</li>
+    <li>Numpad 5 / Numpad / / Numpad .: rilegge, riepiloga finestra attiva, silenzio immediato.</li>
+    <li>NVDA+H / F1 / Alt+H: Aiuto Generale. Alt+Shift+H / NVDA+Shift+H: Aiuto Contestuale.</li>
+    <li>Alt+Shift+L: alterna log Leggero e Debug. NVDA+Shift+S / D / E: stato, diagnostica JSON, sospendi/attiva.</li>
   </ul>
 </body>
 </html>

@@ -86,6 +86,56 @@ class GalaxySnapshot:
 
 
 @dataclass(frozen=True)
+class PlayerFleetEntry:
+    """Read-only summary of a single player-owned fleet or starbase."""
+
+    fleet_id: int
+    name: str
+    system_id: int | None
+    system_name: str
+    in_combat: bool
+
+
+@dataclass(frozen=True)
+class FleetStatusSnapshot:
+    """Snapshot containing exclusively player-owned fleets and combat state."""
+
+    status: GalaxyStatus
+    reason: str
+    player_country_id: int | None
+    fleets: tuple[PlayerFleetEntry, ...]
+    elapsed_ms: float = 0.0
+
+    @property
+    def in_combat_fleets(self) -> tuple[PlayerFleetEntry, ...]:
+        return tuple(f for f in self.fleets if f.in_combat)
+
+
+def format_fleet_combat_status(snapshot: FleetStatusSnapshot) -> str:
+    """Format linear Italian readout of player fleet locations and active battles."""
+    if snapshot.status != GalaxyStatus.READY:
+        if snapshot.status == GalaxyStatus.NOT_IN_GAME:
+            return "Lo stato flotte e combattimenti è disponibile solo in partita."
+        return f"Stato flotte non disponibile: {snapshot.reason or snapshot.status.value}."
+    total = len(snapshot.fleets)
+    if total == 0:
+        return "Nessuna flotta del tuo impero rilevata."
+    active = snapshot.in_combat_fleets
+    if active:
+        unit = "1 combattimento attivo" if len(active) == 1 else f"{len(active)} combattimenti attivi"
+        details = ", ".join(
+            f"{f.name} in {f.system_name}" if f.system_name else f.name for f in active[:5]
+        )
+        return f"Allarme: {unit}. Flotte impegnate: {details}. Totale flotte monitorate: {total}."
+    locs = ", ".join(
+        f"{f.name} ({f.system_name})" if f.system_name else f.name for f in snapshot.fleets[:5]
+    )
+    extra = f" e altre {total - 5}." if total > 5 else "."
+    unit = "1 flotta o base stellare monitorata" if total == 1 else f"{total} flotte e basi stellari monitorate"
+    return f"Nessun combattimento attivo. {unit}: {locs}{extra}"
+
+
+@dataclass(frozen=True)
 class RouteInfo:
     """Shortest path result across known systems from an origin system."""
 

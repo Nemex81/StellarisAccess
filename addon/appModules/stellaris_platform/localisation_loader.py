@@ -21,13 +21,16 @@ DEFAULT_VANILLA_EN_DIR = Path(
 _RELEVANT_PREFIXES = (
     "NAME_", "pc_", "sc_", "SPEC_", "MACHINE", "PRESCRIPTED_",
     "PLANET_NAME_", "SUBPLANET_NAME_", "STAR_NAME_",
+    "HUMAN", "PREFIX_NAME_", "shipclass_",
 )
 _VAR_PATTERN = re.compile(r"\$([A-Za-z0-9_.\-]+)\$")
 _KNOWN_KEY_PREFIXES = ("NAME_", "pc_", "sc_")
+_FLEET_FALLBACK_RE = re.compile(r"^[A-Z0-9]+_(?:SHIP|FLEET)_")
 _TEMPLATE_DEFAULTS = {
     "PLANET_NAME_FORMAT": "<PARENT> <NUMERAL>",
     "SUBPLANET_NAME_FORMAT": "<PARENT><NUMERAL>",
     "STAR_NAME_1_OF_1": "<NAME>",
+    "PREFIX_NAME_FORMAT": "<PREFIX> <NAME>",
 }
 
 
@@ -64,6 +67,8 @@ def _humanize_fallback(key: str) -> str:
     for prefix in _KNOWN_KEY_PREFIXES:
         if cleaned.startswith(prefix):
             return cleaned[len(prefix) :].replace("_", " ").strip()
+    if _FLEET_FALLBACK_RE.match(cleaned):
+        return _FLEET_FALLBACK_RE.sub("", cleaned).replace("_", " ").strip()
     return cleaned.strip()
 
 

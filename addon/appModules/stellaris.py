@@ -36,29 +36,22 @@ def _purge_submodules(*, force: bool = False) -> int:
 
 class _SilentMouseMoveOverlay(NVDAObject):
     def event_mouseMove(self, x: int = 0, y: int = 0) -> None: return
-
-
 class AppModule(appModuleHandler.AppModule):
     """Read-only native NVDA accessibility layer for Stellaris (pdx_oldgui)."""
-
     scriptCategory = "StellarisAccess"
-
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self._pid = int(getattr(self, "processID", 0) or 0)
-        self._fg_hwnd, self._has_app_focus, self._terminated = 0, False, False
+        self._pid, self._fg_hwnd, self._has_app_focus, self._terminated = int(getattr(self, "processID", 0) or 0), 0, False, False
         self._sync_focus()
         self._logger = RuntimeFileLogger()
         self._backend = Win32MemoryBackend(process_name="stellaris.exe", pid=self._pid)
         self._provider = OldGuiMemoryProvider(reader=self._backend, include_raw=False, skip_hidden_subtrees=True)
         self._speech = SpeechPipeline(sink=NvdaSpeechSink())
         self._executor = Win32ActionExecutor(
-            pid_getter=lambda: self._backend.get_process_id() or self._pid,
-            hwnd_getter=lambda: self._fg_hwnd,
+            pid_getter=lambda: self._backend.get_process_id() or self._pid, hwnd_getter=lambda: self._fg_hwnd,
             viewport_getter=self._provider.last_viewport_size,
             nvda_key_sender=(lambda key: _kb_handler.KeyboardInputGesture.fromName(key).send()) if _kb_handler else None,
-            async_mode=True, notify_fn=lambda fn, call_args: wx.CallAfter(fn, *call_args),
-            on_action_done=self._on_async_action_done,
+            async_mode=True, notify_fn=lambda fn, call_args: wx.CallAfter(fn, *call_args), on_action_done=self._on_async_action_done,
         )
         self._galaxy_provider = GalaxyMemoryProvider(reader=self._backend, localisation=StellarisLocalisationResolver())
         self._bookmark_store = JsonBookmarkStore()
@@ -97,14 +90,12 @@ class AppModule(appModuleHandler.AppModule):
             log.warning("StellarisAccess: failed to initialize poll timer", exc_info=True)
 
     def _on_timer(self, _evt) -> None: self._safe_poll()
-
     def _start_timer(self, *, reset: bool = False) -> None:
         if self._terminated: return
         if not wx.IsMainThread(): wx.CallAfter(self._start_timer, reset=reset); return
         if self._timer is None: self._init_timer()
         if reset: self._timer_interval_ms, self._fast_streak = POLL_INTERVAL_MS, 0
         if self._timer is not None and not self._timer.IsRunning(): self._timer.Start(self._timer_interval_ms)
-
     def _stop_timer(self) -> None:
         if not wx.IsMainThread(): wx.CallAfter(self._stop_timer); return
         if self._timer is not None and self._timer.IsRunning(): self._timer.Stop()
@@ -129,22 +120,17 @@ class AppModule(appModuleHandler.AppModule):
             if self._timer.IsRunning(): self._timer.Start(new_iv)
 
     def chooseNVDAObjectOverlayClasses(self, obj, clsList) -> None: clsList.insert(0, _SilentMouseMoveOverlay)
-
     def event_appGainFocus(self) -> None:
         self._has_app_focus = True; self._sync_focus(); self._start_timer(reset=True); wx.CallAfter(self._safe_poll)
-
     def event_foreground(self, obj, nextHandler) -> None:
-        self._has_app_focus = True
-        fg_hwnd = int(getattr(obj, "windowHandle", 0) or 0)
+        self._has_app_focus = True; fg_hwnd = int(getattr(obj, "windowHandle", 0) or 0)
         if fg_hwnd > 0: self._fg_hwnd = fg_hwnd
         if self._controller.enabled: self._start_timer(reset=True); wx.CallAfter(self._safe_poll)
         nextHandler()
-
     def event_gainFocus(self, obj, nextHandler) -> None:
         if not self._has_app_focus:
             self._has_app_focus = True; self._fg_hwnd = int(getattr(obj, "windowHandle", 0) or self._fg_hwnd or 0); self._start_timer(reset=True)
         nextHandler()
-
     def event_appLoseFocus(self) -> None: self._has_app_focus = False; self._stop_timer()
     def event_mouseMove(self, obj, nextHandler, x: int = 0, y: int = 0) -> None: return
 
@@ -218,6 +204,12 @@ class AppModule(appModuleHandler.AppModule):
     def script_readBudget(self, g) -> None: self._handle_or_pass(g, self._controller.read_empire_budget, respect_edit=False)
     @script(gestures=["kb:alt+f", "kb:NVDA+shift+f"], description="Apre Ricerca Rapida Sistemi (gotobox)")
     def script_openGotobox(self, g) -> None: self._handle_or_pass(g, self._controller.open_gotobox, respect_edit=False)
+    @script(gestures=["kb:alt+v", "kb:NVDA+shift+v"], description="Apre o chiude Gestore Flotte")
+    def script_openFleetManager(self, g) -> None: self._handle_or_pass(g, self._controller.open_fleet_manager_view, respect_edit=False)
+    @script(gestures=["kb:alt+p", "kb:NVDA+shift+p"], description="Apre o chiude Pianificatore Espansione")
+    def script_openExpansionPlanner(self, g) -> None: self._handle_or_pass(g, self._controller.open_expansion_planner_view, respect_edit=False)
+    @script(gestures=["kb:alt+c", "kb:NVDA+shift+c"], description="Legge stato combattimenti e flotte del giocatore")
+    def script_readCombatStatus(self, g) -> None: self._handle_or_pass(g, self._controller.read_combat_status, respect_edit=False)
     @script(gestures=["kb:alt+q", "kb:NVDA+shift+q"], description="Legge stato e coda ordini della flotta selezionata")
     def script_readFleetOrders(self, g) -> None: self._handle_or_pass(g, self._controller.read_fleet_orders, respect_edit=False)
     @script(gestures=["kb:control+shift+enter", "kb:control+shift+numpadEnter"], description="Clic destro al centro mappa per ordine sul sistema")

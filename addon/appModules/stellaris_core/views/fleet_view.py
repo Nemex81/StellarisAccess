@@ -19,6 +19,10 @@ _BTN_LABELS_IT: dict[str, str] = {
     "inspect": "Ispeziona nave",
     "rename_button": "Rinomina",
     "assign_character_button": "Assegna comandante",
+    "open_fleet_manager": "Apri Gestore Flotte",
+    "go_to_planet_view": "Apri Pianeta",
+    "investigate": "Indaga",
+    "cancel_fleet_automation": "Annulla automazione",
 }
 
 
@@ -61,6 +65,7 @@ def build_fleet_view(
     orders_node = _find(vis, "orders", "/bottom/", WidgetKind.TEXT)
     act_node = _find(vis, "activity", "/bottom/", WidgetKind.TEXT)
     power_node = _find(vis, "fleet_power", "", WidgetKind.TEXT)
+    size_limit_node = _find(vis, "size_limit", "", WidgetKind.TEXT)
     hull_node = _find(vis, "hull_points", "/bottom/", WidgetKind.TEXT)
     armor_node = _find(vis, "armor_points", "/bottom/", WidgetKind.TEXT)
     shield_node = _find(vis, "shield_points", "/bottom/", WidgetKind.TEXT)
@@ -78,6 +83,7 @@ def build_fleet_view(
         ("fleet:orders", "Ordini", orders_txt, orders_node),
         ("fleet:activity", "Attività", act_txt, act_node),
         ("fleet:power", "Potenza", _clean_stat(power_node.text) if power_node else "", power_node),
+        ("fleet:size_limit", "Limite comando", _clean(size_limit_node.text) if size_limit_node else "", size_limit_node),
         ("fleet:hull", "Scafo", _clean_stat(hull_node.text) if hull_node else "", hull_node),
         ("fleet:armor", "Corazza", _clean_stat(armor_node.text) if armor_node else "", armor_node),
         ("fleet:shield", "Scudi", _clean_stat(shield_node.text) if shield_node else "", shield_node),
@@ -99,6 +105,11 @@ def build_fleet_view(
             )
 
     for btn_name, path_tok in (
+        ("open_fleet_manager", ""),
+        ("go_to_planet_view", ""),
+        ("investigate", ""),
+        ("cancel_fleet_automation", ""),
+        ("assign_character_button", ""),
         ("focus_on", "/top/"),
         ("deselect", "/top/"),
         ("disband", "/top/"),

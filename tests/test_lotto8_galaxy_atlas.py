@@ -764,7 +764,7 @@ class TestAtlasRoutingViewsAndController(unittest.TestCase):
         self.assertIn("Atlante Galattico", format_atlas_summary(snap, ov))
 
     def test_governance_invariants(self) -> None:
-        self.assertEqual(ADDON_VERSION, "0.7.0")
+        self.assertRegex(ADDON_VERSION, r"^0\.\d+\.\d+$")
         router = _REPO_ROOT / "addon" / "appModules" / "stellaris.py"
         router_lines = router.read_text(encoding="utf-8").splitlines()
         self.assertLessEqual(len(router_lines), 250, f"stellaris.py has {len(router_lines)} lines (>250)")

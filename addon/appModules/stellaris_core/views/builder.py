@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
+from .combat_view import build_combat_stats_view, build_combat_view
 from .event_view import build_event_view
+from .expansion_planner_view import build_colonize_planet_view, build_expansion_planner_view
+from .fleet_manager_view import build_fleet_manager_view
 from .fleet_view import build_fleet_view
 from .frontend_view import build_frontend_view
 from .game_setup_view import build_game_setup_view
@@ -16,6 +19,7 @@ from .outliner_view import build_outliner_view
 from .pause_menu_view import build_pause_menu_view
 from .planet_view import build_planet_view
 from .settings_view import build_settings_view
+from .starbase_view import build_starbase_view
 from .technology_view import build_technology_view
 
 _WINDOW_TITLES_IT: dict[str, str] = {
@@ -27,7 +31,12 @@ _WINDOW_TITLES_IT: dict[str, str] = {
     "context_orders": "Menu Ordini",
     "event_window": "Evento",
     "technology_view": "Ricerca Scientifica",
-    "starbase_view": "Base Stellare",
+    "starbase_view": "Base Stellare e Cantiere",
+    "fleet_manager_view": "Gestore Flotte",
+    "expansion_planner_view": "Pianificatore Espansione",
+    "colonize_planet_view": "Colonizzazione Pianeta",
+    "combat_view": "Combattimento Spaziale",
+    "combat_stats_view": "Rapporto Battaglia",
     "savegame_view": "Salva Partita",
 }
 
@@ -119,6 +128,18 @@ def build_virtual_view(
         return build_gotobox_view(snapshot, active)
     if active.name == "fleet_view" or active.source == "fleet_view":
         return build_fleet_view(snapshot, active)
+    if active.name == "starbase_view" or active.source == "starbase_view":
+        return build_starbase_view(snapshot, active)
+    if active.name == "fleet_manager_view" or active.source == "fleet_manager_view":
+        return build_fleet_manager_view(snapshot, active)
+    if active.name == "expansion_planner_view" or active.source == "expansion_planner_view":
+        return build_expansion_planner_view(snapshot, active)
+    if active.name == "colonize_planet_view" or active.source == "colonize_planet_view":
+        return build_colonize_planet_view(snapshot, active)
+    if active.name == "combat_view" or active.source == "combat_view":
+        return build_combat_view(snapshot, active)
+    if active.name == "combat_stats_view" or active.source == "combat_stats_view":
+        return build_combat_stats_view(snapshot, active)
     if active.name == "start_screen" or active.source == "start_screen":
         return build_start_screen_view(snapshot, active)
     if active.name == "pause_menu" or active.source == "pause_menu":

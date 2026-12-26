@@ -8,12 +8,14 @@ import time
 from typing import Callable, Protocol
 
 from .galaxy_atlas import (
+    FleetStatusSnapshot,
     GalaxySnapshot,
     GalaxyStatus,
     build_bookmarks_view,
     build_galaxy_atlas_view,
     build_system_detail_view,
     format_atlas_summary,
+    format_fleet_combat_status,
 )
 from .help_catalog import (
     build_context_help_view,
@@ -27,7 +29,13 @@ from .speech_priority import SpeechPriority
 from .telemetry import TelemetryLogger, TelemetryRecorder
 from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
+from .views.combat_view import format_combat_summary
 from .views.event_view import format_event_announcement, format_event_full_text
+from .views.expansion_planner_view import (
+    format_colonize_summary,
+    format_expansion_planner_summary,
+)
+from .views.fleet_manager_view import format_fleet_manager_summary
 from .views.fleet_view import build_fleet_view, format_fleet_orders_summary
 from .views.ingame_hud_view import (
     build_ingame_hud_view,
@@ -40,6 +48,7 @@ from .views.market_view import format_market_summary, format_monthly_trade_summa
 from .views.models import VirtualItemKind, VirtualView
 from .views.outliner_view import build_outliner_view
 from .views.planet_view import format_planet_summary
+from .views.starbase_view import format_starbase_summary
 from .views.technology_view import format_technology_summary
 
 VK_B = 0x42
@@ -60,6 +69,13 @@ _TAB_HOTKEYS: dict[str, int] = {
     "planet:tab:corporate": VK_B,
     "market:tab:market": VK_Z,
     "market:tab:slave_market": VK_X,
+    "starbase:tab:starbase": VK_Z,
+    "starbase:tab:defenses": VK_X,
+    "starbase:tab:macro_builder": VK_C,
+    "starbase:tab:shipyard": VK_V,
+    "fm:tab:fleet_manager": VK_Z,
+    "fm:tab:ship_designer": VK_X,
+    "fm:tab:creature_designer": VK_C,
 }
 
 
@@ -132,6 +148,8 @@ class AccessibilityController:
         self._atlas_origin_id: int | None = None
         self._atlas_snapshot: GalaxySnapshot | None = None
         self._atlas_return_view: VirtualView | None = None
+        self._combat_poll_counter: int = 0
+        self._active_combat_fleet_ids: set[int] = set()
 
     @property
     def atlas_mode(self) -> str:
@@ -298,7 +316,38 @@ class AccessibilityController:
                         interrupt=False,
                         dedup_key=f"hud_msg:{new_msgs[0].item_id}:{new_msgs[0].label}",
                     )
+        # Proactive read-only player combat alert every 10 in-game polls
+        if active is not None and active.name not in ("frontendgui", "settings_view", "game_setup", "loadgame_view"):
+            self._combat_poll_counter += 1
+            if self._combat_poll_counter >= 10:
+                self._combat_poll_counter = 0
+                self._check_proactive_combat_alerts()
         return snap
+
+    def _check_proactive_combat_alerts(self) -> None:
+        fleet_fn = getattr(self._galaxy_provider, "read_player_fleets_status", None)
+        if fleet_fn is None:
+            return
+        try:
+            fsnap: FleetStatusSnapshot = fleet_fn()
+        except Exception:
+            return
+        if fsnap.status != GalaxyStatus.READY:
+            return
+        now_ids = {f.fleet_id for f in fsnap.in_combat_fleets}
+        new_combats = [f for f in fsnap.in_combat_fleets if f.fleet_id not in self._active_combat_fleet_ids]
+        self._active_combat_fleet_ids = now_ids
+        if new_combats:
+            f = new_combats[0]
+            loc = f" nel sistema {f.system_name}" if f.system_name else ""
+            msg = f"Allarme combattimento: {f.name} in battaglia{loc}."
+            self._telemetry.record_event("combat_alert", msg)
+            self._speech.say(
+                msg,
+                priority=SpeechPriority.CRITICAL,
+                interrupt=False,
+                dedup_key=f"combat:{f.fleet_id}:{f.system_id}",
+            )
 
     def _resolve_hud_view(self) -> VirtualView | None:
         view = self._nav.current_view
@@ -840,8 +889,16 @@ class AccessibilityController:
         self._telemetry.record_command("read_empire_budget", view_id="maingui", detail=msg[:160])
         self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
-    def open_market_view(self) -> None:
-        """Open or toggle Stellaris Internal Market via left sidebar (Alt+M)."""
+    def _open_sidebar_panel(
+        self,
+        *,
+        toggle_view_ids: tuple[str, ...],
+        sidebar_path: str,
+        fallback_y: int,
+        label_it: str,
+        cmd_name: str,
+    ) -> None:
+        """Open or toggle an in-game left-sidebar panel via hover-and-click."""
         if self._help_mode:
             self._close_help_overlay(announce=False)
         snap = self._last_snapshot
@@ -851,29 +908,32 @@ class AccessibilityController:
             self._announce_unavailable()
             return
         cur = self._nav.current_view
-        if cur is not None and cur.view_id in ("market_view", "monthly_trade_view"):
+        if cur is not None and cur.view_id in toggle_view_ids:
             self.go_back()
             return
         in_game_wins = (
-            "maingui", "outliner", "planet_view", "fleet_view", "technology_view", "market_view", "monthly_trade_view",
+            "maingui", "outliner", "planet_view", "fleet_view", "starbase_view",
+            "technology_view", "market_view", "monthly_trade_view",
+            "fleet_manager_view", "expansion_planner_view", "colonize_planet_view",
+            "combat_view", "combat_stats_view",
         )
         in_game = any(w.name in in_game_wins or w.source in in_game_wins for w in snap.windows)
         if not in_game:
             self._speech.say(
-                "Il Mercato Interno è disponibile solo in partita.",
+                f"{label_it} è disponibile solo in partita.",
                 priority=SpeechPriority.USER_ACTION,
                 interrupt=True,
             )
             return
         mg_win = next((w for w in snap.windows if w.name == "maingui" or w.source == "maingui"), None)
         sb_btn = next(
-            (w for w in mg_win.widgets if w.container_path == "maingui/sidebar/market_button"),
+            (w for w in mg_win.widgets if w.container_path == sidebar_path),
             None,
         ) if mg_win is not None else None
         if sb_btn is not None and sb_btn.rect is not None and sb_btn.rect.client_center is not None:
             bx, by = int(sb_btn.rect.client_center.x), int(sb_btn.rect.client_center.y)
         else:
-            bx, by = -96, 580
+            bx, by = -96, fallback_y
         if bx >= 0:
             ok, reason = self._executor.click_client(bx, by)
         else:
@@ -884,19 +944,70 @@ class AccessibilityController:
             else:
                 ok, reason = self._executor.click_client(target_x, by)
         self._telemetry.record_command(
-            "open_market_view",
+            cmd_name,
             view_id=cur.view_id if cur else "",
             detail=f"btn=({bx},{by}) ok={ok} reason={reason}",
         )
         if not ok:
             self._speech.say(
-                f"Impossibile aprire il Mercato Interno: {reason}.",
+                f"Impossibile aprire {label_it}: {reason}.",
                 priority=SpeechPriority.USER_ACTION,
                 interrupt=True,
             )
             return
         if reason != "dispatched_async":
             self.poll_once()
+
+    def open_market_view(self) -> None:
+        """Open or toggle Stellaris Internal Market via left sidebar (Alt+M)."""
+        self._open_sidebar_panel(
+            toggle_view_ids=("market_view", "monthly_trade_view"),
+            sidebar_path="maingui/sidebar/market_button",
+            fallback_y=580,
+            label_it="Il Mercato Interno",
+            cmd_name="open_market_view",
+        )
+
+    def open_fleet_manager_view(self) -> None:
+        """Open or toggle Stellaris Fleet Manager via left sidebar (Alt+V)."""
+        self._open_sidebar_panel(
+            toggle_view_ids=("fleet_manager_view",),
+            sidebar_path="maingui/sidebar/fleet_manager_button",
+            fallback_y=420,
+            label_it="Il Gestore Flotte",
+            cmd_name="open_fleet_manager_view",
+        )
+
+    def open_expansion_planner_view(self) -> None:
+        """Open or toggle Stellaris Expansion Planner via left sidebar (Alt+P)."""
+        self._open_sidebar_panel(
+            toggle_view_ids=("expansion_planner_view",),
+            sidebar_path="maingui/sidebar/expansion_planner_button",
+            fallback_y=380,
+            label_it="Il Pianificatore Espansione",
+            cmd_name="open_expansion_planner_view",
+        )
+
+    def read_combat_status(self) -> None:
+        """Read active combat window or read-only player fleet combat monitor (Alt+C)."""
+        cur = self._nav.current_view
+        if cur is not None and cur.view_id in ("combat_view", "combat_stats_view"):
+            msg = format_combat_summary(cur)
+            self._telemetry.record_command("read_combat_status", view_id=cur.view_id, detail=msg[:160])
+            self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        fleet_fn = getattr(self._galaxy_provider, "read_player_fleets_status", None)
+        if fleet_fn is None:
+            self._speech.say(
+                "Monitor combattimenti non disponibile in questa sessione.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        fsnap: FleetStatusSnapshot = fleet_fn()
+        msg = format_fleet_combat_status(fsnap)
+        self._telemetry.record_command("read_combat_status", view_id="fleet_pool", detail=msg[:160])
+        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def _announce_unavailable(self) -> None:
         snap = self._last_snapshot
@@ -1442,6 +1553,30 @@ class AccessibilityController:
             else:
                 self._speech.say("Chiuso Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
             return True
+        _smart_close_map: dict[str, tuple[str, ...]] = {
+            "starbase_view": ("starbase:side:close", "starbase:action:close"),
+            "fleet_manager_view": ("fm:side:close", "fm:action:close"),
+            "expansion_planner_view": ("exp:action:close",),
+            "colonize_planet_view": ("col:action:close",),
+            "combat_view": ("combat:action:close",),
+            "combat_stats_view": ("combat_stats:action:close",),
+        }
+        if view.view_id in _smart_close_map:
+            for target_id in _smart_close_map[view.view_id]:
+                cbtn = next((i for i in view.items if i.item_id == target_id and i.enabled and i.target_point is not None), None)
+                if cbtn is not None and cbtn.target_point is not None:
+                    ok, reason = self._executor.click_client(cbtn.target_point.x, cbtn.target_point.y)
+                    self._telemetry.record_command("go_back", view_id=view.view_id, item_id=cbtn.item_id, detail=f"ok={ok} reason={reason}")
+                    if not ok:
+                        self._speech.say(f"Impossibile chiudere {view.title}: {reason}.", priority=SpeechPriority.USER_ACTION)
+                        return True
+                    if reason == "dispatched_async":
+                        self._pending_action_kind = "go_back"
+                        self._pending_item_id = cbtn.item_id
+                        self._pending_before_val = ""
+                        return True
+                    self.poll_once()
+                    return True
         if view.view_id == "monthly_trade_view":
             btn = next((i for i in view.items if i.item_id == "monthly_trade:cancel" and i.enabled and i.target_point is not None), None)
             if btn is not None and btn.target_point is not None:
@@ -1651,6 +1786,21 @@ class AccessibilityController:
             return
         if view.view_id == "monthly_trade_view":
             self._speech.say(format_monthly_trade_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "starbase_view":
+            self._speech.say(format_starbase_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "fleet_manager_view":
+            self._speech.say(format_fleet_manager_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "expansion_planner_view":
+            self._speech.say(format_expansion_planner_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "colonize_planet_view":
+            self._speech.say(format_colonize_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id in ("combat_view", "combat_stats_view"):
+            self._speech.say(format_combat_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         self._speech.say(
             self._announce_view_header(view),

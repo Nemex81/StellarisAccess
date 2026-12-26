@@ -10,18 +10,22 @@ from typing import Any, Callable
 try:
     from ..stellaris_core.galaxy_atlas import (
         CelestialBody,
+        FleetStatusSnapshot,
         GalaxySnapshot,
         GalaxyStatus,
         HyperlaneEdge,
+        PlayerFleetEntry,
         StarSystemNode,
         compass_direction,
     )
 except ImportError:
     from stellaris_core.galaxy_atlas import (
         CelestialBody,
+        FleetStatusSnapshot,
         GalaxySnapshot,
         GalaxyStatus,
         HyperlaneEdge,
+        PlayerFleetEntry,
         StarSystemNode,
         compass_direction,
     )
@@ -637,5 +641,122 @@ class GalaxyMemoryProvider:
             capital_system_id=capital_id,
             total_galaxy_systems=len(all_sys_ids),
             systems=tuple(nodes),
+            elapsed_ms=max(0.0, (self._clock() - t0) * 1000.0),
+        )
+
+    def read_player_fleets_status(self) -> FleetStatusSnapshot:
+        """Read ONLY player-owned fleets and combat state (zero AI/enemy leak)."""
+        t0 = self._clock()
+
+        def _fail(status: GalaxyStatus, reason: str) -> FleetStatusSnapshot:
+            return FleetStatusSnapshot(
+                status=status,
+                reason=reason,
+                player_country_id=None,
+                fleets=(),
+                elapsed_ms=max(0.0, (self._clock() - t0) * 1000.0),
+            )
+
+        gcfg = self._schema.get("galaxy")
+        if not isinstance(gcfg, dict) or not isinstance(gcfg.get("fleet"), dict):
+            return _fail(GalaxyStatus.SCHEMA_MISMATCH, "missing_fleet_schema")
+        if not self._reader.is_attached():
+            return _fail(GalaxyStatus.DETACHED, "process_not_attached")
+        pid = int(self._reader.get_process_id() or 0)
+        module_base = int(self._reader.get_module_base() or 0)
+        if module_base <= 0:
+            return _fail(GalaxyStatus.READ_ERROR, "invalid_module_base")
+        pe_ok, pe_reason = self._ensure_pe_valid(pid, module_base)
+        if not pe_ok:
+            return _fail(GalaxyStatus.SCHEMA_MISMATCH, pe_reason)
+
+        grva = gcfg["globals_rva"]
+        gscfg = gcfg["gamestate"]
+        fcfg = gcfg["fleet"]
+        gocfg = gcfg["galactic_object"]
+        fleet_pool_rva_raw = grva.get("fleet_pool")
+        if not fleet_pool_rva_raw:
+            return _fail(GalaxyStatus.SCHEMA_MISMATCH, "missing_fleet_pool_rva")
+
+        gs_ptr = read_u64(self._reader, module_base + parse_int(grva["g_pGameState"]))
+        if gs_ptr is None or not is_valid_user_ptr(gs_ptr):
+            return _fail(GalaxyStatus.NOT_IN_GAME, "gamestate_null")
+        players_ptr = read_u64(self._reader, gs_ptr + parse_int(gscfg["players_ptr"]))
+        players_cnt = read_i32(self._reader, gs_ptr + parse_int(gscfg["players_count"]))
+        if (
+            players_ptr is None
+            or players_cnt is None
+            or players_cnt <= 0
+            or not is_valid_user_ptr(players_ptr)
+        ):
+            return _fail(GalaxyStatus.NOT_IN_GAME, "no_players")
+        player_country_id = read_u32(
+            self._reader, players_ptr + parse_int(gscfg["player_country_id"])
+        )
+        if player_country_id is None or player_country_id == _INVALID_ID:
+            return _fail(GalaxyStatus.NOT_IN_GAME, "invalid_player_country")
+
+        fleet_pool_ptr = read_u64(self._reader, module_base + parse_int(fleet_pool_rva_raw))
+        if fleet_pool_ptr is None or not is_valid_user_ptr(fleet_pool_ptr):
+            return _fail(GalaxyStatus.READ_ERROR, "fleet_pool_null")
+        pcfg = gcfg["pool"]
+        slots_base = read_u64(self._reader, fleet_pool_ptr + parse_int(pcfg["slots_ptr"]))
+        capacity = read_u32(self._reader, fleet_pool_ptr + parse_int(pcfg["capacity"]))
+        if slots_base is None or capacity is None or not is_valid_user_ptr(slots_base):
+            return _fail(GalaxyStatus.READ_ERROR, "fleet_pool_invalid")
+
+        max_fleets = min(int(capacity), int(fcfg.get("max_fleets", 2048)))
+        slot_stride = parse_int(pcfg["slot_stride"])
+        slot_obj_off = parse_int(pcfg["slot_obj_ptr"])
+        fid_off = parse_int(fcfg["id"])
+        floc_off = parse_int(fcfg["loc_string_base"])
+        fowner_off = parse_int(fcfg["owner_country_id"])
+        fsys_off = parse_int(fcfg["current_system_id"])
+        fcombat_off = parse_int(fcfg["in_combat"])
+        go_pool_rva = parse_int(grva["galactic_object_pool"])
+        go_id_off = parse_int(gocfg["id"])
+        go_name_off = parse_int(gocfg["name_std_string"])
+        sys_name_cache: dict[int, str] = {}
+        fleets: list[PlayerFleetEntry] = []
+
+        for idx in range(max_fleets):
+            fptr = read_u64(self._reader, slots_base + slot_obj_off + idx * slot_stride)
+            if fptr is None or not is_valid_user_ptr(fptr):
+                continue
+            owner_id = read_u32(self._reader, fptr + fowner_off)
+            if owner_id != player_country_id:
+                continue
+            fid = read_u32(self._reader, fptr + fid_off)
+            if fid is None or fid == _INVALID_ID:
+                continue
+            fname = self._read_loc_string(fptr + floc_off, gcfg) or f"Flotta {fid}"
+            sys_raw = read_u32(self._reader, fptr + fsys_off)
+            sys_id = None if (sys_raw is None or sys_raw == _INVALID_ID) else sys_raw
+            sys_name = ""
+            if sys_id is not None:
+                if sys_id in sys_name_cache:
+                    sys_name = sys_name_cache[sys_id]
+                else:
+                    sptr = self._pool_lookup(module_base, go_pool_rva, sys_id, gcfg)
+                    if sptr and read_u32(self._reader, sptr + go_id_off) == sys_id:
+                        rname = read_std_string(self._reader, sptr + go_name_off) or ""
+                        sys_name = self._loc.resolve(rname) if rname else f"Sistema {sys_id}"
+                    sys_name_cache[sys_id] = sys_name
+            in_combat = (read_i32(self._reader, fptr + fcombat_off) or 0) != 0
+            fleets.append(
+                PlayerFleetEntry(
+                    fleet_id=fid,
+                    name=fname,
+                    system_id=sys_id,
+                    system_name=sys_name,
+                    in_combat=in_combat,
+                )
+            )
+
+        return FleetStatusSnapshot(
+            status=GalaxyStatus.READY,
+            reason="",
+            player_country_id=player_country_id,
+            fleets=tuple(fleets),
             elapsed_ms=max(0.0, (self._clock() - t0) * 1000.0),
         )

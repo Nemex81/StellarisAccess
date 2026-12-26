@@ -62,6 +62,9 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
             ("Alt F o NVDA Shift F", "Apre o chiude la Ricerca Rapida Sistemi (gotobox)."),
             ("Alt K o NVDA Shift K", "Apre o chiude la finestra Ricerca Scientifica (Fisica, Sociologia, Ingegneria)."),
             ("Alt Q o NVDA Shift Q", "Legge stato e coda ordini della flotta o nave selezionata."),
+            ("Alt V o NVDA Shift V", "Apre o chiude il Gestore Flotte (capacità navale, modelli, rinforzi e potenziamenti)."),
+            ("Alt P o NVDA Shift P", "Apre o chiude il Pianificatore Espansione (pianeti abitabili e colonizzazione)."),
+            ("Alt C o NVDA Shift C", "Legge stato combattimenti attivi e posizione delle flotte del tuo impero."),
             ("Control Shift Invio", "Esegue clic destro al centro della mappa per aprire il Menu Ordini sul sistema centrato."),
             ("Alt T o NVDA Shift T", "Legge data corrente, stato di pausa e velocità di gioco."),
             ("Alt R o NVDA Shift R", "Legge tutte le risorse principali con i saldi mensili."),
@@ -160,6 +163,9 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Alt O o NVDA Shift O", "Apre la navigazione dell'Outliner per settori, pianeti, flotte, navi e cantieri."),
             ("Alt F o NVDA Shift F", "Apre la Ricerca Rapida Sistemi per centrare la mappa su un sistema conosciuto."),
             ("Alt Q o NVDA Shift Q", "Legge stato e coda ordini della flotta o nave selezionata."),
+            ("Alt V o NVDA Shift V", "Apre o chiude il Gestore Flotte (capacità navale, modelli, rinforzi e potenziamenti)."),
+            ("Alt P o NVDA Shift P", "Apre o chiude il Pianificatore Espansione (pianeti abitabili e colonizzazione)."),
+            ("Alt C o NVDA Shift C", "Legge stato combattimenti attivi e posizione delle flotte del tuo impero."),
             ("Control Shift Invio", "Esegue clic destro al centro della mappa per impartire ordini al sistema centrato."),
             ("Alt T o NVDA Shift T", "Legge data corrente, pausa e velocità."),
             ("Alt R o NVDA Shift R", "Legge tutte le risorse con i saldi mensili."),
@@ -264,11 +270,60 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         ),
     ),
     "starbase_view": (
-        "Base Stellare",
+        "Base Stellare e Cantiere",
         (
-            ("Su e Giù", "Scorri informazioni e comandi visibili della base stellare."),
-            ("Invio", "Attiva il comando selezionato."),
-            ("Escape", "Chiude la base stellare e ritorna alla riga precedente dell'Outliner."),
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta tra Schede Base Stellare, Stato, Moduli ed Edifici, Cantiere Navale, Coda e Azioni."),
+            ("Invio su una scheda", "Cambia scheda tramite tasti nativi Z Base, X Difese, C Costruttore Flotta, V Cantiere Navale."),
+            ("Invio su un modulo, edificio o nave", "Costruisce o annulla la voce selezionata."),
+            ("Numpad diviso", "Legge classe, capacità moduli, difese e costruzioni in coda."),
+            ("Escape", "Chiude prima il pannello laterale e poi la Base Stellare."),
+        ),
+    ),
+    "fleet_manager_view": (
+        "Gestore Flotte",
+        (
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta tra Schede, Capacità e Rinforzi, Flotte Gestite, Flotta Selezionata e Azioni."),
+            ("Sinistra e Destra o Numpad 4 e 6", "Regola la quantità desiderata di ogni modello nave nella flotta selezionata."),
+            ("Invio su una scheda", "Passa tra Gestore Flotte (Z), Progettista Navi (X) e Progettista Creature (C)."),
+            ("Numpad diviso", "Legge capacità navale, flotta selezionata e numero di flotte gestite."),
+            ("Escape o Alt V", "Chiude prima l'aggiunta modelli e poi il Gestore Flotte."),
+        ),
+    ),
+    "expansion_planner_view": (
+        "Pianificatore Espansione",
+        (
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta tra Filtri Espansione, Pianeti Abitabili e Ordinamento."),
+            ("Invio o Spazio su un filtro", "Attiva o disattiva il filtro (ispezionato, colonizzabile, terraformazione)."),
+            ("Invio su un pianeta", "Seleziona il pianeta per centrarlo o avviare la colonizzazione."),
+            ("Numpad diviso", "Legge il numero di pianeti trovati e i dettagli del primo."),
+            ("Escape o Alt P", "Chiude il Pianificatore Espansione."),
+        ),
+    ),
+    "colonize_planet_view": (
+        "Colonizzazione Pianeta",
+        (
+            ("Su e Giù o Numpad 8 e 2", "Scorri dati del pianeta, specie o navi colonia disponibili e conferma."),
+            ("Invio su una specie o nave colonia", "Seleziona la sorgente di colonizzazione."),
+            ("Invio su Colonizza", "Avvia la colonizzazione del pianeta."),
+            ("Numpad diviso", "Legge pianeta, classe, taglia e numero di opzioni disponibili."),
+            ("Escape", "Annulla la colonizzazione e chiude il dialogo."),
+        ),
+    ),
+    "combat_view": (
+        "Combattimento Spaziale",
+        (
+            ("Su e Giù o Numpad 8 e 2", "Scorri danni alleati e nemici, flotte coinvolte e azioni battaglia."),
+            ("Invio su Ritirata FTL di Emergenza", "Ordina la ritirata immediata della flotta in difficoltà."),
+            ("Alt C o Numpad diviso", "Rilegge il riepilogo sintetico del combattimento in corso."),
+            ("Escape", "Chiude la finestra del combattimento."),
+        ),
+    ),
+    "combat_stats_view": (
+        "Rapporto Battaglia",
+        (
+            ("Su e Giù o Numpad 8 e 2", "Scorri luogo, flotte coinvolte e navi perse."),
+            ("Alt C o Numpad diviso", "Rilegge esito e perdite principali della battaglia."),
+            ("Escape", "Chiude il rapporto battaglia."),
         ),
     ),
     "pause_menu": (
@@ -436,7 +491,7 @@ def format_global_help_text() -> str:
         "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
         "Invio per attivare. Spazio mette in pausa in partita. "
         "Escape per chiudere aiuto, Outliner o finestre. "
-        "Alt O per Outliner, Alt G atlante galattico, Alt Shift B segnalibri, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
+        "Alt O per Outliner, Alt G atlante galattico, Alt Shift B segnalibri, Alt V gestore flotte, Alt P pianificatore espansione, Alt C stato combattimenti, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
         "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
         "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
         "Numpad punto per silenzio. "

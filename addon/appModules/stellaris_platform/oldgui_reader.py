@@ -977,12 +977,15 @@ class OldGuiMemoryProvider:
             return ("", tuple(windows))
 
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int, int]:
-            # Priority tiers: 3 events/context/monthly trade, 2 modals/overlays, 1 entity/panel views, 0 base HUD.
-            if win.source in ("event_window", "context_orders", "monthly_trade_view"):
+            # Priority tiers: 3 events/context/monthly trade/colonize/combat stats, 2 modals/overlays, 1 entity/panel views, 0 base HUD.
+            if win.source in ("event_window", "context_orders", "monthly_trade_view", "colonize_planet_view", "combat_stats_view"):
                 tier = 3
             elif win.source in ("frontendgui", "maingui", "outliner", "zorder"):
                 tier = 0
-            elif win.source in ("technology_view", "planet_view", "market_view", "fleet_view", "fleet_action_view", "starbase_view"):
+            elif win.source in (
+                "technology_view", "planet_view", "market_view", "fleet_view", "fleet_action_view",
+                "starbase_view", "fleet_manager_view", "expansion_planner_view", "combat_view", "ship_designer_view",
+            ):
                 tier = 1
             else:
                 tier = 2
@@ -1691,7 +1694,7 @@ class OldGuiMemoryProvider:
             )
         return out
 
-    def _find_sidebar_market_button(
+    def _find_sidebar_buttons(
         self,
         ordered_z_owners: list[int],
         gui_ptr: int,
@@ -1699,17 +1702,26 @@ class OldGuiMemoryProvider:
         viewport: ViewportInfo | None,
         focused_addr: int,
         zmap: dict[int, int],
-    ) -> RawWidgetNode | None:
-        """Locate the hidden/slid-out left sidebar 'Mercato'/'Market' button from Z-order."""
+    ) -> list[RawWidgetNode]:
+        """Locate hidden/slid-out left sidebar navigation buttons from Z-order in a single pass."""
         if not ordered_z_owners:
-            return None
+            return []
+        specs: tuple[tuple[str, tuple[str, ...]], ...] = (
+            ("market_button", ("mercato", "market")),
+            ("expansion_planner_button", ("planner espansione", "expansion planner")),
+            ("fleet_manager_button", ("gestione navale", "fleet manager", "ship management")),
+        )
+        label_map = {lbl: btn_name for btn_name, labels in specs for lbl in labels}
         vts = self._schema["vtables_rva"]
         vt_btn = module_base + parse_int(vts["CButton"])
         vt_txt = module_base + parse_int(vts["CInstantTextBox"])
         go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
         type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
         owner_off = parse_int(self._schema["widgets"].get("button_owner_obj", "0x28"))
+        found: dict[str, RawWidgetNode] = {}
         for idx, owner in enumerate(ordered_z_owners):
+            if len(found) == len(specs):
+                break
             if not is_valid_user_ptr(owner) or read_u64(self._reader, owner) != vt_txt:
                 continue
             tp = read_u64(self._reader, owner + go_type_off)
@@ -1718,7 +1730,8 @@ class OldGuiMemoryProvider:
             if read_std_string(self._reader, tp + type_name_off, max_len=64) != "text":
                 continue
             txt = self._read_instant_text_box_string(owner).strip().lower()
-            if txt not in ("mercato", "market"):
+            btn_name = label_map.get(txt)
+            if btn_name is None or btn_name in found:
                 continue
             par = read_u64(self._reader, owner + owner_off) or 0
             for j in range(max(0, idx - 3), min(len(ordered_z_owners), idx + 4)):
@@ -1728,15 +1741,15 @@ class OldGuiMemoryProvider:
                 if par and (read_u64(self._reader, cand + owner_off) or 0) != par:
                     continue
                 nd = self._read_widget_entry(
-                    widget_ptr=cand, widget_name="market_button", kind=WidgetKind.BUTTON,
+                    widget_ptr=cand, widget_name=btn_name, kind=WidgetKind.BUTTON,
                     gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
                     ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
                     container_path="maingui/sidebar",
                 )
                 if nd is not None and nd.rect is not None and nd.rect.client_center is not None:
-                    return RawWidgetNode(
+                    found[btn_name] = RawWidgetNode(
                         address=nd.address,
-                        name="market_button",
+                        name=btn_name,
                         kind=WidgetKind.BUTTON,
                         text=txt.title(),
                         visible=False,
@@ -1747,9 +1760,10 @@ class OldGuiMemoryProvider:
                         covered=False,
                         z_index=nd.z_index,
                         rect=nd.rect,
-                        container_path="maingui/sidebar/market_button",
+                        container_path=f"maingui/sidebar/{btn_name}",
                     )
-        return None
+                    break
+        return list(found.values())
 
     def read_snapshot(self) -> ProbeSnapshot:
         """Perform one complete, fail-closed, read-only pass over pdx_oldgui."""
@@ -1855,10 +1869,16 @@ class OldGuiMemoryProvider:
                     ("planet_view_offset", "planet_view", False),
                     ("fleet_view_offset", "fleet_view", False),
                     ("fleet_action_view_offset", "fleet_action_view", False),
+                    ("combat_view_offset", "combat_view", False),
+                    ("combat_stats_view_offset", "combat_stats_view", False),
                     ("starbase_view_offset", "starbase_view", False),
                     ("gotobox_view_offset", "gotobox", False),
                     ("savegame_view_offset", "savegame_view", False),
                     ("loadgame_view_offset", "loadgame_view", False),
+                    ("colonize_planet_view_offset", "colonize_planet_view", False),
+                    ("expansion_planner_view_offset", "expansion_planner_view", False),
+                    ("fleet_manager_view_offset", "fleet_manager_view", False),
+                    ("ship_designer_view_offset", "ship_designer_view", False),
                     ("market_view_offset", "market_view", False),
                     ("monthly_trade_view_offset", "monthly_trade_view", False),
                 )
@@ -1893,7 +1913,7 @@ class OldGuiMemoryProvider:
                                 focused_addr=focused_addr,
                                 zmap=zmap,
                             )
-                            sb_mkt = self._find_sidebar_market_button(
+                            sb_btns = self._find_sidebar_buttons(
                                 ordered_z_owners=ordered_z_owners,
                                 gui_ptr=gui_ptr,
                                 module_base=module_base,
@@ -1901,8 +1921,8 @@ class OldGuiMemoryProvider:
                                 focused_addr=focused_addr,
                                 zmap=zmap,
                             )
-                            if sb_mkt is not None:
-                                extra.append(sb_mkt)
+                            if sb_btns:
+                                extra.extend(sb_btns)
                             if extra:
                                 ig_snap = WindowSnapshot(
                                     name=ig_snap.name,

@@ -2,54 +2,40 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>StellarisAccess 0.7.0 - Quick Guide</title>
+  <title>StellarisAccess 0.8.0 - Quick Guide</title>
 </head>
 <body>
-  <h1>StellarisAccess 0.7.0</h1>
+  <h1>StellarisAccess 0.8.0</h1>
   <p>Read-only native NVDA accessibility layer for Stellaris (pdx_oldgui). Zero memory writes and no mandatory OCR dependency.</p>
 
-  <h2>Scope of version 0.7.0</h2>
+  <h2>Scope of version 0.8.0</h2>
   <ul>
-    <li>Dynamic Galaxy Atlas (Alt+G / NVDA+Shift+G): lists only known star systems strictly enforcing Stellaris official fog of war, hyperlanes with in-Atlas graph traversal and masked unexplored neighbors, transit permissions and closed borders, BFS jump distances and step-by-step routes, Italian-localized celestial bodies with survey state, and persistent per-campaign bookmarks (Alt+Shift+B and Control+Shift+Numpad 1-9 / Control+Numpad 1-9).</li>
-    <li>Planet View (planet_view.gui): colony status, tabs (Z/X/C/V/B), districts and buildings (CGridBox), build queue, and sidebar panels such as Decisions.</li>
-    <li>Internal Market and Automatic Monthly Trades (market_view.gui and monthly_trade_view.gui): Alt+M opener, resource selection, instant buy/sell, and monthly trade management.</li>
-    <li>Empire Budget (Alt+I), Events (eventwindow.gui), Technology View (technology_view.gui), dual-level runtime telemetry and logging, Quick Solar System Search, Fleet View, Orders context menu, virtualized Outliner, and General/Contextual Help.</li>
+    <li>Starbase and Shipyard View (starbase_view.gui): Z/X/C/V tabs, modules, buildings, ship building, build queue, and side panel with smart Escape.</li>
+    <li>Fleet Manager (fleet_manager_view.gui, Alt+V / NVDA+Shift+V): Z/X/C tabs, naval capacity, reinforce all, create fleet, Left/Right ship composition spin options, add-design side panel, and fleet actions.</li>
+    <li>Expansion Planner and Colonization (expansion_planner_view.gui, colonize_planet_view.gui, Alt+P / NVDA+Shift+P): filters, habitable planets list, and colonization confirmation dialog.</li>
+    <li>Combat Status UI and read-only RAM monitor (combat_view.gui, combat_stats_view.gui, Alt+C / NVDA+Shift+C): active battle summary with Emergency FTL retreat, post-battle report, and proactive player-only combat alerts.</li>
+    <li>Dynamic Galaxy Atlas (Alt+G, bookmarks Alt+Shift+B), Planet View, Internal Market (Alt+M), Empire Budget (Alt+I), Events, Technology (Alt+K), enhanced Fleet View (Alt+Q), Outliner, and dual-level telemetry.</li>
   </ul>
 
   <h2>Keyboard and Numpad Commands</h2>
   <ul>
-    <li>Up Arrow / Numpad 8: previous item (safe loop).</li>
-    <li>Down Arrow / Numpad 2: next item (safe loop).</li>
-    <li>Left Arrow / Numpad 4: previous spinner, slider, or monthly trade value, or previous item.</li>
-    <li>Right Arrow / Numpad 6: next spinner, slider, or monthly trade value, or next item.</li>
-    <li>Page Down / Shift+Left: coarse slider decrease (5 steps) or jump back 5 items.</li>
-    <li>Page Up / Shift+Right: coarse slider increase (5 steps) or jump forward 5 items.</li>
-    <li>Tab / Numpad 9: next section or branch.</li>
-    <li>Shift+Tab / Numpad 7: previous section or branch.</li>
-    <li>Enter / Numpad Enter: activate current control (or open system / traverse hyperlane in Atlas).</li>
-    <li>Space: activate current control in menus; pause/unpause in game.</li>
-    <li>Escape: close help, system detail, Galaxy Atlas, Bookmarks, planet sidebar, monthly trade dialog, Market, tech sub-panel, quick search, Orders menu, Outliner, or active window.</li>
-    <li>Alt+G / NVDA+Shift+G: open or toggle the Dynamic Galaxy Atlas.</li>
-    <li>Alt+Shift+B / NVDA+Shift+B: open or toggle persistent Galaxy Bookmarks for the current campaign.</li>
-    <li>Control+Shift+Numpad 1-9: save the active or selected Atlas system into bookmark slot 1-9.</li>
-    <li>Control+Numpad 1-9: jump straight to the bookmarked system inside the Atlas.</li>
-    <li>Alt+M / NVDA+Shift+M: open or toggle the Internal Market.</li>
-    <li>Alt+I / NVDA+Shift+I: read the Empire Budget highlighting any deficits.</li>
-    <li>Alt+O / NVDA+Shift+O: toggle between in-game HUD and virtualized Outliner.</li>
-    <li>Alt+K / NVDA+Shift+K: open or toggle Technology View.</li>
-    <li>Alt+F / NVDA+Shift+F: open Quick Solar System Search (gotobox).</li>
-    <li>Alt+Q / NVDA+Shift+Q: read selected fleet status and order queue.</li>
-    <li>Ctrl+Shift+Enter: right-click map center to open the Orders menu on the centered system.</li>
-    <li>Alt+T / Alt+R / Alt+A: read in-game time, resources, and alerts.</li>
-    <li>Numpad 5: repeat current item.</li>
-    <li>Numpad /: window summary (Atlas, System, Bookmarks, Planet, Market, Monthly Trade, Technology, Events).</li>
-    <li>Numpad . (Decimal/Delete): stop speech.</li>
-    <li>NVDA+H / F1 / Alt+H: toggle navigable General Help.</li>
-    <li>Alt+Shift+H / NVDA+Shift+H: toggle dynamic Contextual Help.</li>
-    <li>Alt+Shift+L / NVDA+Shift+L: toggle runtime log level between Light and Debug.</li>
-    <li>NVDA+Shift+S: announce add-on status, log level, and active window.</li>
-    <li>NVDA+Shift+D: save diagnostic JSON report with telemetry.</li>
-    <li>NVDA+Shift+E: toggle StellarisAccess on or off.</li>
+    <li>Up / Numpad 8 and Down / Numpad 2: item navigation with safe loop.</li>
+    <li>Left / Numpad 4 and Right / Numpad 6: adjust spinners, sliders, monthly trades, or Fleet Manager ship counts.</li>
+    <li>Tab / Numpad 9 and Shift+Tab / Numpad 7: jump sections.</li>
+    <li>Enter / Numpad Enter: activate current control. Space: activate in menus, pause in game.</li>
+    <li>Escape: smart close for side panels and active windows.</li>
+    <li>Alt+V / NVDA+Shift+V: toggle Fleet Manager.</li>
+    <li>Alt+P / NVDA+Shift+P: toggle Expansion Planner.</li>
+    <li>Alt+C / NVDA+Shift+C: read combat status and player fleet locations.</li>
+    <li>Alt+G / NVDA+Shift+G: toggle Dynamic Galaxy Atlas.</li>
+    <li>Alt+Shift+B / NVDA+Shift+B: toggle Galaxy Bookmarks.</li>
+    <li>Control+Shift+Numpad 1-9 / Control+Numpad 1-9: save or jump to bookmark slot.</li>
+    <li>Alt+M / Alt+I / Alt+O / Alt+K / Alt+F / Alt+Q: Market, Budget, Outliner, Technology, Gotobox, Fleet Orders.</li>
+    <li>Ctrl+Shift+Enter: right-click map center for Orders menu.</li>
+    <li>Alt+T / Alt+R / Alt+A: time, resources, alerts.</li>
+    <li>Numpad 5 / Numpad / / Numpad .: repeat, window summary, stop speech.</li>
+    <li>NVDA+H / F1 / Alt+H: General Help. Alt+Shift+H / NVDA+Shift+H: Contextual Help.</li>
+    <li>Alt+Shift+L: toggle Light/Debug logging. NVDA+Shift+S / D / E: status, diagnostic JSON, toggle add-on.</li>
   </ul>
 </body>
 </html>
