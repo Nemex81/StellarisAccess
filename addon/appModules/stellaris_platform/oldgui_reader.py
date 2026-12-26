@@ -977,14 +977,22 @@ class OldGuiMemoryProvider:
             return ("", tuple(windows))
 
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int, int]:
-            # Priority tiers: 3 events/context/monthly trade/colonize/combat stats, 2 modals/overlays, 1 entity/panel views, 0 base HUD.
-            if win.source in ("event_window", "context_orders", "monthly_trade_view", "colonize_planet_view", "combat_stats_view"):
+            # Priority tiers: 3 events/dialogs/modals, 2 overlays, 1 entity/panel views, 0 base HUD.
+            if win.source in (
+                "event_window", "context_orders", "monthly_trade_view", "colonize_planet_view", "combat_stats_view",
+                "assign_trait_view", "select_leader_view", "assign_leader_view", "ascension_perks_view",
+                "war_goals_view", "agreement_negotiation_view", "espionage_operation_view",
+            ):
                 tier = 3
             elif win.source in ("frontendgui", "maingui", "outliner", "zorder"):
                 tier = 0
             elif win.source in (
                 "technology_view", "planet_view", "market_view", "fleet_view", "fleet_action_view",
                 "starbase_view", "fleet_manager_view", "expansion_planner_view", "combat_view", "ship_designer_view",
+                "council_view", "government_view", "edicts_view", "factions_view", "situation_log", "empire_view",
+                "leaders_view", "leader_pool_view", "traditions_view", "species_view", "galaxy_view",
+                "diplomacy_view", "first_contact_view", "federation_view", "galactic_community_view",
+                "waroverview", "claims_view",
             ):
                 tier = 1
             else:
@@ -1707,9 +1715,18 @@ class OldGuiMemoryProvider:
         if not ordered_z_owners:
             return []
         specs: tuple[tuple[str, tuple[str, ...]], ...] = (
-            ("market_button", ("mercato", "market")),
+            ("situation_log_button", ("rapporto", "situation log")),
+            ("government_button", ("governo", "government")),
+            ("traditions_button", ("gestione società", "society management", "traditions")),
+            ("leaders_button", ("leader", "leaders")),
+            ("species_button", ("specie", "species")),
+            ("empire_button", ("colonie e settori", "planets and sectors")),
             ("expansion_planner_button", ("planner espansione", "expansion planner")),
             ("fleet_manager_button", ("gestione navale", "fleet manager", "ship management")),
+            ("contacts_button", ("contatti", "contacts")),
+            ("discoveries_button", ("scoperte", "discoveries")),
+            ("claims_button", ("rivendicazioni", "claims")),
+            ("market_button", ("mercato", "market")),
         )
         label_map = {lbl: btn_name for btn_name, labels in specs for lbl in labels}
         vts = self._schema["vtables_rva"]
@@ -1866,19 +1883,43 @@ class OldGuiMemoryProvider:
                     ("main_view_offset", "maingui", True),
                     ("start_screen_view_offset", "start_screen", False),
                     ("pause_view_offset", "pause_menu", False),
+                    ("leader_pool_view_offset", "leader_pool_view", False),
                     ("planet_view_offset", "planet_view", False),
                     ("fleet_view_offset", "fleet_view", False),
                     ("fleet_action_view_offset", "fleet_action_view", False),
                     ("combat_view_offset", "combat_view", False),
                     ("combat_stats_view_offset", "combat_stats_view", False),
                     ("starbase_view_offset", "starbase_view", False),
+                    ("diplomacy_view_offset", "diplomacy_view", False),
                     ("gotobox_view_offset", "gotobox", False),
                     ("savegame_view_offset", "savegame_view", False),
                     ("loadgame_view_offset", "loadgame_view", False),
+                    ("waroverview_view_offset", "waroverview", False),
+                    ("federation_view_offset", "federation_view", False),
+                    ("war_goals_view_offset", "war_goals_view", False),
+                    ("ascension_perks_view_offset", "ascension_perks_view", False),
+                    ("galactic_community_view_offset", "galactic_community_view", False),
+                    ("first_contact_view_offset", "first_contact_view", False),
+                    ("espionage_operation_view_offset", "espionage_operation_view", False),
+                    ("assign_trait_view_offset", "assign_trait_view", False),
+                    ("assign_leader_view_offset", "assign_leader_view", False),
+                    ("agreement_negotiation_view_offset", "agreement_negotiation_view", False),
+                    ("select_leader_view_offset", "select_leader_view", False),
                     ("colonize_planet_view_offset", "colonize_planet_view", False),
+                    ("situation_log_view_offset", "situation_log", False),
+                    ("council_view_offset", "council_view", False),
+                    ("traditions_view_offset", "traditions_view", False),
+                    ("leaders_view_offset", "leaders_view", False),
+                    ("species_view_offset", "species_view", False),
+                    ("empire_view_offset", "empire_view", False),
                     ("expansion_planner_view_offset", "expansion_planner_view", False),
                     ("fleet_manager_view_offset", "fleet_manager_view", False),
+                    ("galaxy_view_offset", "galaxy_view", False),
+                    ("factions_view_offset", "factions_view", False),
+                    ("edicts_view_offset", "edicts_view", False),
                     ("ship_designer_view_offset", "ship_designer_view", False),
+                    ("government_view_offset", "government_view", False),
+                    ("claims_view_offset", "claims_view", False),
                     ("market_view_offset", "market_view", False),
                     ("monthly_trade_view_offset", "monthly_trade_view", False),
                 )

@@ -136,6 +136,55 @@ def format_fleet_combat_status(snapshot: FleetStatusSnapshot) -> str:
 
 
 @dataclass(frozen=True)
+class DiplomaticRelationEntry:
+    """Single empire with established communications (zero fog-of-war leak)."""
+
+    country_id: int
+    country_name: str
+    at_war: bool
+    closed_borders: bool
+
+
+@dataclass(frozen=True)
+class DiplomacyStatusSnapshot:
+    """Snapshot containing ONLY empires with active communications."""
+
+    status: GalaxyStatus
+    reason: str
+    player_country_id: int | None
+    player_name: str
+    contacts: tuple[DiplomaticRelationEntry, ...]
+    elapsed_ms: float = 0.0
+
+    @property
+    def wars(self) -> tuple[DiplomaticRelationEntry, ...]:
+        return tuple(c for c in self.contacts if c.at_war)
+
+
+def format_diplomacy_war_status(snapshot: DiplomacyStatusSnapshot) -> str:
+    """Format linear Italian readout of known diplomatic contacts and active wars."""
+    if snapshot.status != GalaxyStatus.READY:
+        if snapshot.status == GalaxyStatus.NOT_IN_GAME:
+            return "Lo stato diplomazia e guerre è disponibile solo in partita."
+        return f"Stato diplomazia non disponibile: {snapshot.reason or snapshot.status.value}."
+    if not snapshot.contacts:
+        return "Nessun contatto diplomatico stabilito e nessuna guerra attiva."
+    wars = snapshot.wars
+    closed = [c for c in snapshot.contacts if c.closed_borders]
+    parts: list[str] = []
+    if wars:
+        w_lbl = "1 guerra attiva" if len(wars) == 1 else f"{len(wars)} guerre attive"
+        parts.append(f"Allarme: {w_lbl} contro " + ", ".join(c.country_name for c in wars[:5]) + ".")
+    else:
+        parts.append("Nessuna guerra attiva.")
+    c_lbl = "1 impero contattato" if len(snapshot.contacts) == 1 else f"{len(snapshot.contacts)} imperi contattati"
+    parts.append(f"{c_lbl}: " + ", ".join(c.country_name for c in snapshot.contacts[:5]) + ".")
+    if closed:
+        parts.append("Confini chiusi da: " + ", ".join(c.country_name for c in closed[:5]) + ".")
+    return " ".join(parts)
+
+
+@dataclass(frozen=True)
 class RouteInfo:
     """Shortest path result across known systems from an origin system."""
 

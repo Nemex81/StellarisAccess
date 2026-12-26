@@ -4,14 +4,42 @@ from __future__ import annotations
 
 from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
 from .combat_view import build_combat_stats_view, build_combat_view
+from .diplomacy_view import (
+    build_agreement_view,
+    build_contacts_view,
+    build_diplomacy_view,
+    build_espionage_operation_view,
+    build_first_contact_view,
+)
 from .event_view import build_event_view
 from .expansion_planner_view import build_colonize_planet_view, build_expansion_planner_view
+from .federation_war_view import (
+    build_claims_view,
+    build_federation_view,
+    build_galactic_community_view,
+    build_war_goals_view,
+    build_waroverview_view,
+)
 from .fleet_manager_view import build_fleet_manager_view
 from .fleet_view import build_fleet_view
 from .frontend_view import build_frontend_view
 from .game_setup_view import build_game_setup_view
 from .gotobox_view import build_gotobox_view
+from .government_view import (
+    build_council_view,
+    build_edicts_view,
+    build_empire_view,
+    build_factions_view,
+    build_government_view,
+    build_situation_log_view,
+)
 from .ingame_hud_view import build_ingame_hud_view, build_start_screen_view
+from .leaders_traditions_view import (
+    build_ascension_perks_view,
+    build_leaders_view,
+    build_species_view,
+    build_traditions_view,
+)
 from .loadgame_view import build_loadgame_view
 from .market_view import build_market_view, build_monthly_trade_view
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -37,6 +65,27 @@ _WINDOW_TITLES_IT: dict[str, str] = {
     "colonize_planet_view": "Colonizzazione Pianeta",
     "combat_view": "Combattimento Spaziale",
     "combat_stats_view": "Rapporto Battaglia",
+    "council_view": "Consiglio di Governo",
+    "government_view": "Governo dell'Impero",
+    "edicts_view": "Editti e Politiche",
+    "factions_view": "Fazioni Politiche",
+    "situation_log": "Rapporto Situazioni",
+    "empire_view": "Colonie e Settori",
+    "leaders_view": "Leader dell'Impero",
+    "leader_pool_view": "Reclutamento Leader",
+    "traditions_view": "Tradizioni e Ascensione",
+    "ascension_perks_view": "Benefici di Ascensione",
+    "species_view": "Specie",
+    "galaxy_view": "Contatti e Imperi",
+    "diplomacy_view": "Diplomazia e Spionaggio",
+    "first_contact_view": "Primo Contatto",
+    "espionage_operation_view": "Operazione di Spionaggio",
+    "agreement_negotiation_view": "Negoziazione Accordo",
+    "federation_view": "Federazione",
+    "galactic_community_view": "Comunità Galattica",
+    "waroverview": "Panoramica Guerra",
+    "war_goals_view": "Obiettivi di Guerra",
+    "claims_view": "Rivendicazioni",
     "savegame_view": "Salva Partita",
 }
 
@@ -140,6 +189,46 @@ def build_virtual_view(
         return build_combat_view(snapshot, active)
     if active.name == "combat_stats_view" or active.source == "combat_stats_view":
         return build_combat_stats_view(snapshot, active)
+    if active.name == "council_view" or active.source == "council_view":
+        return build_council_view(snapshot, active)
+    if active.name == "government_view" or active.source == "government_view":
+        return build_government_view(snapshot, active)
+    if active.name == "edicts_view" or active.source == "edicts_view":
+        return build_edicts_view(snapshot, active)
+    if active.name == "factions_view" or active.source == "factions_view":
+        return build_factions_view(snapshot, active)
+    if active.name == "situation_log" or active.source == "situation_log":
+        return build_situation_log_view(snapshot, active)
+    if active.name == "empire_view" or active.source == "empire_view":
+        return build_empire_view(snapshot, active)
+    if active.name in ("leaders_view", "leader_pool_view", "assign_trait_view", "select_leader_view", "assign_leader_view"):
+        return build_leaders_view(snapshot, active)
+    if active.name == "traditions_view" or active.source == "traditions_view":
+        return build_traditions_view(snapshot, active)
+    if active.name == "ascension_perks_view" or active.source == "ascension_perks_view":
+        return build_ascension_perks_view(snapshot, active)
+    if active.name == "species_view" or active.source == "species_view":
+        return build_species_view(snapshot, active)
+    if active.name == "galaxy_view" or active.source == "galaxy_view":
+        return build_contacts_view(snapshot, active)
+    if active.name == "diplomacy_view" or active.source == "diplomacy_view":
+        return build_diplomacy_view(snapshot, active)
+    if active.name == "first_contact_view" or active.source == "first_contact_view":
+        return build_first_contact_view(snapshot, active)
+    if active.name == "espionage_operation_view" or active.source == "espionage_operation_view":
+        return build_espionage_operation_view(snapshot, active)
+    if active.name == "agreement_negotiation_view" or active.source == "agreement_negotiation_view":
+        return build_agreement_view(snapshot, active)
+    if active.name == "federation_view" or active.source == "federation_view":
+        return build_federation_view(snapshot, active)
+    if active.name == "galactic_community_view" or active.source == "galactic_community_view":
+        return build_galactic_community_view(snapshot, active)
+    if active.name == "waroverview" or active.source == "waroverview":
+        return build_waroverview_view(snapshot, active)
+    if active.name == "war_goals_view" or active.source == "war_goals_view":
+        return build_war_goals_view(snapshot, active)
+    if active.name == "claims_view" or active.source == "claims_view":
+        return build_claims_view(snapshot, active)
     if active.name == "start_screen" or active.source == "start_screen":
         return build_start_screen_view(snapshot, active)
     if active.name == "pause_menu" or active.source == "pause_menu":

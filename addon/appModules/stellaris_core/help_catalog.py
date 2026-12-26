@@ -65,6 +65,9 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
             ("Alt V o NVDA Shift V", "Apre o chiude il Gestore Flotte (capacità navale, modelli, rinforzi e potenziamenti)."),
             ("Alt P o NVDA Shift P", "Apre o chiude il Pianificatore Espansione (pianeti abitabili e colonizzazione)."),
             ("Alt C o NVDA Shift C", "Legge stato combattimenti attivi e posizione delle flotte del tuo impero."),
+            ("Alt U o NVDA Shift U", "Apre o chiude il Menu Rapido Impero e Diplomazia (12 schermate laterali)."),
+            ("Alt J o NVDA Shift J", "Apre o chiude Governo e Consiglio (agende, editti, politiche e fazioni)."),
+            ("Alt W o NVDA Shift W", "Legge contatti diplomatici conosciuti, confini chiusi e guerre attive."),
             ("Control Shift Invio", "Esegue clic destro al centro della mappa per aprire il Menu Ordini sul sistema centrato."),
             ("Alt T o NVDA Shift T", "Legge data corrente, stato di pausa e velocità di gioco."),
             ("Alt R o NVDA Shift R", "Legge tutte le risorse principali con i saldi mensili."),
@@ -166,6 +169,9 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Alt V o NVDA Shift V", "Apre o chiude il Gestore Flotte (capacità navale, modelli, rinforzi e potenziamenti)."),
             ("Alt P o NVDA Shift P", "Apre o chiude il Pianificatore Espansione (pianeti abitabili e colonizzazione)."),
             ("Alt C o NVDA Shift C", "Legge stato combattimenti attivi e posizione delle flotte del tuo impero."),
+            ("Alt U o NVDA Shift U", "Apre o chiude il Menu Rapido Impero e Diplomazia (12 schermate laterali)."),
+            ("Alt J o NVDA Shift J", "Apre o chiude Governo e Consiglio (agende, editti, politiche e fazioni)."),
+            ("Alt W o NVDA Shift W", "Legge contatti diplomatici conosciuti, confini chiusi e guerre attive."),
             ("Control Shift Invio", "Esegue clic destro al centro della mappa per impartire ordini al sistema centrato."),
             ("Alt T o NVDA Shift T", "Legge data corrente, pausa e velocità."),
             ("Alt R o NVDA Shift R", "Legge tutte le risorse con i saldi mensili."),
@@ -316,6 +322,131 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Invio su Ritirata FTL di Emergenza", "Ordina la ritirata immediata della flotta in difficoltà."),
             ("Alt C o Numpad diviso", "Rilegge il riepilogo sintetico del combattimento in corso."),
             ("Escape", "Chiude la finestra del combattimento."),
+        ),
+    ),
+    "empire:menu": (
+        "Menu Impero e Diplomazia",
+        (
+            ("Su e Giù o Numpad 8 e 2", "Scorri tutte le 12 schermate della barra laterale sinistra."),
+            ("Invio", "Apre direttamente la schermata selezionata (Governo, Tradizioni, Leader, Specie, Contatti, ecc.)."),
+            ("Escape o Alt U", "Chiude il menu rapido."),
+        ),
+    ),
+    "council_view": (
+        "Consiglio di Governo",
+        (
+            ("Invio sulle schede", "Passa tra Consiglio (Z), Editti e Politiche (X), Fazioni (C) e Ideologie (V)."),
+            ("Escape o Alt J", "Chiude eventuali pannelli agenda o il Consiglio."),
+        ),
+    ),
+    "government_view": (
+        "Governo dell'Impero",
+        (
+            ("Invio sulle schede", "Passa tra Governo (Z), Bilancio (X), Demografia (C) e Consigliere (V)."),
+            ("Escape", "Chiude la schermata Governo."),
+        ),
+    ),
+    "edicts_view": (
+        "Editti e Politiche",
+        (
+            ("Invio sulle schede", "Passa tra Consiglio (Z), Editti e Politiche (X), Fazioni (C) e Ideologie (V)."),
+            ("Invio su una voce", "Attiva o modifica un editto o una politica."),
+            ("Escape", "Chiude Editti e Politiche."),
+        ),
+    ),
+    "factions_view": (
+        "Fazioni Politiche",
+        (
+            ("Su e Giù", "Scorri fazioni, approvazione, supporto e richieste."),
+            ("Escape", "Chiude le Fazioni Politiche."),
+        ),
+    ),
+    "situation_log": (
+        "Rapporto Situazioni",
+        (
+            ("Invio sulle schede", "Passa tra Situazioni (Z), Anomalie (X), Obiettivi (C) e Vittorie (V)."),
+            ("Escape", "Chiude il Rapporto Situazioni."),
+        ),
+    ),
+    "leaders_view": (
+        "Leader dell'Impero",
+        (
+            ("Su e Giù", "Scorri leader, classe, livello e azioni (assumi, congeda, assegna)."),
+            ("Escape", "Chiude i Leader."),
+        ),
+    ),
+    "traditions_view": (
+        "Tradizioni e Ascensione",
+        (
+            ("Invio sulle schede", "Passa tra Tradizioni (Z) e Crisi (C)."),
+            ("Invio", "Adotta una tradizione o apre i Benefici di Ascensione."),
+            ("Escape", "Chiude Tradizioni e Ascensione."),
+        ),
+    ),
+    "species_view": (
+        "Specie",
+        (
+            ("Su e Giù", "Scorri specie, popolazione, diritti e modelli genetici."),
+            ("Escape", "Chiude le Specie."),
+        ),
+    ),
+    "galaxy_view": (
+        "Contatti e Imperi",
+        (
+            ("Invio sulle schede", "Passa tra Contatti (Z), Accordi (X) e Sudario (C)."),
+            ("Alt W o Numpad diviso", "Legge riepilogo imperi contattati e guerre."),
+            ("Escape", "Chiude Contatti e Imperi."),
+        ),
+    ),
+    "diplomacy_view": (
+        "Diplomazia e Spionaggio",
+        (
+            ("Invio sulle schede", "Passa tra Diplomazia (Z) e Spionaggio (X)."),
+            ("Alt W o Numpad diviso", "Legge riepilogo relazioni e intelligence."),
+            ("Escape", "Chiude Diplomazia."),
+        ),
+    ),
+    "first_contact_view": (
+        "Primo Contatto",
+        (
+            ("Su e Giù", "Leggi indizi, difficoltà, progressi e assegna uno scienziato."),
+            ("Escape", "Chiude Primo Contatto."),
+        ),
+    ),
+    "federation_view": (
+        "Federazione",
+        (
+            ("Invio sulle schede", "Passa tra Livelli (Z), Membri (X), Flotte (C) e Leggi (V)."),
+            ("Escape", "Chiude Federazione."),
+        ),
+    ),
+    "galactic_community_view": (
+        "Comunità Galattica",
+        (
+            ("Invio sulle schede", "Passa tra Comunità (Z), Senato (X) e Risoluzioni (C)."),
+            ("Escape", "Chiude Comunità Galattica."),
+        ),
+    ),
+    "waroverview": (
+        "Panoramica Guerra",
+        (
+            ("Su e Giù", "Leggi esaurimento bellico, scontri e proposte di pace."),
+            ("Alt W o Numpad diviso", "Legge riepilogo guerra corrente."),
+            ("Escape", "Chiude Panoramica Guerra."),
+        ),
+    ),
+    "war_goals_view": (
+        "Obiettivi di Guerra",
+        (
+            ("Su e Giù", "Scegli obiettivo di guerra, alleati e conferma."),
+            ("Escape", "Annulla e chiude Obiettivi di Guerra."),
+        ),
+    ),
+    "claims_view": (
+        "Rivendicazioni",
+        (
+            ("Su e Giù", "Scorri sistemi, costo e pulsanti aggiungi o rimuovi rivendicazione."),
+            ("Escape", "Chiude Rivendicazioni."),
         ),
     ),
     "combat_stats_view": (
@@ -491,7 +622,7 @@ def format_global_help_text() -> str:
         "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
         "Invio per attivare. Spazio mette in pausa in partita. "
         "Escape per chiudere aiuto, Outliner o finestre. "
-        "Alt O per Outliner, Alt G atlante galattico, Alt Shift B segnalibri, Alt V gestore flotte, Alt P pianificatore espansione, Alt C stato combattimenti, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
+        "Alt O per Outliner, Alt U menu impero, Alt J governo e consiglio, Alt W diplomazia e guerre, Alt G atlante galattico, Alt Shift B segnalibri, Alt V gestore flotte, Alt P pianificatore espansione, Alt C stato combattimenti, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
         "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
         "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
         "Numpad punto per silenzio. "

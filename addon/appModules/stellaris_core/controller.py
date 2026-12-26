@@ -8,6 +8,7 @@ import time
 from typing import Callable, Protocol
 
 from .galaxy_atlas import (
+    DiplomacyStatusSnapshot,
     FleetStatusSnapshot,
     GalaxySnapshot,
     GalaxyStatus,
@@ -15,6 +16,7 @@ from .galaxy_atlas import (
     build_galaxy_atlas_view,
     build_system_detail_view,
     format_atlas_summary,
+    format_diplomacy_war_status,
     format_fleet_combat_status,
 )
 from .help_catalog import (
@@ -30,13 +32,20 @@ from .telemetry import TelemetryLogger, TelemetryRecorder
 from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
 from .views.combat_view import format_combat_summary
+from .views.diplomacy_view import format_diplomacy_summary
 from .views.event_view import format_event_announcement, format_event_full_text
 from .views.expansion_planner_view import (
     format_colonize_summary,
     format_expansion_planner_summary,
 )
+from .views.federation_war_view import format_federation_war_summary
 from .views.fleet_manager_view import format_fleet_manager_summary
 from .views.fleet_view import build_fleet_view, format_fleet_orders_summary
+from .views.government_view import (
+    EMPIRE_MENU_ENTRIES,
+    build_empire_launcher_view,
+    format_government_summary,
+)
 from .views.ingame_hud_view import (
     build_ingame_hud_view,
     format_alerts_summary,
@@ -44,6 +53,7 @@ from .views.ingame_hud_view import (
     format_resources_summary,
     format_time_summary,
 )
+from .views.leaders_traditions_view import format_leaders_traditions_summary
 from .views.market_view import format_market_summary, format_monthly_trade_summary
 from .views.models import VirtualItemKind, VirtualView
 from .views.outliner_view import build_outliner_view
@@ -76,6 +86,32 @@ _TAB_HOTKEYS: dict[str, int] = {
     "fm:tab:fleet_manager": VK_Z,
     "fm:tab:ship_designer": VK_X,
     "fm:tab:creature_designer": VK_C,
+    "gov:tab:council": VK_Z,
+    "gov:tab:edicts": VK_X,
+    "gov:tab:factions": VK_C,
+    "gov:tab:ideologies": VK_V,
+    "gov:tab:overview": VK_Z,
+    "gov:tab:budget": VK_X,
+    "gov:tab:demographics": VK_C,
+    "gov:tab:advisor": VK_V,
+    "gov:tab:log": VK_Z,
+    "gov:tab:anomalies": VK_X,
+    "gov:tab:focus": VK_C,
+    "gov:tab:victories": VK_V,
+    "trad:tab:traditions": VK_Z,
+    "trad:tab:crisis": VK_C,
+    "dip:tab:galaxy": VK_Z,
+    "dip:tab:agreements": VK_X,
+    "dip:tab:shroud": VK_C,
+    "dip:tab:diplomacy": VK_Z,
+    "dip:tab:espionage": VK_X,
+    "fed:tab:levels": VK_Z,
+    "fed:tab:members": VK_X,
+    "fed:tab:fleets": VK_C,
+    "fed:tab:laws": VK_V,
+    "gc:tab:community": VK_Z,
+    "gc:tab:senate": VK_X,
+    "gc:tab:resolutions": VK_C,
 }
 
 
@@ -150,6 +186,8 @@ class AccessibilityController:
         self._atlas_return_view: VirtualView | None = None
         self._combat_poll_counter: int = 0
         self._active_combat_fleet_ids: set[int] = set()
+        self._empire_menu_mode: bool = False
+        self._empire_menu_return_view: VirtualView | None = None
 
     @property
     def atlas_mode(self) -> str:
@@ -255,6 +293,8 @@ class AccessibilityController:
         if active is not None and active.name in ("frontendgui", "settings_view", "game_setup", "loadgame_view"):
             self._outliner_mode = False
             self._reset_atlas_state()
+            self._empire_menu_mode = False
+            self._empire_menu_return_view = None
 
         if self._help_mode:
             return snap
@@ -263,6 +303,12 @@ class AccessibilityController:
         if self._atlas_mode:
             if view is not None and view.view_id == "event_window":
                 self._reset_atlas_state()
+            else:
+                return snap
+        if self._empire_menu_mode:
+            if view is not None and view.view_id == "event_window":
+                self._empire_menu_mode = False
+                self._empire_menu_return_view = None
             else:
                 return snap
         if view is None:
@@ -853,7 +899,7 @@ class AccessibilityController:
 
     def should_passthrough_space(self) -> bool:
         """Let Space natively pause/unpause Stellaris when on the main HUD or Outliner."""
-        if self._help_mode or self._atlas_mode:
+        if self._help_mode or self._atlas_mode or self._empire_menu_mode:
             return False
         view = self._nav.current_view
         return bool(view is not None and view.view_id in ("maingui", "outliner"))
@@ -916,6 +962,10 @@ class AccessibilityController:
             "technology_view", "market_view", "monthly_trade_view",
             "fleet_manager_view", "expansion_planner_view", "colonize_planet_view",
             "combat_view", "combat_stats_view",
+            "council_view", "government_view", "edicts_view", "factions_view", "situation_log", "empire_view",
+            "leaders_view", "leader_pool_view", "traditions_view", "ascension_perks_view", "species_view",
+            "galaxy_view", "diplomacy_view", "first_contact_view", "espionage_operation_view", "agreement_negotiation_view",
+            "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",
         )
         in_game = any(w.name in in_game_wins or w.source in in_game_wins for w in snap.windows)
         if not in_game:
@@ -1007,6 +1057,90 @@ class AccessibilityController:
         fsnap: FleetStatusSnapshot = fleet_fn()
         msg = format_fleet_combat_status(fsnap)
         self._telemetry.record_command("read_combat_status", view_id="fleet_pool", detail=msg[:160])
+        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+
+    def _close_empire_menu(self, *, announce: bool = True) -> bool:
+        if not self._empire_menu_mode:
+            return False
+        self._empire_menu_mode = False
+        fallback = self._empire_menu_return_view
+        self._empire_menu_return_view = None
+        restored: VirtualView | None = None
+        if self._last_snapshot is not None and self._last_snapshot.status == ProviderStatus.READY:
+            restored = build_virtual_view(self._last_snapshot, prefer_outliner=self._outliner_mode)
+        if restored is None:
+            restored = fallback
+        if restored is not None:
+            self._nav.apply_view(restored)
+            if announce:
+                self._speech.say(
+                    f"Menu Impero chiuso. {self._announce_view_header(restored)}",
+                    priority=SpeechPriority.WINDOW_CHANGE,
+                    interrupt=True,
+                )
+        elif announce:
+            self._speech.say("Menu Impero chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        return True
+
+    def toggle_empire_menu(self) -> None:
+        """Open or close the Empire & Diplomacy quick launcher overlay (Alt+U)."""
+        if self._help_mode:
+            self._close_help_overlay(announce=False)
+        if self._atlas_mode:
+            self._close_atlas_overlay(announce=False)
+        if self._empire_menu_mode:
+            self._close_empire_menu(announce=True)
+            return
+        self._empire_menu_return_view = self._nav.current_view
+        view = build_empire_launcher_view()
+        self._empire_menu_mode = True
+        self._nav.apply_view(view)
+        self._telemetry.record_command("toggle_empire_menu", detail="open")
+        self._speech.say(
+            self._announce_view_header(view),
+            priority=SpeechPriority.WINDOW_CHANGE,
+            interrupt=True,
+        )
+
+    def open_government_view(self) -> None:
+        """Open or toggle Government & Council via left sidebar (Alt+J)."""
+        self._open_sidebar_panel(
+            toggle_view_ids=("council_view", "government_view", "edicts_view", "factions_view"),
+            sidebar_path="maingui/sidebar/government_button",
+            fallback_y=140,
+            label_it="Governo e Consiglio",
+            cmd_name="open_government_view",
+        )
+
+    def read_diplomacy_war_status(self) -> None:
+        """Read active diplomacy/war window or read-only RAM contacted empires/wars (Alt+W)."""
+        cur = self._nav.current_view
+        if cur is not None and cur.view_id in (
+            "galaxy_view", "diplomacy_view", "first_contact_view",
+            "espionage_operation_view", "agreement_negotiation_view",
+        ):
+            msg = format_diplomacy_summary(cur)
+            self._telemetry.record_command("read_diplomacy_war_status", view_id=cur.view_id, detail=msg[:160])
+            self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if cur is not None and cur.view_id in (
+            "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",
+        ):
+            msg = format_federation_war_summary(cur)
+            self._telemetry.record_command("read_diplomacy_war_status", view_id=cur.view_id, detail=msg[:160])
+            self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        dip_fn = getattr(self._galaxy_provider, "read_diplomacy_status", None)
+        if dip_fn is None:
+            self._speech.say(
+                "Stato diplomazia e guerre non disponibile in questa sessione.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        dsnap: DiplomacyStatusSnapshot = dip_fn()
+        msg = format_diplomacy_war_status(dsnap)
+        self._telemetry.record_command("read_diplomacy_war_status", view_id="relations_ram", detail=msg[:160])
         self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def _announce_unavailable(self) -> None:
@@ -1440,6 +1574,23 @@ class AccessibilityController:
         if item is None:
             self._announce_unavailable()
             return
+        if self._empire_menu_mode and item.item_id.startswith("empire:"):
+            if item.item_id == "empire:close":
+                self._close_empire_menu(announce=True)
+                return
+            key = item.item_id.rsplit(":", 1)[1]
+            entry = next((e for e in EMPIRE_MENU_ENTRIES if e[0] == key), None)
+            if entry is not None:
+                _k, label, _desc, sb_path, fy = entry
+                self._close_empire_menu(announce=False)
+                self._open_sidebar_panel(
+                    toggle_view_ids=(),
+                    sidebar_path=sb_path,
+                    fallback_y=fy,
+                    label_it=label,
+                    cmd_name=f"empire_open_{key}",
+                )
+            return
         if self._atlas_mode and item.item_id.startswith("atlas:"):
             if not item.enabled:
                 self._speech.beep(260.0, 40, volume=26)
@@ -1525,6 +1676,8 @@ class AccessibilityController:
     def go_back(self) -> bool:
         if self._help_mode:
             return self._close_help_overlay(announce=True)
+        if self._empire_menu_mode:
+            return self._close_empire_menu(announce=True)
         if self._atlas_mode:
             if self._atlas_mode == "system" and self._atlas_snapshot is not None:
                 if self._atlas_parent_mode == "bookmarks":
@@ -1560,6 +1713,30 @@ class AccessibilityController:
             "colonize_planet_view": ("col:action:close",),
             "combat_view": ("combat:action:close",),
             "combat_stats_view": ("combat_stats:action:close",),
+            "council_view": ("gov:side:close", "gov:action:close"),
+            "government_view": ("gov:action:close",),
+            "edicts_view": ("gov:action:close",),
+            "factions_view": ("gov:action:close",),
+            "situation_log": ("gov:action:close",),
+            "empire_view": ("gov:action:close",),
+            "leaders_view": ("lt:action:close",),
+            "leader_pool_view": ("lt:action:close",),
+            "assign_trait_view": ("lt:action:close",),
+            "select_leader_view": ("lt:action:close",),
+            "assign_leader_view": ("lt:action:close",),
+            "traditions_view": ("lt:action:close",),
+            "ascension_perks_view": ("lt:action:close",),
+            "species_view": ("lt:action:close",),
+            "galaxy_view": ("dip:action:close",),
+            "diplomacy_view": ("dip:action:close",),
+            "first_contact_view": ("dip:action:close",),
+            "espionage_operation_view": ("dip:action:close",),
+            "agreement_negotiation_view": ("dip:action:close",),
+            "federation_view": ("fw:action:close",),
+            "galactic_community_view": ("fw:action:close",),
+            "waroverview": ("fw:action:close",),
+            "war_goals_view": ("fw:action:close",),
+            "claims_view": ("fw:action:close",),
         }
         if view.view_id in _smart_close_map:
             for target_id in _smart_close_map[view.view_id]:
@@ -1801,6 +1978,26 @@ class AccessibilityController:
             return
         if view.view_id in ("combat_view", "combat_stats_view"):
             self._speech.say(format_combat_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id in ("council_view", "government_view", "edicts_view", "factions_view", "situation_log", "empire_view"):
+            self._speech.say(format_government_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id in (
+            "leaders_view", "leader_pool_view", "assign_trait_view", "select_leader_view",
+            "assign_leader_view", "traditions_view", "ascension_perks_view", "species_view",
+        ):
+            self._speech.say(format_leaders_traditions_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id in (
+            "galaxy_view", "diplomacy_view", "first_contact_view",
+            "espionage_operation_view", "agreement_negotiation_view",
+        ):
+            self._speech.say(format_diplomacy_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id in (
+            "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",
+        ):
+            self._speech.say(format_federation_war_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         self._speech.say(
             self._announce_view_header(view),

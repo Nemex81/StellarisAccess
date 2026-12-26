@@ -10,6 +10,8 @@ from typing import Any, Callable
 try:
     from ..stellaris_core.galaxy_atlas import (
         CelestialBody,
+        DiplomacyStatusSnapshot,
+        DiplomaticRelationEntry,
         FleetStatusSnapshot,
         GalaxySnapshot,
         GalaxyStatus,
@@ -21,6 +23,8 @@ try:
 except ImportError:
     from stellaris_core.galaxy_atlas import (
         CelestialBody,
+        DiplomacyStatusSnapshot,
+        DiplomaticRelationEntry,
         FleetStatusSnapshot,
         GalaxySnapshot,
         GalaxyStatus,
@@ -758,5 +762,128 @@ class GalaxyMemoryProvider:
             reason="",
             player_country_id=player_country_id,
             fleets=tuple(fleets),
+            elapsed_ms=max(0.0, (self._clock() - t0) * 1000.0),
+        )
+
+    def read_diplomacy_status(self) -> DiplomacyStatusSnapshot:
+        """Read ONLY contacted empires (has_communications bit 3) and active wars (+0xF4)."""
+        t0 = self._clock()
+
+        def _fail(status: GalaxyStatus, reason: str) -> DiplomacyStatusSnapshot:
+            return DiplomacyStatusSnapshot(
+                status=status,
+                reason=reason,
+                player_country_id=None,
+                player_name="",
+                contacts=(),
+                elapsed_ms=max(0.0, (self._clock() - t0) * 1000.0),
+            )
+
+        gcfg = self._schema.get("galaxy")
+        if not isinstance(gcfg, dict) or not isinstance(gcfg.get("country"), dict):
+            return _fail(GalaxyStatus.SCHEMA_MISMATCH, "missing_country_schema")
+        if not self._reader.is_attached():
+            return _fail(GalaxyStatus.DETACHED, "process_not_attached")
+        pid = int(self._reader.get_process_id() or 0)
+        module_base = int(self._reader.get_module_base() or 0)
+        if module_base <= 0:
+            return _fail(GalaxyStatus.READ_ERROR, "invalid_module_base")
+        pe_ok, pe_reason = self._ensure_pe_valid(pid, module_base)
+        if not pe_ok:
+            return _fail(GalaxyStatus.SCHEMA_MISMATCH, pe_reason)
+
+        grva = gcfg["globals_rva"]
+        gscfg = gcfg["gamestate"]
+        ccfg = gcfg["country"]
+        gs_ptr = read_u64(self._reader, module_base + parse_int(grva["g_pGameState"]))
+        if gs_ptr is None or not is_valid_user_ptr(gs_ptr):
+            return _fail(GalaxyStatus.NOT_IN_GAME, "gamestate_null")
+        players_ptr = read_u64(self._reader, gs_ptr + parse_int(gscfg["players_ptr"]))
+        players_cnt = read_i32(self._reader, gs_ptr + parse_int(gscfg["players_count"]))
+        if (
+            players_ptr is None
+            or players_cnt is None
+            or players_cnt <= 0
+            or not is_valid_user_ptr(players_ptr)
+        ):
+            return _fail(GalaxyStatus.NOT_IN_GAME, "no_players")
+        player_country_id = read_u32(
+            self._reader, players_ptr + parse_int(gscfg["player_country_id"])
+        )
+        if player_country_id is None or player_country_id == _INVALID_ID:
+            return _fail(GalaxyStatus.NOT_IN_GAME, "invalid_player_country")
+
+        country_cache: dict[int, tuple[int, str]] = {}
+        player_ptr, player_name = self._read_country_name(
+            module_base, player_country_id, gcfg, country_cache
+        )
+        if not player_ptr:
+            return _fail(GalaxyStatus.READ_ERROR, "player_country_lookup_failed")
+
+        max_rels = int(gcfg["limits"]["max_relations"])
+        rm_addr = player_ptr + parse_int(ccfg["relations_manager"])
+        rm_owner = read_u64(self._reader, rm_addr + parse_int(ccfg["rm_owner_ptr"]))
+        if rm_owner != player_ptr:
+            return _fail(GalaxyStatus.READ_ERROR, "relations_owner_mismatch")
+        ids_ptr = read_u64(self._reader, rm_addr + parse_int(ccfg["rm_target_ids_ptr"]))
+        rels_ptr = read_u64(self._reader, rm_addr + parse_int(ccfg["rm_relations_ptr"]))
+        count = read_i32(self._reader, rm_addr + parse_int(ccfg["rm_count"]))
+        if (
+            ids_ptr is None
+            or rels_ptr is None
+            or count is None
+            or count <= 0
+            or count > max_rels
+            or not is_valid_user_ptr(ids_ptr)
+            or not is_valid_user_ptr(rels_ptr)
+        ):
+            return DiplomacyStatusSnapshot(
+                status=GalaxyStatus.READY,
+                reason="",
+                player_country_id=player_country_id,
+                player_name=player_name,
+                contacts=(),
+                elapsed_ms=max(0.0, (self._clock() - t0) * 1000.0),
+            )
+
+        raw_ids = self._reader.read_bytes(ids_ptr, count * 4)
+        if raw_ids is None or len(raw_ids) < count * 4:
+            return _fail(GalaxyStatus.READ_ERROR, "relations_ids_unreadable")
+        target_ids = struct.unpack_from(f"<{count}I", raw_ids, 0)
+        war_off = parse_int(ccfg.get("relation_at_war", "0xF4"))
+        flags_off = parse_int(ccfg["relation_flags"])
+        comm_bit = int(ccfg.get("has_communications_bit", 3))
+        closed_bit = int(ccfg["closed_borders_bit"])
+
+        contacts: list[DiplomaticRelationEntry] = []
+        for idx, tid in enumerate(target_ids):
+            if tid == player_country_id or tid == _INVALID_ID:
+                continue
+            rel_ptr = read_u64(self._reader, rels_ptr + idx * 8)
+            if rel_ptr is None or not is_valid_user_ptr(rel_ptr):
+                continue
+            flags = read_u32(self._reader, rel_ptr + flags_off)
+            if flags is None or not ((flags >> comm_bit) & 1):
+                continue
+            tptr, tname = self._read_country_name(module_base, tid, gcfg, country_cache)
+            if not tptr or not tname:
+                continue
+            at_war = (read_i32(self._reader, rel_ptr + war_off) or 0) != 0
+            closed = bool((flags >> closed_bit) & 1)
+            contacts.append(
+                DiplomaticRelationEntry(
+                    country_id=tid,
+                    country_name=tname,
+                    at_war=at_war,
+                    closed_borders=closed,
+                )
+            )
+
+        return DiplomacyStatusSnapshot(
+            status=GalaxyStatus.READY,
+            reason="",
+            player_country_id=player_country_id,
+            player_name=player_name,
+            contacts=tuple(contacts),
             elapsed_ms=max(0.0, (self._clock() - t0) * 1000.0),
         )

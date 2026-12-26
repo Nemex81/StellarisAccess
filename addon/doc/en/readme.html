@@ -2,34 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>StellarisAccess 0.8.0 - Quick Guide</title>
+  <title>StellarisAccess 0.9.0 - Quick Guide</title>
 </head>
 <body>
-  <h1>StellarisAccess 0.8.0</h1>
+  <h1>StellarisAccess 0.9.0</h1>
   <p>Read-only native NVDA accessibility layer for Stellaris (pdx_oldgui). Zero memory writes and no mandatory OCR dependency.</p>
 
-  <h2>Scope of version 0.8.0</h2>
+  <h2>Scope of version 0.9.0</h2>
   <ul>
-    <li>Starbase and Shipyard View (starbase_view.gui): Z/X/C/V tabs, modules, buildings, ship building, build queue, and side panel with smart Escape.</li>
-    <li>Fleet Manager (fleet_manager_view.gui, Alt+V / NVDA+Shift+V): Z/X/C tabs, naval capacity, reinforce all, create fleet, Left/Right ship composition spin options, add-design side panel, and fleet actions.</li>
-    <li>Expansion Planner and Colonization (expansion_planner_view.gui, colonize_planet_view.gui, Alt+P / NVDA+Shift+P): filters, habitable planets list, and colonization confirmation dialog.</li>
-    <li>Combat Status UI and read-only RAM monitor (combat_view.gui, combat_stats_view.gui, Alt+C / NVDA+Shift+C): active battle summary with Emergency FTL retreat, post-battle report, and proactive player-only combat alerts.</li>
-    <li>Dynamic Galaxy Atlas (Alt+G, bookmarks Alt+Shift+B), Planet View, Internal Market (Alt+M), Empire Budget (Alt+I), Events, Technology (Alt+K), enhanced Fleet View (Alt+Q), Outliner, and dual-level telemetry.</li>
+    <li>Empire &amp; Diplomacy Quick Launcher (Alt+U / NVDA+Shift+U): unified keyboard access to all 12 left-sidebar panels.</li>
+    <li>Government &amp; Council (Alt+J / NVDA+Shift+J): council, agendas, edicts, policies, factions, situation log, and colonies/sectors.</li>
+    <li>Leaders, Traditions, Ascension Perks, and Species: leaders list, recruiting, traits, traditions (Z/C), and species rights.</li>
+    <li>Contacts, Diplomacy, Espionage, First Contact, Agreements, Federations (Z/X/C/V), Galactic Community (Z/X/C), War Overview, War Goals, and Claims.</li>
+    <li>Diplomacy &amp; War Status UI and RAM monitor (Alt+W / NVDA+Shift+W): strictly reads contacted empires (has_communications), closed borders, and active wars.</li>
+    <li>Includes all v0.1-v0.8 features: Starbase/Shipyard, Fleet Manager (Alt+V), Expansion Planner (Alt+P), Combat (Alt+C), Galaxy Atlas (Alt+G), Bookmarks, Planet View, Market (Alt+M), Budget (Alt+I), Events, Technology (Alt+K), Outliner, and dual-level telemetry.</li>
   </ul>
 
-  <h2>Keyboard and Numpad Commands</h2>
+  <h2>Main Commands</h2>
   <ul>
     <li>Up / Numpad 8 and Down / Numpad 2: item navigation with safe loop.</li>
     <li>Left / Numpad 4 and Right / Numpad 6: adjust spinners, sliders, monthly trades, or Fleet Manager ship counts.</li>
     <li>Tab / Numpad 9 and Shift+Tab / Numpad 7: jump sections.</li>
     <li>Enter / Numpad Enter: activate current control. Space: activate in menus, pause in game.</li>
     <li>Escape: smart close for side panels and active windows.</li>
-    <li>Alt+V / NVDA+Shift+V: toggle Fleet Manager.</li>
-    <li>Alt+P / NVDA+Shift+P: toggle Expansion Planner.</li>
-    <li>Alt+C / NVDA+Shift+C: read combat status and player fleet locations.</li>
-    <li>Alt+G / NVDA+Shift+G: toggle Dynamic Galaxy Atlas.</li>
-    <li>Alt+Shift+B / NVDA+Shift+B: toggle Galaxy Bookmarks.</li>
-    <li>Control+Shift+Numpad 1-9 / Control+Numpad 1-9: save or jump to bookmark slot.</li>
+    <li>Alt+U / NVDA+Shift+U: Empire &amp; Diplomacy Quick Launcher.</li>
+    <li>Alt+J / NVDA+Shift+J: Government &amp; Council.</li>
+    <li>Alt+W / NVDA+Shift+W: read diplomatic contacts, closed borders, and active wars.</li>
+    <li>Alt+V / Alt+P / Alt+C: Fleet Manager, Expansion Planner, Combat Status.</li>
+    <li>Alt+G / Alt+Shift+B: Dynamic Galaxy Atlas and Bookmarks (Control+Shift+Numpad 1-9 / Control+Numpad 1-9).</li>
     <li>Alt+M / Alt+I / Alt+O / Alt+K / Alt+F / Alt+Q: Market, Budget, Outliner, Technology, Gotobox, Fleet Orders.</li>
     <li>Ctrl+Shift+Enter: right-click map center for Orders menu.</li>
     <li>Alt+T / Alt+R / Alt+A: time, resources, alerts.</li>
