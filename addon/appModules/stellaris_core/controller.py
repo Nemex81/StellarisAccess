@@ -7,6 +7,14 @@ from pathlib import Path
 import time
 from typing import Callable, Protocol
 
+from .galaxy_atlas import (
+    GalaxySnapshot,
+    GalaxyStatus,
+    build_bookmarks_view,
+    build_galaxy_atlas_view,
+    build_system_detail_view,
+    format_atlas_summary,
+)
 from .help_catalog import (
     build_context_help_view,
     build_global_help_view,
@@ -67,8 +75,24 @@ class ActionExecutor(Protocol):
     def send_key_vk(self, vk: int) -> tuple[bool, str]: ...
 
 
+class GalaxyProvider(Protocol):
+    def read_galaxy_snapshot(self) -> GalaxySnapshot: ...
+
+
+class BookmarkStore(Protocol):
+    def load_campaign(self, campaign_key: str) -> dict[int, tuple[int, str]]: ...
+
+    def set_slot(self, campaign_key: str, slot: int, system_id: int, system_name: str) -> bool: ...
+
+    def remove_slot(self, campaign_key: str, slot: int) -> bool: ...
+
+    def toggle_system(
+        self, campaign_key: str, system_id: int, system_name: str
+    ) -> tuple[bool, int | None]: ...
+
+
 class AccessibilityController:
-    """Platform-independent orchestrator for StellarisAccess v0.1."""
+    """Platform-independent orchestrator for StellarisAccess."""
 
     def __init__(
         self,
@@ -78,6 +102,8 @@ class AccessibilityController:
         clock: Callable[[], float] = time.monotonic,
         on_log: Callable[[str], None] | None = None,
         logger: TelemetryLogger | None = None,
+        galaxy_provider: GalaxyProvider | None = None,
+        bookmark_store: BookmarkStore | None = None,
     ) -> None:
         self._provider = provider
         self._executor = executor
@@ -85,6 +111,8 @@ class AccessibilityController:
         self._clock = clock
         self._on_log = on_log
         self._telemetry = TelemetryRecorder(logger=logger)
+        self._galaxy_provider = galaxy_provider
+        self._bookmark_store = bookmark_store
         self._nav = NavigationState()
         self._enabled = True
         self._last_snapshot: ProbeSnapshot | None = None
@@ -98,6 +126,16 @@ class AccessibilityController:
         self._outliner_mode: bool = False
         self._help_mode: str = ""
         self._help_return_view: VirtualView | None = None
+        self._atlas_mode: str = ""
+        self._atlas_parent_mode: str = "overview"
+        self._atlas_system_id: int | None = None
+        self._atlas_origin_id: int | None = None
+        self._atlas_snapshot: GalaxySnapshot | None = None
+        self._atlas_return_view: VirtualView | None = None
+
+    @property
+    def atlas_mode(self) -> str:
+        return self._atlas_mode
 
     @property
     def telemetry(self) -> TelemetryRecorder:
@@ -175,6 +213,7 @@ class AccessibilityController:
                 self._outliner_mode = False
                 self._help_mode = ""
                 self._help_return_view = None
+                self._reset_atlas_state()
                 self._nav.clear()
                 if snap.status == ProviderStatus.SCHEMA_MISMATCH:
                     self._speech.say(
@@ -197,11 +236,17 @@ class AccessibilityController:
         active = snap.active_window()
         if active is not None and active.name in ("frontendgui", "settings_view", "game_setup", "loadgame_view"):
             self._outliner_mode = False
+            self._reset_atlas_state()
 
         if self._help_mode:
             return snap
 
         view = build_virtual_view(snap, prefer_outliner=self._outliner_mode)
+        if self._atlas_mode:
+            if view is not None and view.view_id == "event_window":
+                self._reset_atlas_state()
+            else:
+                return snap
         if view is None:
             self._nav.clear()
             return snap
@@ -381,9 +426,385 @@ class AccessibilityController:
             return view.subtitle.split(",", 1)[1].strip()
         return view.subtitle.strip()
 
+    def _reset_atlas_state(self) -> None:
+        self._atlas_mode = ""
+        self._atlas_parent_mode = "overview"
+        self._atlas_system_id = None
+        self._atlas_return_view = None
+
+    def _load_bookmarks(self, snap: GalaxySnapshot | None) -> dict[int, tuple[int, str]]:
+        if self._bookmark_store is None or snap is None or not snap.campaign_key:
+            return {}
+        try:
+            return self._bookmark_store.load_campaign(snap.campaign_key)
+        except Exception:
+            return {}
+
+    def _refresh_galaxy_snapshot(self, *, force: bool = True) -> GalaxySnapshot | None:
+        if self._galaxy_provider is None:
+            self._speech.say(
+                "Atlante Galattico non disponibile in questa sessione.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return None
+        if not force and self._atlas_snapshot is not None and self._atlas_snapshot.status == GalaxyStatus.READY:
+            return self._atlas_snapshot
+        snap = self._galaxy_provider.read_galaxy_snapshot()
+        if snap.status == GalaxyStatus.READY:
+            self._atlas_snapshot = snap
+            if self._atlas_origin_id is None or self._atlas_origin_id not in snap.system_map():
+                self._atlas_origin_id = snap.capital_system_id
+            self._telemetry.record_event(
+                "atlas",
+                f"snapshot ready known={len(snap.systems)} total={snap.total_galaxy_systems} ms={snap.elapsed_ms:.1f}",
+            )
+            return snap
+        msgs = {
+            GalaxyStatus.NOT_IN_GAME: "L'Atlante Galattico è disponibile solo in partita.",
+            GalaxyStatus.SCHEMA_MISMATCH: "Versione di Stellaris non compatibile con l'Atlante Galattico.",
+            GalaxyStatus.DETACHED: "Processo Stellaris non agganciato.",
+        }
+        msg = msgs.get(snap.status, f"Lettura galassia non riuscita: {snap.reason or snap.status.value}.")
+        self._telemetry.record_event("atlas", f"snapshot failed status={snap.status.value} reason={snap.reason}")
+        self._speech.beep(260.0, 40, volume=26)
+        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+        return None
+
+    def _close_atlas_overlay(self, *, announce: bool = True) -> bool:
+        if not self._atlas_mode:
+            return False
+        fallback = self._atlas_return_view
+        self._reset_atlas_state()
+        restored: VirtualView | None = None
+        if self._last_snapshot is not None and self._last_snapshot.status == ProviderStatus.READY:
+            restored = build_virtual_view(self._last_snapshot, prefer_outliner=self._outliner_mode)
+        if restored is None:
+            restored = fallback
+        if restored is not None:
+            self._nav.apply_view(restored)
+            if announce:
+                self._speech.say(
+                    f"Atlante chiuso. {self._announce_view_header(restored)}",
+                    priority=SpeechPriority.WINDOW_CHANGE,
+                    interrupt=True,
+                )
+        elif announce:
+            self._speech.say("Atlante chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        return True
+
+    def _show_atlas_overview(self, snap: GalaxySnapshot, *, announce: bool = True) -> None:
+        bm = self._load_bookmarks(snap)
+        view = build_galaxy_atlas_view(snap, origin_system_id=self._atlas_origin_id, bookmarks=bm)
+        self._atlas_mode = "overview"
+        self._atlas_parent_mode = "overview"
+        self._atlas_system_id = None
+        self._nav.apply_view(view)
+        if announce:
+            self._speech.say(
+                self._announce_view_header(view),
+                priority=SpeechPriority.WINDOW_CHANGE,
+                interrupt=True,
+            )
+
+    def _show_atlas_system(
+        self,
+        snap: GalaxySnapshot,
+        system_id: int,
+        *,
+        parent_mode: str | None = None,
+        announce: bool = True,
+    ) -> bool:
+        bm = self._load_bookmarks(snap)
+        view = build_system_detail_view(
+            snap, system_id, origin_system_id=self._atlas_origin_id, bookmarks=bm
+        )
+        if view is None:
+            self._speech.beep(260.0, 40, volume=26)
+            self._speech.say(
+                "Sistema non disponibile o nascosto dalla nebbia di guerra.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return False
+        if parent_mode is not None:
+            self._atlas_parent_mode = parent_mode
+        elif self._atlas_mode in ("overview", "bookmarks"):
+            self._atlas_parent_mode = self._atlas_mode
+        self._atlas_mode = "system"
+        self._atlas_system_id = system_id
+        self._nav.apply_view(view)
+        if announce:
+            self._speech.say(
+                self._announce_view_header(view),
+                priority=SpeechPriority.WINDOW_CHANGE,
+                interrupt=True,
+            )
+        return True
+
+    def _show_atlas_bookmarks(self, snap: GalaxySnapshot, *, announce: bool = True) -> None:
+        bm = self._load_bookmarks(snap)
+        view = build_bookmarks_view(snap, bm, origin_system_id=self._atlas_origin_id)
+        self._atlas_mode = "bookmarks"
+        self._atlas_parent_mode = "bookmarks"
+        self._atlas_system_id = None
+        self._nav.apply_view(view)
+        if announce:
+            self._speech.say(
+                self._announce_view_header(view),
+                priority=SpeechPriority.WINDOW_CHANGE,
+                interrupt=True,
+            )
+
+    def toggle_galaxy_atlas(self) -> None:
+        """Open or close the dynamic fog-of-war-safe Galaxy Atlas (Alt+G)."""
+        if self._help_mode:
+            self._close_help_overlay(announce=False)
+        if self._atlas_mode in ("overview", "system"):
+            self._close_atlas_overlay(announce=True)
+            return
+        if not self._atlas_mode:
+            self._atlas_return_view = self._nav.current_view
+        snap = self._refresh_galaxy_snapshot(force=True)
+        if snap is None:
+            self._reset_atlas_state()
+            return
+        self._telemetry.record_command("toggle_galaxy_atlas", detail=f"known={len(snap.systems)}")
+        self._show_atlas_overview(snap, announce=True)
+
+    def toggle_bookmarks_view(self) -> None:
+        """Open or close persistent campaign Bookmarks (Alt+Shift+B)."""
+        if self._help_mode:
+            self._close_help_overlay(announce=False)
+        if self._atlas_mode == "bookmarks":
+            self._close_atlas_overlay(announce=True)
+            return
+        if not self._atlas_mode:
+            self._atlas_return_view = self._nav.current_view
+        snap = self._refresh_galaxy_snapshot(force=self._atlas_snapshot is None)
+        if snap is None:
+            self._reset_atlas_state()
+            return
+        self._telemetry.record_command("toggle_bookmarks_view", detail=f"known={len(snap.systems)}")
+        self._show_atlas_bookmarks(snap, announce=True)
+
+    def handle_bookmark_slot(self, slot: int, *, save: bool) -> None:
+        """Save or jump to a persistent bookmark slot (1..9)."""
+        if not (1 <= int(slot) <= 9):
+            return
+        slot_num = int(slot)
+        if self._help_mode:
+            self._close_help_overlay(announce=False)
+        if self._bookmark_store is None:
+            self._speech.say("Archivio segnalibri non disponibile.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if save:
+            snap = self._atlas_snapshot
+            if snap is None or snap.status != GalaxyStatus.READY:
+                snap = self._refresh_galaxy_snapshot(force=True)
+            if snap is None:
+                return
+            target_sid: int | None = None
+            if self._atlas_mode == "system" and self._atlas_system_id is not None:
+                target_sid = self._atlas_system_id
+            elif self._atlas_mode == "overview":
+                cur = self._nav.current_item()
+                if cur is not None and cur.item_id.startswith("atlas:sys:"):
+                    try:
+                        target_sid = int(cur.item_id.rsplit(":", 1)[1])
+                    except ValueError:
+                        target_sid = None
+            if target_sid is None:
+                self._speech.say(
+                    f"Apri l'Atlante con Alt G e seleziona un sistema per salvarlo nello slot {slot_num}.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+                return
+            node = snap.system_map().get(target_sid)
+            if node is None:
+                self._speech.say(
+                    "Sistema non conosciuto: impossibile salvare nei segnalibri.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+                return
+            ok = self._bookmark_store.set_slot(snap.campaign_key, slot_num, node.system_id, node.name)
+            self._telemetry.record_command("bookmark_save", detail=f"slot={slot_num} sys={node.system_id} ok={ok}")
+            if ok:
+                self._speech.beep(720.0, 25, volume=24)
+                self._speech.say(
+                    f"Segnalibro {slot_num} salvato su {node.name}.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+                if self._atlas_mode == "system":
+                    self._show_atlas_system(snap, node.system_id, announce=False)
+                elif self._atlas_mode == "overview":
+                    self._show_atlas_overview(snap, announce=False)
+            else:
+                self._speech.say(
+                    f"Impossibile salvare il segnalibro {slot_num}.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+            return
+
+        # Jump to saved bookmark slot
+        if not self._atlas_mode:
+            self._atlas_return_view = self._nav.current_view
+        snap = self._refresh_galaxy_snapshot(force=self._atlas_snapshot is None)
+        if snap is None:
+            return
+        bm = self._load_bookmarks(snap)
+        entry = bm.get(slot_num)
+        if entry is None:
+            self._speech.beep(260.0, 40, volume=26)
+            self._speech.say(f"Slot segnalibro {slot_num} vuoto.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        sid, _saved_name = entry
+        if sid not in snap.system_map():
+            snap = self._refresh_galaxy_snapshot(force=True)
+            if snap is None:
+                return
+        self._telemetry.record_command("bookmark_jump", detail=f"slot={slot_num} sys={sid}")
+        if not self._show_atlas_system(snap, sid, parent_mode="bookmarks", announce=True):
+            self._reset_atlas_state()
+
+    def _activate_atlas_item(self, item_id: str) -> None:
+        snap = self._atlas_snapshot
+        if snap is None or snap.status != GalaxyStatus.READY:
+            snap = self._refresh_galaxy_snapshot(force=True)
+        if snap is None:
+            return
+        if item_id == "atlas:action:close":
+            self._close_atlas_overlay(announce=True)
+            return
+        if item_id == "atlas:action:back" or item_id == "atlas:action:open_atlas":
+            self._show_atlas_overview(snap, announce=True)
+            return
+        if item_id == "atlas:action:refresh":
+            fresh = self._refresh_galaxy_snapshot(force=True)
+            if fresh is not None:
+                self._show_atlas_overview(fresh, announce=True)
+            return
+        if item_id == "atlas:action:reset_origin":
+            self._atlas_origin_id = snap.capital_system_id
+            self._show_atlas_overview(snap, announce=True)
+            return
+        if item_id.startswith("atlas:sys:"):
+            try:
+                sid = int(item_id.rsplit(":", 1)[1])
+            except ValueError:
+                return
+            self._show_atlas_system(snap, sid, parent_mode="overview", announce=True)
+            return
+        if item_id.startswith("atlas:hl:unknown:"):
+            self._speech.beep(260.0, 40, volume=26)
+            self._speech.say(
+                "Sistema sconosciuto nascosto dalla nebbia di guerra.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        if item_id.startswith("atlas:hl:"):
+            try:
+                sid = int(item_id.rsplit(":", 1)[1])
+            except ValueError:
+                return
+            self._show_atlas_system(snap, sid, announce=True)
+            return
+        if item_id.startswith("atlas:bm:open:"):
+            parts = item_id.split(":")
+            if len(parts) == 5:
+                try:
+                    sid = int(parts[4])
+                except ValueError:
+                    return
+                self._show_atlas_system(snap, sid, parent_mode=self._atlas_mode or "bookmarks", announce=True)
+            return
+        if item_id.startswith("atlas:bm:remove:"):
+            parts = item_id.split(":")
+            if len(parts) == 5 and self._bookmark_store is not None:
+                try:
+                    slot = int(parts[3])
+                except ValueError:
+                    return
+                self._bookmark_store.remove_slot(snap.campaign_key, slot)
+                self._speech.beep(480.0, 25, volume=24)
+                self._show_atlas_bookmarks(snap, announce=False)
+                self._speech.say(f"Segnalibro {slot} rimosso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if item_id.startswith("atlas:action:set_origin:"):
+            try:
+                sid = int(item_id.rsplit(":", 1)[1])
+            except ValueError:
+                return
+            node = snap.system_map().get(sid)
+            if node is not None:
+                self._atlas_origin_id = sid
+                self._show_atlas_system(snap, sid, announce=False)
+                self._speech.say(
+                    f"Origine salti impostata su {node.name}.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+            return
+        if item_id.startswith("atlas:action:toggle_bm:"):
+            if self._bookmark_store is None:
+                self._speech.say("Archivio segnalibri non disponibile.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                return
+            try:
+                sid = int(item_id.rsplit(":", 1)[1])
+            except ValueError:
+                return
+            node = snap.system_map().get(sid)
+            if node is None:
+                return
+            added, slot = self._bookmark_store.toggle_system(snap.campaign_key, sid, node.name)
+            self._show_atlas_system(snap, sid, announce=False)
+            if added and slot is not None:
+                self._speech.beep(720.0, 25, volume=24)
+                self._speech.say(f"{node.name} salvato nello slot segnalibro {slot}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            elif not added and slot is not None:
+                self._speech.beep(480.0, 25, volume=24)
+                self._speech.say(f"Segnalibro {slot} rimosso da {node.name}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            else:
+                self._speech.say("Tutti i 9 slot segnalibro sono occupati.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if item_id.startswith("atlas:action:center:"):
+            try:
+                sid = int(item_id.rsplit(":", 1)[1])
+            except ValueError:
+                return
+            node = snap.system_map().get(sid)
+            if node is None:
+                return
+            self._close_atlas_overlay(announce=False)
+            gotobox_fn = getattr(self._executor, "open_gotobox_and_type", None)
+            if gotobox_fn is not None:
+                ok, reason = gotobox_fn(node.name)
+            else:
+                ok, reason = self._executor.send_key_vk(VK_F)
+            self._telemetry.record_command("atlas_center_system", detail=f"sys={sid} name={node.name!r} ok={ok} reason={reason}")
+            if ok:
+                self._speech.say(
+                    f"Ricerca rapida aperta per {node.name}.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+            else:
+                self._speech.say(
+                    f"Impossibile aprire ricerca rapida per {node.name}: {reason}.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+            return
+        self.read_current()
+
     def should_passthrough_space(self) -> bool:
         """Let Space natively pause/unpause Stellaris when on the main HUD or Outliner."""
-        if self._help_mode:
+        if self._help_mode or self._atlas_mode:
             return False
         view = self._nav.current_view
         return bool(view is not None and view.view_id in ("maingui", "outliner"))
@@ -908,6 +1329,22 @@ class AccessibilityController:
         if item is None:
             self._announce_unavailable()
             return
+        if self._atlas_mode and item.item_id.startswith("atlas:"):
+            if not item.enabled:
+                self._speech.beep(260.0, 40, volume=26)
+                if item.item_id.startswith("atlas:hl:unknown:"):
+                    self._speech.say(
+                        "Sistema sconosciuto nascosto dalla nebbia di guerra.",
+                        priority=SpeechPriority.USER_ACTION,
+                    )
+                else:
+                    self._speech.say(
+                        f"{item.label}, disabilitato.",
+                        priority=SpeechPriority.USER_ACTION,
+                    )
+                return
+            self._activate_atlas_item(item.item_id)
+            return
         if not item.enabled:
             self._speech.beep(260.0, 40, volume=26)
             self._speech.say(
@@ -977,6 +1414,14 @@ class AccessibilityController:
     def go_back(self) -> bool:
         if self._help_mode:
             return self._close_help_overlay(announce=True)
+        if self._atlas_mode:
+            if self._atlas_mode == "system" and self._atlas_snapshot is not None:
+                if self._atlas_parent_mode == "bookmarks":
+                    self._show_atlas_bookmarks(self._atlas_snapshot, announce=True)
+                else:
+                    self._show_atlas_overview(self._atlas_snapshot, announce=True)
+                return True
+            return self._close_atlas_overlay(announce=True)
         view = self._nav.current_view
         if view is None or not view.escape_closes:
             return False
@@ -1176,6 +1621,18 @@ class AccessibilityController:
         if view is None:
             self._speech.say("Nessuna finestra attiva.", priority=SpeechPriority.USER_ACTION)
             return
+        if view.view_id.startswith("atlas:") and self._atlas_snapshot is not None:
+            self._speech.say(
+                format_atlas_summary(
+                    self._atlas_snapshot,
+                    view,
+                    system_id=self._atlas_system_id,
+                    origin_system_id=self._atlas_origin_id,
+                ),
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
         if view.view_id == "maingui":
             msg = f"{format_time_summary(view)} {format_resources_summary(view)} {format_alerts_summary(view)}"
             self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
@@ -1219,6 +1676,9 @@ class AccessibilityController:
                 "enabled": self._enabled,
                 "outliner_mode": self._outliner_mode,
                 "help_mode": self._help_mode,
+                "atlas_mode": self._atlas_mode,
+                "atlas_known_systems": len(self._atlas_snapshot.systems) if self._atlas_snapshot else 0,
+                "atlas_bookmarks_count": len(self._load_bookmarks(self._atlas_snapshot)),
                 "active_virtual_view": self._nav.current_view.view_id if self._nav.current_view else "",
                 "current_index": self._nav.current_index,
             },

@@ -258,5 +258,104 @@
     "max_tree_depth": 12,
     "max_widgets_per_window": 1024,
     "max_zorder_count": 2048
+  },
+  "galaxy": {
+    "globals_rva": {
+      "g_pGameState": "0x3359B98",
+      "galactic_object_pool": "0x335A398",
+      "planet_pool": "0x335A360",
+      "starbase_pool": "0x335A1C8",
+      "country_pool": "0x335A1E8",
+      "extra_intel_pool": "0x335A108"
+    },
+    "pool": {
+      "slots_ptr": "0x18",
+      "capacity": "0x20",
+      "slot_stride": "0x10",
+      "slot_obj_ptr": "0x08",
+      "id_mask": "0xFFFFFF"
+    },
+    "gamestate": {
+      "players_ptr": "0x18",
+      "players_count": "0x24",
+      "player_stride": "0x68",
+      "player_country_id": "0x5C",
+      "systems_array_ptr": "0x380",
+      "systems_count": "0x38C"
+    },
+    "galactic_object": {
+      "id": "0x08",
+      "fixed_x": "0x4D0",
+      "fixed_y": "0x4D8",
+      "fixed_scale": 100000.0,
+      "star_class_ptr": "0x4F0",
+      "star_class_key_std_string": "0x20",
+      "name_std_string": "0x510",
+      "planets_carray": "0x550",
+      "starbases_carray": "0x628",
+      "sector_id": "0x644",
+      "hyperlanes_carray": "0x648",
+      "hyperlane_stride": "0x20",
+      "hyperlane_to_id": "0x08",
+      "hyperlane_fixed_length": "0x10"
+    },
+    "planet": {
+      "id": "0x18",
+      "system_id": "0x50",
+      "owner_country_id": "0xD0",
+      "controller_country_id": "0xE8",
+      "loc_string_base": "0xF0",
+      "name_std_string": "0x108",
+      "planet_class_ptr": "0x148",
+      "planet_class_key_std_string": "0x20",
+      "planet_size": "0x150"
+    },
+    "loc_string": {
+      "key_std_string": "0x18",
+      "vars_ptr": "0x48",
+      "vars_count": "0x54",
+      "var_stride": "0x40",
+      "var_name_std_string": "0x18",
+      "var_value_ptr": "0x38",
+      "max_vars": 8,
+      "max_depth": 4
+    },
+    "starbase": {
+      "owner_country_id": "0x18",
+      "system_id": "0x1A0"
+    },
+    "country": {
+      "id": "0x20",
+      "intel_bytes_ptr": "0x60",
+      "intel_count": "0x6C",
+      "name_std_string": "0x18C0",
+      "capital_system_id": "0x1960",
+      "surveyed_array_ptr": "0x1E18",
+      "surveyed_count": "0x1E24",
+      "surveyed_stride": "0x10",
+      "surveyed_type": "0x08",
+      "surveyed_obj_id": "0x0C",
+      "relations_manager": "0x3040",
+      "rm_owner_ptr": "0x08",
+      "rm_relations_ptr": "0x18",
+      "rm_target_ids_ptr": "0x60",
+      "rm_count": "0x6C",
+      "relation_flags": "0x120",
+      "closed_borders_bit": 15,
+      "extra_intel_ids_ptr": "0x3A68",
+      "extra_intel_count": "0x3A74"
+    },
+    "extra_intel": {
+      "galactic_object_id": "0x28"
+    },
+    "limits": {
+      "max_systems": 2048,
+      "max_planets_per_system": 128,
+      "max_starbases_per_system": 16,
+      "max_hyperlanes_per_system": 32,
+      "max_surveyed": 16384,
+      "max_relations": 512,
+      "max_extra_intel": 2048
+    }
   }
 }

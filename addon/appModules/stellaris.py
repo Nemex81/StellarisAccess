@@ -2,27 +2,22 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-import sys
-import time
-
-import api
-import appModuleHandler
-import gui
+import sys, time
+import api, appModuleHandler, gui
 from logHandler import log
 from NVDAObjects import NVDAObject
 from scriptHandler import script
 import wx
-
-try:
-    import keyboardHandler as _kb_handler
-except Exception:
-    _kb_handler = None
+try: import keyboardHandler as _kb_handler
+except Exception: _kb_handler = None
 
 from .stellaris_core.controller import AccessibilityController
 from .stellaris_core.speech_pipeline import SpeechPipeline
 from .stellaris_core.version import ADDON_VERSION
 from .stellaris_platform.action_executor import Win32ActionExecutor
+from .stellaris_platform.bookmark_store import JsonBookmarkStore
+from .stellaris_platform.galaxy_reader import GalaxyMemoryProvider
+from .stellaris_platform.localisation_loader import StellarisLocalisationResolver
 from .stellaris_platform.nvda_speech import NvdaSpeechSink
 from .stellaris_platform.oldgui_reader import OldGuiMemoryProvider
 from .stellaris_platform.runtime_logger import RuntimeFileLogger, resolve_diagnostics_dir
@@ -51,9 +46,7 @@ class AppModule(appModuleHandler.AppModule):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._pid = int(getattr(self, "processID", 0) or 0)
-        self._fg_hwnd = 0
-        self._has_app_focus = False
-        self._terminated = False
+        self._fg_hwnd, self._has_app_focus, self._terminated = 0, False, False
         self._sync_focus()
         self._logger = RuntimeFileLogger()
         self._backend = Win32MemoryBackend(process_name="stellaris.exe", pid=self._pid)
@@ -64,18 +57,17 @@ class AppModule(appModuleHandler.AppModule):
             hwnd_getter=lambda: self._fg_hwnd,
             viewport_getter=self._provider.last_viewport_size,
             nvda_key_sender=(lambda key: _kb_handler.KeyboardInputGesture.fromName(key).send()) if _kb_handler else None,
-            async_mode=True,
-            notify_fn=lambda fn, call_args: wx.CallAfter(fn, *call_args),
+            async_mode=True, notify_fn=lambda fn, call_args: wx.CallAfter(fn, *call_args),
             on_action_done=self._on_async_action_done,
         )
+        self._galaxy_provider = GalaxyMemoryProvider(reader=self._backend, localisation=StellarisLocalisationResolver())
+        self._bookmark_store = JsonBookmarkStore()
         self._controller = AccessibilityController(
             provider=self._provider, executor=self._executor, speech=self._speech,
             on_log=lambda msg: log.info(f"StellarisAccess: {msg}"), logger=self._logger,
+            galaxy_provider=self._galaxy_provider, bookmark_store=self._bookmark_store,
         )
-        self._timer: wx.Timer | None = None
-        self._timer_window: wx.Window | None = None
-        self._timer_interval_ms = POLL_INTERVAL_MS
-        self._fast_streak = 0
+        self._timer, self._timer_window, self._timer_interval_ms, self._fast_streak = None, None, POLL_INTERVAL_MS, 0
         self._init_timer()
         if self._has_app_focus: wx.CallAfter(self._safe_poll)
         self._logger.log_info("lifecycle", f"StellarisAccess {ADDON_VERSION} loaded for PID {self._pid} level={self._logger.level_name}")
@@ -157,16 +149,13 @@ class AppModule(appModuleHandler.AppModule):
     def event_mouseMove(self, obj, nextHandler, x: int = 0, y: int = 0) -> None: return
 
     def terminate(self) -> None:
-        self._terminated = True
-        self._stop_timer()
+        self._terminated = True; self._stop_timer()
         if self._timer_window is not None and self._timer is not None:
             try: self._timer_window.Unbind(wx.EVT_TIMER, source=self._timer)
             except Exception: pass
         self._timer = self._timer_window = None
-        self._executor.close()
-        self._backend.close()
-        self._logger.log_info("lifecycle", f"StellarisAccess terminating for PID {self._pid}")
-        self._logger.close()
+        self._executor.close(); self._backend.close()
+        self._logger.log_info("lifecycle", f"StellarisAccess terminating for PID {self._pid}"); self._logger.close()
         super().terminate()
         try: _purge_submodules()
         except Exception: pass
@@ -207,6 +196,18 @@ class AppModule(appModuleHandler.AppModule):
     def script_readHudResources(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_resources, respect_edit=False)
     @script(gestures=["kb:alt+a", "kb:NVDA+shift+a"], description="Legge avvisi e notifiche attive in partita")
     def script_readHudAlerts(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_alerts, respect_edit=False)
+    def _handle_slot(self, g, *, save: bool) -> None:
+        key = str(getattr(g, "mainKeyName", ""))
+        slot = int(key[-1]) if key and key[-1].isdigit() else 0
+        if 1 <= slot <= 9: self._handle_or_pass(g, lambda: self._controller.handle_bookmark_slot(slot, save=save), respect_edit=False)
+    @script(gestures=["kb:alt+g", "kb:NVDA+shift+g"], description="Apre o chiude l'Atlante Galattico Dinamico")
+    def script_toggleAtlas(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_galaxy_atlas, respect_edit=False)
+    @script(gestures=["kb:alt+shift+b", "kb:NVDA+shift+b"], description="Apre o chiude i Segnalibri Galattici")
+    def script_toggleBookmarks(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_bookmarks_view, respect_edit=False)
+    @script(gestures=[f"kb:control+numpad{i}" for i in range(1, 10)], description="Apre il sistema salvato nello slot segnalibro")
+    def script_bookmarkJump(self, g) -> None: self._handle_slot(g, save=False)
+    @script(gestures=[f"kb:control+shift+numpad{i}" for i in range(1, 10)], description="Salva il sistema attivo o selezionato nello slot segnalibro")
+    def script_bookmarkSave(self, g) -> None: self._handle_slot(g, save=True)
     @script(gestures=["kb:alt+o", "kb:NVDA+shift+o"], description="Passa tra HUD di partita e Outliner virtualizzato")
     def script_toggleOutliner(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_outliner_mode, respect_edit=False)
     @script(gestures=["kb:alt+k", "kb:NVDA+shift+k"], description="Apre o chiude Ricerca Scientifica")

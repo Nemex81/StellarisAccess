@@ -53,6 +53,10 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
         "HUD in Partita, Outliner e Flotte",
         (
             ("Alt O o NVDA Shift O", "Passa tra HUD di partita e Outliner virtualizzato (apre l'Outliner se chiuso)."),
+            ("Alt G o NVDA Shift G", "Apre o chiude l'Atlante Galattico Dinamico (sistemi conosciuti, iperlinee, confini e corpi)."),
+            ("Alt Shift B o NVDA Shift B", "Apre o chiude i Segnalibri Galattici persistenti della partita corrente."),
+            ("Control Shift Numpad da 1 a 9", "Salva il sistema attivo o selezionato nell'Atlante nello slot segnalibro."),
+            ("Control Numpad da 1 a 9", "Apre direttamente nell'Atlante il sistema salvato nello slot segnalibro."),
             ("Alt M o NVDA Shift M", "Apre o chiude il Mercato Interno (acquisti, vendite e scambi mensili automatici)."),
             ("Alt I o NVDA Shift I", "Legge il Bilancio Imperiale raggruppato evidenziando subito eventuali risorse in deficit."),
             ("Alt F o NVDA Shift F", "Apre o chiude la Ricerca Rapida Sistemi (gotobox)."),
@@ -113,6 +117,41 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Su e Giù", "Scorri i salvataggi disponibili."),
             ("Invio", "Seleziona o carica il salvataggio corrente."),
             ("Escape", "Annulla e torna al menu precedente."),
+        ),
+    ),
+    "atlas:overview": (
+        "Atlante Galattico",
+        (
+            ("Su e Giù o Numpad 8 e 2", "Scorri i sistemi conosciuti ordinati per distanza in salti dall'origine."),
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta tra Riepilogo Galassia, Sistemi Conosciuti, Segnalibri e Azioni Atlante."),
+            ("Invio su un sistema", "Apre il dettaglio completo con iperlinee, corpi celesti, transito e rotta."),
+            ("Control Shift Numpad da 1 a 9", "Salva il sistema selezionato nello slot segnalibro scelto."),
+            ("Control Numpad da 1 a 9", "Salta subito al dettaglio di un sistema salvato nei segnalibri."),
+            ("Numpad diviso", "Legge il riepilogo di sistemi conosciuti e nebbia di guerra."),
+            ("Escape o Alt G", "Chiude l'Atlante e torna alla vista precedente."),
+        ),
+    ),
+    "atlas:system": (
+        "Dettaglio Sistema",
+        (
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta tra Stato Sistema, Iperlinee, Corpi Celesti e Azioni Sistema."),
+            ("Invio su un'iperlinea conosciuta", "Si sposta direttamente al sistema collegato restando nell'Atlante."),
+            ("Invio su Imposta come origine salti", "Ricalcola tutte le distanze e rotte partendo da questo sistema."),
+            ("Invio su Aggiungi o Rimuovi segnalibro", "Salva o rimuove il sistema nei segnalibri della partita."),
+            ("Invio su Centra sulla mappa", "Apre la Ricerca Rapida cercando il nome del sistema."),
+            ("Control Shift Numpad da 1 a 9", "Salva questo sistema direttamente nello slot da 1 a 9."),
+            ("Numpad diviso", "Legge classe, controllo, transito, salti, iperlinee e corpi."),
+            ("Escape", "Torna all'elenco sistemi o ai segnalibri."),
+        ),
+    ),
+    "atlas:bookmarks": (
+        "Segnalibri Galattici",
+        (
+            ("Su e Giù o Numpad 8 e 2", "Scorri i segnalibri salvati nella partita corrente (filtrati sulla nebbia di guerra)."),
+            ("Invio su uno slot", "Apre direttamente il dettaglio del sistema salvato."),
+            ("Invio su Rimuovi slot", "Elimina il segnalibro dalla partita corrente."),
+            ("Control Numpad da 1 a 9", "Salta rapidamente al segnalibro corrispondente anche fuori da questa vista."),
+            ("Escape o Alt Shift B", "Chiude i Segnalibri Galattici."),
         ),
     ),
     "maingui": (
@@ -296,8 +335,9 @@ def build_global_help_view() -> VirtualView:
 def build_context_help_view(active_view: VirtualView | None) -> VirtualView:
     """Build a navigable contextual help view tailored to the current screen."""
     vid = active_view.view_id if active_view is not None else ""
-    if vid in _CONTEXT_HINTS:
-        ctx_name, base_entries = _CONTEXT_HINTS[vid]
+    lookup_vid = "atlas:system" if vid.startswith("atlas:system:") else vid
+    if lookup_vid in _CONTEXT_HINTS:
+        ctx_name, base_entries = _CONTEXT_HINTS[lookup_vid]
     else:
         ctx_name = active_view.title if active_view is not None and active_view.title else "Generico"
         base_entries = (
@@ -396,7 +436,7 @@ def format_global_help_text() -> str:
         "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
         "Invio per attivare. Spazio mette in pausa in partita. "
         "Escape per chiudere aiuto, Outliner o finestre. "
-        "Alt O per Outliner, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
+        "Alt O per Outliner, Alt G atlante galattico, Alt Shift B segnalibri, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
         "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
         "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
         "Numpad punto per silenzio. "

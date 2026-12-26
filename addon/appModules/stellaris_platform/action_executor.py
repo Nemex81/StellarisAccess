@@ -24,6 +24,8 @@ from .win32_memory_backend import (
 )
 
 VK_ESCAPE = 0x1B
+VK_F = 0x46
+KEYEVENTF_UNICODE = 0x0004
 
 _U32.MapVirtualKeyW.argtypes = [wt.UINT, wt.UINT]
 _U32.MapVirtualKeyW.restype = wt.UINT
@@ -236,3 +238,53 @@ class Win32ActionExecutor:
             time.sleep(0.06)
             return (True, "sent_nvda_gesture(escape)")
         return self.send_key_vk(VK_ESCAPE)
+
+    def open_gotobox_and_type(self, text: str) -> tuple[bool, str]:
+        """Open Stellaris gotobox (F) and type a system name via Unicode SendInput."""
+        hwnd, pid = self._resolve_hwnd()
+        if hwnd is None:
+            return (False, "target_window_unavailable")
+        clean_text = str(text or "").strip()[:80]
+
+        def _do_type() -> tuple[bool, str]:
+            if pid > 0:
+                proc_id = wt.DWORD()
+                _U32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+                if int(proc_id.value) != pid:
+                    return (False, "window_pid_mismatch")
+            if not _focus_window_strict(hwnd):
+                return (False, "target_window_not_foreground")
+            ok, reason = self.send_key_vk(VK_F)
+            if not ok:
+                return (False, reason)
+            if not clean_text:
+                return (True, "opened_gotobox")
+            time.sleep(0.18)
+            for ch in clean_text:
+                code = ord(ch)
+                if code > 0xFFFF:
+                    continue
+                down = _INPUT()
+                down.type = INPUT_KEYBOARD
+                down.union.ki = _KEYBDINPUT(0, code, KEYEVENTF_UNICODE, 0, 0)
+                up = _INPUT()
+                up.type = INPUT_KEYBOARD
+                up.union.ki = _KEYBDINPUT(0, code, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, 0, 0)
+                if int(_U32.SendInput(1, ctypes.byref(down), ctypes.sizeof(_INPUT))) != 1:
+                    return (True, "opened_gotobox_partial")
+                int(_U32.SendInput(1, ctypes.byref(up), ctypes.sizeof(_INPUT)))
+                time.sleep(0.012)
+            return (True, "opened_gotobox_typed")
+
+        if not self._async_mode:
+            return _do_type()
+
+        def _worker() -> None:
+            with self._lock:
+                if self._closed:
+                    return
+                ok, reason = _do_type()
+            self._emit_done(ok, reason)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return (True, "dispatched_async")
