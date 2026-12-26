@@ -1,0 +1,401 @@
+"""Virtualized NVDA-first view builder for Stellaris technology_view (technology_view.gui)."""
+
+from __future__ import annotations
+
+import re
+
+from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from .models import VirtualItem, VirtualItemKind, VirtualView
+
+_WS_RE = re.compile(r"\s+")
+_ICON_TOKEN_RE = re.compile(r"\b(?:job_[a-z_]+(?:\|\d+)?|energy|unity|physics|society|engineering|military_power)\b\s*", re.IGNORECASE)
+_AREA_RE = re.compile(r"/area_(\d+)/", re.IGNORECASE)
+_SELECT_ROW_RE = re.compile(r"/select_window/list/row_(\d+)/", re.IGNORECASE)
+_RES_ROW_RE = re.compile(r"/researched_window/list/row_(\d+)/", re.IGNORECASE)
+
+
+def _clean(value: str) -> str:
+    txt = (value or "").replace("\xa0", " ").strip()
+    return _WS_RE.sub(" ", txt)
+
+
+def _clean_unlock(value: str) -> str:
+    txt = _clean(value)
+    # Strip inline Clausewitz icon identifiers only when followed by localized text.
+    txt = re.sub(r"\bjob_[a-z_]+(?:\|\d+)?\b\s*", "", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"^(?:energy|unity|physics|society|engineering)\s+(?=[A-ZÀ-ÖØ-Ý])", "", txt)
+    txt = re.sub(r"\bunity\s+(?=Unità\b)", "", txt, flags=re.IGNORECASE)
+    return _WS_RE.sub(" ", txt).strip()
+
+
+def _slug(value: str) -> str:
+    txt = re.sub(r"[^a-z0-9àèéìòù]+", "_", _clean(value).lower()).strip("_")
+    return txt or "item"
+
+
+def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
+    header = next(
+        (
+            _clean(w.text)
+            for w in vis
+            if w.kind == WidgetKind.TEXT and w.name.lower() == "header" and "/select_window/" in w.container_path.lower()
+        ),
+        "",
+    )
+    rows: dict[int, dict[str, list[RawWidgetNode]]] = {}
+    for w in vis:
+        m = _SELECT_ROW_RE.search(w.container_path)
+        if not m:
+            continue
+        ridx = int(m.group(1))
+        rows.setdefault(ridx, {}).setdefault(w.name.lower(), []).append(w)
+
+    items: list[VirtualItem] = []
+    seen_ids: dict[str, int] = {}
+    for ridx in sorted(rows):
+        rmap = rows[ridx]
+        name_node = next((n for n in rmap.get("name", []) if n.kind == WidgetKind.TEXT and _clean(n.text)), None)
+        cost_node = next((n for n in rmap.get("cost", []) if n.kind == WidgetKind.TEXT and _clean(n.text)), None)
+        btn_node = next((n for n in rmap.get("select", []) if n.kind == WidgetKind.BUTTON), None)
+        unlocks = [
+            _clean_unlock(n.text)
+            for n in rmap.get("desc", [])
+            if n.kind == WidgetKind.TEXT and _clean_unlock(n.text)
+        ]
+        tname = _clean(name_node.text) if name_node else (_clean(btn_node.text) if btn_node else "")
+        if not tname:
+            continue
+        parts = [tname]
+        if cost_node is not None and _clean(cost_node.text):
+            parts.append(f"costo {_clean(cost_node.text)}")
+        if unlocks:
+            parts.append("; ".join(unlocks))
+        pt = (
+            btn_node.rect.client_center
+            if (btn_node is not None and btn_node.rect is not None and btn_node.rect.client_center is not None)
+            else (name_node.rect.client_center if (name_node is not None and name_node.rect is not None) else None)
+        )
+        base_id = f"tech:pick:{_slug(tname)}"
+        cnt = seen_ids.get(base_id, 0) + 1
+        seen_ids[base_id] = cnt
+        item_id = base_id if cnt == 1 else f"{base_id}#{cnt}"
+        items.append(
+            VirtualItem(
+                item_id=item_id,
+                label=", ".join(parts),
+                value="",
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(pt is not None and (btn_node.enabled if btn_node is not None else True)),
+                checked=None,
+                focused=bool(btn_node.focused if btn_node is not None else False),
+                section="Tecnologie Disponibili",
+                target_point=pt,
+                raw_path=(btn_node or name_node).container_path if (btn_node or name_node) else "",
+            )
+        )
+
+    close_btn = next(
+        (
+            w
+            for w in vis
+            if w.kind == WidgetKind.BUTTON
+            and w.name.lower() == "close"
+            and "/select_window/" in w.container_path.lower()
+        ),
+        None,
+    )
+    if close_btn is not None:
+        items.append(
+            VirtualItem(
+                item_id="tech:select:close",
+                label="Chiudi scelta tecnologia",
+                value="",
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(close_btn.enabled),
+                checked=None,
+                focused=bool(close_btn.focused),
+                section="Azioni",
+                target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
+                raw_path=close_btn.container_path,
+            )
+        )
+
+    sections: list[str] = []
+    for item in items:
+        if item.section not in sections:
+            sections.append(item.section)
+    sub = f"{header}, {sum(1 for i in items if i.section == 'Tecnologie Disponibili')} opzioni" if header else f"{sum(1 for i in items if i.section == 'Tecnologie Disponibili')} opzioni"
+    return VirtualView(
+        view_id="technology_view",
+        title="Scegli Tecnologia",
+        subtitle=sub,
+        sections=tuple(sections),
+        items=tuple(items),
+        escape_closes=True,
+    )
+
+
+def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
+    items: list[VirtualItem] = []
+    for w in vis:
+        if w.kind == WidgetKind.BUTTON and "/researched_window/" in w.container_path.lower():
+            low = w.name.lower()
+            if low.startswith("tab_"):
+                items.append(
+                    VirtualItem(
+                        item_id=f"tech:res_tab:{low}",
+                        label=_clean(w.text) or low,
+                        value="",
+                        kind=VirtualItemKind.TAB,
+                        enabled=bool(w.enabled),
+                        checked=None,
+                        focused=bool(w.focused or low.endswith("_active")),
+                        section="Schede",
+                        target_point=w.rect.client_center if w.rect is not None else None,
+                        raw_path=w.container_path,
+                    )
+                )
+    rows: dict[int, dict[str, list[RawWidgetNode]]] = {}
+    for w in vis:
+        m = _RES_ROW_RE.search(w.container_path)
+        if m:
+            rows.setdefault(int(m.group(1)), {}).setdefault(w.name.lower(), []).append(w)
+    for ridx in sorted(rows):
+        rmap = rows[ridx]
+        nm = next((_clean(n.text) for n in rmap.get("name", []) if n.kind == WidgetKind.TEXT and _clean(n.text)), "")
+        cost = next((_clean(n.text) for n in rmap.get("cost", []) if n.kind == WidgetKind.TEXT and _clean(n.text)), "")
+        if nm:
+            items.append(
+                VirtualItem(
+                    item_id=f"tech:done:{_slug(nm)}",
+                    label=nm,
+                    value=(f"costo {cost}" if cost else ""),
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section="Tecnologie Ricercate",
+                    target_point=None,
+                )
+            )
+    close_btn = next(
+        (w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() == "close" and "/researched_window/" in w.container_path.lower()),
+        None,
+    )
+    if close_btn is not None:
+        items.append(
+            VirtualItem(
+                item_id="tech:researched:close",
+                label="Chiudi tecnologie ricercate",
+                value="",
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(close_btn.enabled),
+                checked=None,
+                focused=bool(close_btn.focused),
+                section="Azioni",
+                target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
+                raw_path=close_btn.container_path,
+            )
+        )
+    sections: list[str] = []
+    for item in items:
+        if item.section not in sections:
+            sections.append(item.section)
+    return VirtualView(
+        view_id="technology_view",
+        title="Tecnologie Ricercate",
+        subtitle=f"{sum(1 for i in items if i.section == 'Tecnologie Ricercate')} voci",
+        sections=tuple(sections),
+        items=tuple(items),
+        escape_closes=True,
+    )
+
+
+def build_technology_view(
+    snapshot: ProbeSnapshot,
+    window: WindowSnapshot | None = None,
+) -> VirtualView:
+    """Build virtualized view for Technology overview, selection popup, or researched list."""
+    win = window if window is not None else snapshot.active_window()
+    if win is None:
+        return VirtualView("technology_view", "Ricerca Scientifica", "", (), (), escape_closes=True)
+
+    vis = [w for w in win.widgets if w.visible and not w.covered]
+    if any("/select_window/" in w.container_path.lower() for w in vis):
+        return _build_select_subview(vis)
+    if any("/researched_window/" in w.container_path.lower() for w in vis):
+        return _build_researched_subview(vis)
+
+    items: list[VirtualItem] = []
+    areas: dict[int, list[RawWidgetNode]] = {}
+    for w in vis:
+        m = _AREA_RE.search(w.container_path)
+        if m:
+            areas.setdefault(int(m.group(1)), []).append(w)
+
+    for aidx in sorted(areas):
+        anodes = areas[aidx]
+        area_name = next((_clean(w.text) for w in anodes if w.kind == WidgetKind.TEXT and w.name.lower() == "area_name" and _clean(w.text)), f"Ramo {aidx + 1}")
+        mod_val = next((_clean(w.text) for w in anodes if w.kind == WidgetKind.TEXT and w.name.lower() == "modifier_value" and _clean(w.text)), "")
+        area_slug = _slug(area_name)
+        items.append(
+            VirtualItem(
+                item_id=f"tech:area:{area_slug}",
+                label=area_name,
+                value=(f"bonus {mod_val}" if mod_val else ""),
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=area_name,
+                target_point=None,
+            )
+        )
+        choose_btn = next((w for w in anodes if w.kind == WidgetKind.BUTTON and "/choose/select" in w.container_path.lower()), None)
+        res_name = next((_clean(w.text) for w in anodes if w.kind == WidgetKind.TEXT and "/research/name" in w.container_path.lower() and _clean(w.text)), "")
+        if res_name:
+            prog = next((_clean(w.text) for w in anodes if w.kind == WidgetKind.TEXT and "/research/progress_value" in w.container_path.lower() and _clean(w.text)), "")
+            eta = next((_clean(w.text) for w in anodes if w.kind == WidgetKind.TEXT and "/research/tech_progress/eta" in w.container_path.lower() and _clean(w.text)), "")
+            val_parts = [p for p in (prog, eta) if p]
+            items.append(
+                VirtualItem(
+                    item_id=f"tech:active:{area_slug}",
+                    label=res_name,
+                    value=", ".join(val_parts),
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section=area_name,
+                    target_point=None,
+                )
+            )
+            unlocks = [
+                _clean_unlock(w.text)
+                for w in anodes
+                if w.kind == WidgetKind.TEXT and "/research/unlocks/" in w.container_path.lower() and _clean_unlock(w.text)
+            ]
+            if unlocks:
+                items.append(
+                    VirtualItem(
+                        item_id=f"tech:unlocks:{area_slug}",
+                        label="Effetti",
+                        value="; ".join(unlocks),
+                        kind=VirtualItemKind.TEXT,
+                        enabled=True,
+                        checked=None,
+                        focused=False,
+                        section=area_name,
+                        target_point=None,
+                    )
+                )
+            change_btn = next((w for w in anodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "cancel_research"), None)
+            if change_btn is not None:
+                items.append(
+                    VirtualItem(
+                        item_id=f"tech:change:{area_slug}",
+                        label=f"Cambia ricerca {area_name}",
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(change_btn.enabled),
+                        checked=None,
+                        focused=bool(change_btn.focused),
+                        section=area_name,
+                        target_point=change_btn.rect.client_center if change_btn.rect is not None else None,
+                        raw_path=change_btn.container_path,
+                    )
+                )
+        elif choose_btn is not None:
+            items.append(
+                VirtualItem(
+                    item_id=f"tech:choose:{area_slug}",
+                    label=f"Seleziona ricerca {area_name}",
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(choose_btn.enabled),
+                    checked=None,
+                    focused=bool(choose_btn.focused),
+                    section=area_name,
+                    target_point=choose_btn.rect.client_center if choose_btn.rect is not None else None,
+                    raw_path=choose_btn.container_path,
+                )
+            )
+
+        auto_btn = next((w for w in anodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "auto_research"), None)
+        if auto_btn is not None and auto_btn.rect is not None and auto_btn.rect.client_center is not None:
+            items.append(
+                VirtualItem(
+                    item_id=f"tech:auto:{area_slug}",
+                    label=f"Ricerca automatica {area_name}",
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(auto_btn.enabled),
+                    checked=None,
+                    focused=bool(auto_btn.focused),
+                    section=area_name,
+                    target_point=auto_btn.rect.client_center,
+                    raw_path=auto_btn.container_path,
+                )
+            )
+
+    for btn_name, label in (
+        ("researched", "Tecnologie Ricercate"),
+        ("policies", "Politiche di Ricerca"),
+        ("close", "Chiudi Tecnologia"),
+    ):
+        btn = next(
+            (
+                w
+                for w in vis
+                if w.kind == WidgetKind.BUTTON
+                and w.name.lower() == btn_name
+                and w.container_path.lower() == f"technology_view/{btn_name}"
+            ),
+            None,
+        )
+        if btn is not None:
+            items.append(
+                VirtualItem(
+                    item_id=f"tech:action:{btn_name}",
+                    label=label,
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(btn.enabled),
+                    checked=None,
+                    focused=bool(btn.focused),
+                    section="Azioni Tecnologia",
+                    target_point=btn.rect.client_center if btn.rect is not None else None,
+                    raw_path=btn.container_path,
+                )
+            )
+
+    sections: list[str] = []
+    for item in items:
+        if item.section not in sections:
+            sections.append(item.section)
+    leader = next((_clean(w.text) for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "name_without_title_text" and _clean(w.text)), "")
+    sub = f"Capo ricerca: {leader}" if leader else f"{len(areas)} rami"
+    return VirtualView(
+        view_id="technology_view",
+        title="Ricerca Scientifica",
+        subtitle=sub,
+        sections=tuple(sections),
+        items=tuple(items),
+        escape_closes=True,
+    )
+
+
+def format_technology_summary(view: VirtualView) -> str:
+    """Format concise Italian readout of the 3 research areas."""
+    if view.title in ("Scegli Tecnologia", "Tecnologie Ricercate"):
+        return f"{view.title}, {view.subtitle}."
+    parts: list[str] = []
+    for sec in view.sections:
+        if sec == "Azioni Tecnologia":
+            continue
+        active = next((i for i in view.items if i.section == sec and i.item_id.startswith("tech:active:")), None)
+        if active is not None:
+            parts.append(f"{sec}: {active.label}, {active.value}" if active.value else f"{sec}: {active.label}")
+        else:
+            parts.append(f"{sec}: nessuna ricerca attiva")
+    return "Ricerca Scientifica: " + "; ".join(parts) + "." if parts else "Stato ricerca non disponibile."

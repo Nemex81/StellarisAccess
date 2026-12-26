@@ -221,7 +221,20 @@
     "gotobox_view_offset": "0xC48",
     "outliner_view_offset": "0xC60",
     "start_screen_view_offset": "0xC78",
+    "technology_view_offset": "0xDF8",
+    "popup_view_offset": "0xE78",
     "view_container_window": "0x78"
+  },
+  "technology": {
+    "select_window_offset": "0xA8",
+    "researched_window_offset": "0xB0",
+    "area_name_type_name": "area_name",
+    "area_owner_sub_offset": "0x28",
+    "area_sub_container_offset": "-0x50"
+  },
+  "events": {
+    "template_markers": ["eventwindow", "event_window", "event_view"],
+    "option_button_type_name": "event_option_button"
   },
   "outliner": {
     "controller_window_offset": "0x78",

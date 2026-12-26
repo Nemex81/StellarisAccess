@@ -19,6 +19,7 @@ from .speech_priority import SpeechPriority
 from .telemetry import TelemetryLogger, TelemetryRecorder
 from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
+from .views.event_view import format_event_announcement, format_event_full_text
 from .views.fleet_view import build_fleet_view, format_fleet_orders_summary
 from .views.ingame_hud_view import (
     build_ingame_hud_view,
@@ -28,8 +29,10 @@ from .views.ingame_hud_view import (
 )
 from .views.models import VirtualItemKind, VirtualView
 from .views.outliner_view import build_outliner_view
+from .views.technology_view import format_technology_summary
 
 VK_F = 0x46
+VK_F4 = 0x73
 VK_O = 0x4F
 HELP_TEXT_IT = format_global_help_text()
 
@@ -192,12 +195,21 @@ class AccessibilityController:
                 self._last_hud_msg_ids = {
                     i.item_id for i in view.items if i.item_id.startswith("hud:msg:")
                 }
-            self._speech.say(
-                self._announce_view_header(view),
-                priority=SpeechPriority.WINDOW_CHANGE,
-                interrupt=True,
-                dedup_key=f"view:{view.view_id}:{view.subtitle}",
-            )
+            if view.view_id == "event_window":
+                self._telemetry.record_event("event_window", f"opened title={view.subtitle!r}")
+                self._speech.say(
+                    format_event_announcement(view),
+                    priority=SpeechPriority.CRITICAL,
+                    interrupt=True,
+                    dedup_key=f"view:event:{view.subtitle}",
+                )
+            else:
+                self._speech.say(
+                    self._announce_view_header(view),
+                    priority=SpeechPriority.WINDOW_CHANGE,
+                    interrupt=True,
+                    dedup_key=f"view:{view.view_id}:{view.subtitle}",
+                )
         elif view.view_id in ("maingui", "outliner"):
             hud_view = self._resolve_hud_view()
             if hud_view is not None:
@@ -420,6 +432,44 @@ class AccessibilityController:
         )
         self._telemetry.record_command("toggle_log_level", detail=new_level)
         return new_level
+
+    def open_technology_view(self) -> None:
+        """Open or toggle Stellaris Technology View (shortcut F4)."""
+        if self._help_mode:
+            self._close_help_overlay(announce=False)
+        snap = self._last_snapshot
+        if snap is None or snap.status != ProviderStatus.READY:
+            snap = self.poll_once()
+        if snap is None or snap.status != ProviderStatus.READY:
+            self._announce_unavailable()
+            return
+        in_game = any(
+            w.name in ("maingui", "outliner", "technology_view", "fleet_view", "planet_view")
+            or w.source in ("maingui", "outliner", "technology_view", "fleet_view", "planet_view")
+            for w in snap.windows
+        )
+        if not in_game:
+            self._speech.say(
+                "La finestra Ricerca Scientifica è disponibile solo in partita.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        ok, reason = self._executor.send_key_vk(VK_F4)
+        self._telemetry.record_command(
+            "open_technology_view",
+            view_id=self._nav.current_view.view_id if self._nav.current_view else "",
+            detail=f"ok={ok} reason={reason}",
+        )
+        if not ok:
+            self._speech.say(
+                f"Impossibile aprire la Ricerca Scientifica: {reason}.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        if reason != "dispatched_async":
+            self.poll_once()
 
     def open_gotobox(self) -> None:
         """Open or toggle Stellaris quick solar system search (gotobox, shortcut F)."""
@@ -841,6 +891,41 @@ class AccessibilityController:
             else:
                 self._speech.say("Chiuso Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
             return True
+        if view.view_id == "technology_view":
+            sub_close = next(
+                (
+                    i
+                    for i in view.items
+                    if i.item_id in ("tech:select:close", "tech:researched:close")
+                    and i.enabled
+                    and i.target_point is not None
+                ),
+                None,
+            )
+            if sub_close is None:
+                sub_close = next(
+                    (
+                        i
+                        for i in view.items
+                        if i.item_id == "tech:action:close"
+                        and i.enabled
+                        and i.target_point is not None
+                    ),
+                    None,
+                )
+            if sub_close is not None and sub_close.target_point is not None:
+                ok, reason = self._executor.click_client(sub_close.target_point.x, sub_close.target_point.y)
+                self._telemetry.record_command("go_back", view_id="technology_view", item_id=sub_close.item_id, detail=f"ok={ok} reason={reason}")
+                if not ok:
+                    self._speech.say(f"Impossibile chiudere il pannello tecnologia: {reason}.", priority=SpeechPriority.USER_ACTION)
+                    return True
+                if reason == "dispatched_async":
+                    self._pending_action_kind = "go_back"
+                    self._pending_item_id = sub_close.item_id
+                    self._pending_before_val = ""
+                    return True
+                self.poll_once()
+                return True
         before_id = view.view_id
         if view.view_id == "start_screen":
             btn = next((i for i in view.items if i.item_id == "start_screen:close" and i.enabled and i.target_point), None)
@@ -941,6 +1026,12 @@ class AccessibilityController:
         if view.view_id == "maingui":
             msg = f"{format_time_summary(view)} {format_resources_summary(view)} {format_alerts_summary(view)}"
             self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "event_window":
+            self._speech.say(format_event_full_text(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "technology_view":
+            self._speech.say(format_technology_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         self._speech.say(
             self._announce_view_header(view),

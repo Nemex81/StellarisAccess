@@ -294,7 +294,7 @@ class TestLotto5TelemetryAndSpatialSpike(unittest.TestCase):
                 self.assertIsNotNone(out)
                 saved = json.loads(out.read_text(encoding="utf-8"))
                 self.assertEqual(saved["session"]["log_level"], "debug")
-                self.assertEqual(saved["session"]["addon_version"], "0.4.5")
+                self.assertRegex(saved["session"]["addon_version"], r"^0\.\d+\.\d+$")
                 self.assertIn("Alt F", format_global_help_text())
                 self.assertIn("Alt Shift L", format_global_help_text())
                 logger.flush()
@@ -336,7 +336,7 @@ class TestLotto5TelemetryAndSpatialSpike(unittest.TestCase):
         self.assertIn("client(1920,1080)", reason)
 
     def test_v045_governance_invariants(self) -> None:
-        self.assertEqual(ADDON_VERSION, "0.4.5")
+        self.assertRegex(ADDON_VERSION, r"^0\.\d+\.\d+$")
         router = APP_MODULES / "stellaris.py"
         lines = router.read_text(encoding="utf-8").splitlines()
         self.assertLessEqual(len(lines), 250, f"stellaris.py has {len(lines)} lines (>250)")

@@ -819,12 +819,12 @@ class OldGuiMemoryProvider:
             return ("", tuple(windows))
 
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int, int]:
-            # Priority tiers: 3 context menu, 2 modals/overlays, 1 entity views, 0 base HUD.
-            if win.source == "context_orders":
+            # Priority tiers: 3 events/context menu, 2 modals/overlays, 1 entity/panel views, 0 base HUD.
+            if win.source in ("event_window", "context_orders"):
                 tier = 3
             elif win.source in ("frontendgui", "maingui", "outliner", "zorder"):
                 tier = 0
-            elif win.source in ("planet_view", "fleet_view", "starbase_view"):
+            elif win.source in ("technology_view", "planet_view", "fleet_view", "starbase_view"):
                 tier = 1
             else:
                 tier = 2
@@ -1131,6 +1131,230 @@ class OldGuiMemoryProvider:
             active=False,
             z_index=eff_z,
             widgets=tuple(widgets),
+        )
+
+    def _read_technology_view_window(
+        self,
+        ingame_ptr: int,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+        ordered_z_owners: list[int],
+        raw_nodes: list[dict[str, Any]] | None,
+    ) -> WindowSnapshot | None:
+        """Read CTechnologyView including its 3 CGridBox area windows and select/researched dialogs."""
+        ingame_cfg = self._schema.get("ingame", {})
+        tech_cfg = self._schema.get("technology", {})
+        tv_off_str = ingame_cfg.get("technology_view_offset") if isinstance(ingame_cfg, dict) else None
+        if not tv_off_str or not isinstance(tech_cfg, dict):
+            return None
+        tv_ptr = read_u64(self._reader, ingame_ptr + parse_int(tv_off_str))
+        if tv_ptr is None or not is_valid_user_ptr(tv_ptr):
+            return None
+        vw_off = parse_int(ingame_cfg.get("view_container_window", "0x78"))
+        tv_cw = read_u64(self._reader, tv_ptr + vw_off)
+        if tv_cw is None or not self._is_valid_container(tv_cw, gui_ptr, module_base):
+            return None
+        cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
+        flags = self._read_gui_object_flags(tv_cw + cw_sub, gui_ptr, module_base)
+        if not (flags and flags[1]):
+            return None
+
+        widgets: list[RawWidgetNode] = []
+        visited: set[int] = set()
+        self._traverse_container(
+            win_ptr=tv_cw, container_path="technology_view", gui_ptr=gui_ptr,
+            module_base=module_base, viewport=viewport, ancestor_visible=True,
+            focused_addr=focused_addr, zmap=zmap, visited=visited, depth=0,
+            out_widgets=widgets, raw_nodes=raw_nodes,
+        )
+
+        # Locate the 3 dynamic technology_view_area_window containers via area_name in Z-order.
+        vt_txt = module_base + parse_int(self._schema["vtables_rva"]["CInstantTextBox"])
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
+        area_type = str(tech_cfg.get("area_name_type_name", "area_name"))
+        sub_off = parse_int(tech_cfg.get("area_owner_sub_offset", "0x28"))
+        cw_delta = int(tech_cfg.get("area_sub_container_offset", "-0x50"), 0)
+
+        area_cws: list[tuple[float, int]] = []
+        seen_areas: set[int] = set()
+        for owner in ordered_z_owners:
+            if not is_valid_user_ptr(owner):
+                continue
+            if read_u64(self._reader, owner) != vt_txt:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            if read_std_string(self._reader, tp + type_name_off, max_len=64) != area_type:
+                continue
+            sub_ptr = read_u64(self._reader, owner + sub_off)
+            if sub_ptr is None or not is_valid_user_ptr(sub_ptr):
+                continue
+            area_cw = read_u64(self._reader, sub_ptr + cw_delta)
+            if area_cw is None or area_cw in seen_areas or not self._is_valid_container(area_cw, gui_ptr, module_base):
+                continue
+            aflags = self._read_gui_object_flags(area_cw + cw_sub, gui_ptr, module_base)
+            if not (aflags and aflags[1]):
+                continue
+            seen_areas.add(area_cw)
+            nd = self._read_widget_entry(
+                widget_ptr=owner, widget_name="area_name", kind=WidgetKind.TEXT,
+                gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                container_path="technology_view",
+            )
+            sort_y = float(nd.rect.y) if (nd is not None and nd.rect is not None) else 0.0
+            area_cws.append((sort_y, area_cw))
+
+        area_cws.sort(key=lambda item: item[0])
+        for idx, (_sy, area_cw) in enumerate(area_cws):
+            self._traverse_container(
+                win_ptr=area_cw, container_path=f"technology_view/area_{idx}", gui_ptr=gui_ptr,
+                module_base=module_base, viewport=viewport, ancestor_visible=True,
+                focused_addr=focused_addr, zmap=zmap, visited=visited, depth=0,
+                out_widgets=widgets, raw_nodes=raw_nodes,
+            )
+
+        # Ensure select_window / researched_window are also read even if nested separately.
+        for key, path_name in (("select_window_offset", "select_window"), ("researched_window_offset", "researched_window")):
+            off_s = tech_cfg.get(key)
+            if not off_s:
+                continue
+            sub_cw = read_u64(self._reader, tv_ptr + parse_int(off_s))
+            if sub_cw is not None and sub_cw not in visited and self._is_valid_container(sub_cw, gui_ptr, module_base):
+                sflags = self._read_gui_object_flags(sub_cw + cw_sub, gui_ptr, module_base)
+                if sflags and sflags[1]:
+                    self._traverse_container(
+                        win_ptr=sub_cw, container_path=f"technology_view/{path_name}", gui_ptr=gui_ptr,
+                        module_base=module_base, viewport=viewport, ancestor_visible=True,
+                        focused_addr=focused_addr, zmap=zmap, visited=visited, depth=0,
+                        out_widgets=widgets, raw_nodes=raw_nodes,
+                    )
+
+        eff_z = max([-1] + [w.z_index for w in widgets if w.visible and w.z_index >= 0])
+        return WindowSnapshot(
+            name="technology_view",
+            template_name="interface/technology_view.gui",
+            address=tv_cw,
+            source="technology_view",
+            visible=True,
+            enabled=True,
+            active=False,
+            z_index=eff_z,
+            widgets=tuple(widgets),
+        )
+
+    def _read_event_window(
+        self,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+        ordered_z_owners: list[int],
+        raw_nodes: list[dict[str, Any]] | None,
+    ) -> WindowSnapshot | None:
+        """Detect visible EventWindow popups from CGui roots or event_option_button Z-order."""
+        ev_cfg = self._schema.get("events", {})
+        if not isinstance(ev_cfg, dict):
+            return None
+        markers = tuple(str(m).lower() for m in ev_cfg.get("template_markers", ("eventwindow", "event_window")))
+        opt_btn_name = str(ev_cfg.get("option_button_type_name", "event_option_button"))
+        cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
+
+        # 1. Primary path: check CGui root_objects_array for event window containers.
+        roots = read_carray_ptrs(
+            self._reader, gui_ptr + parse_int(self._schema["cgui"]["root_objects_array"]),
+            self._schema, max_count=256,
+        ) or []
+        for root_ptr in roots:
+            cand = root_ptr if self._is_valid_container(root_ptr, gui_ptr, module_base) else (
+                root_ptr - cw_sub if self._is_valid_container(root_ptr - cw_sub, gui_ptr, module_base) else 0
+            )
+            if not cand:
+                continue
+            tpl = self._read_container_template_name(cand).lower()
+            if not any(m in tpl for m in markers):
+                continue
+            snap = self._build_window_snapshot(
+                win_ptr=cand, fallback_name="event_window", source="event_window",
+                gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                focused_addr=focused_addr, zmap=zmap, raw_nodes=raw_nodes,
+            )
+            if snap is not None and snap.visible:
+                return snap
+
+        # 2. Fallback path: detect live visible event_option_button entries in Z-order.
+        if not ordered_z_owners:
+            return None
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+
+        opt_buttons: list[RawWidgetNode] = []
+        first_opt_idx = -1
+        for idx, owner in enumerate(ordered_z_owners):
+            if not is_valid_user_ptr(owner):
+                continue
+            if read_u64(self._reader, owner) != vt_btn:
+                continue
+            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            if read_std_string(self._reader, tp + type_name_off, max_len=64) != opt_btn_name:
+                continue
+            nd = self._read_widget_entry(
+                widget_ptr=owner, widget_name=f"event_option_button_{len(opt_buttons)}",
+                kind=WidgetKind.BUTTON, gui_ptr=gui_ptr, module_base=module_base,
+                viewport=viewport, ancestor_visible=True, focused_addr=focused_addr,
+                zmap=zmap, container_path="event_window/options",
+            )
+            if nd is not None and nd.visible:
+                if first_opt_idx < 0:
+                    first_opt_idx = idx
+                opt_buttons.append(nd)
+        if not opt_buttons:
+            return None
+
+        # Collect nearby preceding Title and description texts in Z-order.
+        event_widgets: list[RawWidgetNode] = []
+        start_scan = max(0, first_opt_idx - 20)
+        for idx in range(start_scan, first_opt_idx):
+            owner = ordered_z_owners[idx]
+            if read_u64(self._reader, owner) != vt_txt:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            tname = read_std_string(self._reader, tp + type_name_off, max_len=64) if (tp and is_valid_user_ptr(tp)) else ""
+            if tname.lower() in ("title", "description", "event_chain", "situation_title"):
+                tnd = self._read_widget_entry(
+                    widget_ptr=owner, widget_name=tname, kind=WidgetKind.TEXT,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path="event_window",
+                )
+                if tnd is not None and tnd.visible and tnd.text.strip():
+                    event_widgets.append(tnd)
+        event_widgets.extend(opt_buttons)
+        eff_z = max(w.z_index for w in event_widgets)
+        return WindowSnapshot(
+            name="event_window",
+            template_name="interface/eventwindow.gui",
+            address=opt_buttons[0].address,
+            source="event_window",
+            visible=True,
+            enabled=True,
+            active=False,
+            z_index=eff_z,
+            widgets=tuple(event_widgets),
         )
 
     def _read_context_orders_window(
@@ -1476,6 +1700,31 @@ class OldGuiMemoryProvider:
                 if ol_snap is not None and ol_snap.visible:
                     seen_windows.add(ol_snap.address)
                     windows.append(ol_snap)
+                tech_snap = self._read_technology_view_window(
+                    ingame_ptr=ingame_ptr,
+                    gui_ptr=gui_ptr,
+                    module_base=module_base,
+                    viewport=viewport,
+                    focused_addr=focused_addr,
+                    zmap=zmap,
+                    ordered_z_owners=ordered_z_owners,
+                    raw_nodes=raw_nodes,
+                )
+                if tech_snap is not None and tech_snap.visible:
+                    seen_windows.add(tech_snap.address)
+                    windows.append(tech_snap)
+                ev_snap = self._read_event_window(
+                    gui_ptr=gui_ptr,
+                    module_base=module_base,
+                    viewport=viewport,
+                    focused_addr=focused_addr,
+                    zmap=zmap,
+                    ordered_z_owners=ordered_z_owners,
+                    raw_nodes=raw_nodes,
+                )
+                if ev_snap is not None and ev_snap.visible:
+                    seen_windows.add(ev_snap.address)
+                    windows.append(ev_snap)
                 ctx_snap = self._read_context_orders_window(
                     ordered_z_owners=ordered_z_owners,
                     gui_ptr=gui_ptr,

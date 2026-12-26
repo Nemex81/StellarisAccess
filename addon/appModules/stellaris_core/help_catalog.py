@@ -54,6 +54,7 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
         (
             ("Alt O o NVDA Shift O", "Passa tra HUD di partita e Outliner virtualizzato (apre l'Outliner se chiuso)."),
             ("Alt F o NVDA Shift F", "Apre o chiude la Ricerca Rapida Sistemi (gotobox)."),
+            ("Alt K o NVDA Shift K", "Apre o chiude la finestra Ricerca Scientifica (Fisica, Sociologia, Ingegneria)."),
             ("Alt Q o NVDA Shift Q", "Legge stato e coda ordini della flotta o nave selezionata."),
             ("Control Shift Invio", "Esegue clic destro al centro della mappa per aprire il Menu Ordini sul sistema centrato."),
             ("Alt T o NVDA Shift T", "Legge data corrente, stato di pausa e velocità di gioco."),
@@ -171,6 +172,24 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Su e Giù", "Scorri gli ordini disponibili per il bersaglio centrato (esempio: Vai Qui, Ispeziona Sistema)."),
             ("Invio", "Impartisce l'ordine selezionato alla flotta corrente."),
             ("Escape", "Chiude il Menu Ordini senza impartire comandi."),
+        ),
+    ),
+    "event_window": (
+        "Evento",
+        (
+            ("Numpad diviso", "Legge integralmente titolo, descrizione ed elenco opzioni dell'evento."),
+            ("Su e Giù", "Scorri il testo narrativo e le opzioni disponibili (incluse quelle disabilitate)."),
+            ("Invio", "Sceglie l'opzione selezionata."),
+        ),
+    ),
+    "technology_view": (
+        "Ricerca Scientifica",
+        (
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta direttamente tra Fisica, Sociologia, Ingegneria e Azioni Tecnologia."),
+            ("Su e Giù", "Scorri bonus, ricerca attiva, progresso, effetti e pulsanti di scelta o cambio."),
+            ("Invio", "Apre la scelta tecnologie, seleziona una tecnologia oppure attiva o disattiva la ricerca automatica."),
+            ("Numpad diviso", "Legge il riepilogo rapido di tutti e tre i rami."),
+            ("Escape o Alt K", "Chiude prima l'elenco di scelta e poi la finestra Ricerca Scientifica."),
         ),
     ),
     "fleet_action_view": (
@@ -353,7 +372,7 @@ def format_global_help_text() -> str:
         "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
         "Invio per attivare. Spazio mette in pausa in partita. "
         "Escape per chiudere aiuto, Outliner o finestre. "
-        "Alt O per Outliner, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
+        "Alt O per Outliner, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
         "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
         "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
         "Numpad punto per silenzio. "

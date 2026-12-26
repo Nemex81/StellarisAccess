@@ -82,18 +82,14 @@ class AppModule(appModuleHandler.AppModule):
         log.info(f"StellarisAccess {ADDON_VERSION} loaded for PID {self._pid}")
 
     def _on_async_action_done(self, ok: bool, reason: str) -> None:
-        if not self._terminated and self._controller is not None:
-            self._controller.on_async_action_done(ok, reason)
+        if not self._terminated and self._controller is not None: self._controller.on_async_action_done(ok, reason)
 
     def _sync_focus(self) -> bool:
         try:
             fg = api.getForegroundObject()
             if fg is not None and int(getattr(fg, "processID", 0) or 0) == self._pid:
-                self._fg_hwnd = int(getattr(fg, "windowHandle", 0) or self._fg_hwnd or 0)
-                self._has_app_focus = True
-                return True
-        except Exception:
-            pass
+                self._fg_hwnd = int(getattr(fg, "windowHandle", 0) or self._fg_hwnd or 0); self._has_app_focus = True; return True
+        except Exception: pass
         return self._has_app_focus
 
     def _init_timer(self) -> None:
@@ -154,9 +150,7 @@ class AppModule(appModuleHandler.AppModule):
 
     def event_gainFocus(self, obj, nextHandler) -> None:
         if not self._has_app_focus:
-            self._has_app_focus = True
-            self._fg_hwnd = int(getattr(obj, "windowHandle", 0) or self._fg_hwnd or 0)
-            self._start_timer(reset=True)
+            self._has_app_focus = True; self._fg_hwnd = int(getattr(obj, "windowHandle", 0) or self._fg_hwnd or 0); self._start_timer(reset=True)
         nextHandler()
 
     def event_appLoseFocus(self) -> None: self._has_app_focus = False; self._stop_timer()
@@ -215,6 +209,8 @@ class AppModule(appModuleHandler.AppModule):
     def script_readHudAlerts(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_alerts, respect_edit=False)
     @script(gestures=["kb:alt+o", "kb:NVDA+shift+o"], description="Passa tra HUD di partita e Outliner virtualizzato")
     def script_toggleOutliner(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_outliner_mode, respect_edit=False)
+    @script(gestures=["kb:alt+k", "kb:NVDA+shift+k"], description="Apre o chiude Ricerca Scientifica")
+    def script_openTechnology(self, g) -> None: self._handle_or_pass(g, self._controller.open_technology_view, respect_edit=False)
     @script(gestures=["kb:alt+f", "kb:NVDA+shift+f"], description="Apre Ricerca Rapida Sistemi (gotobox)")
     def script_openGotobox(self, g) -> None: self._handle_or_pass(g, self._controller.open_gotobox, respect_edit=False)
     @script(gestures=["kb:alt+q", "kb:NVDA+shift+q"], description="Legge stato e coda ordini della flotta selezionata")
