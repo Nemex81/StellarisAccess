@@ -29,6 +29,7 @@ except ImportError:
     )
     from stellaris_core.text_cleaner import clean_stellaris_text
 
+from .localisation_loader import StellarisLocalisationResolver
 from .oldgui_structures import (
     compute_widget_rect,
     is_in_rdata,
@@ -75,16 +76,23 @@ class OldGuiMemoryProvider:
         clock: Callable[[], float] = time.monotonic,
         include_raw: bool = False,
         skip_hidden_subtrees: bool = False,
+        localisation: StellarisLocalisationResolver | None = None,
     ) -> None:
         self._reader = reader
         self._schema = schema if schema is not None else load_oldgui_schema()
         self._clock = clock
         self._include_raw = bool(include_raw)
         self._skip_hidden_subtrees = bool(skip_hidden_subtrees)
+        self._loc = localisation
         self._validated_identity: tuple[int, int] | None = None
         self._last_validation_error: str = ""
         self._last_viewport_size: tuple[int, int] = (0, 0)
         self._sidebar_cache: tuple[tuple[int, int, int], tuple[RawWidgetNode, ...]] | None = None
+
+    def _get_loc(self) -> StellarisLocalisationResolver:
+        if self._loc is None:
+            self._loc = StellarisLocalisationResolver()
+        return self._loc
 
     def last_viewport_size(self) -> tuple[int, int]:
         """Return (viewport_width, viewport_height) from the latest valid snapshot."""
@@ -1779,7 +1787,7 @@ class OldGuiMemoryProvider:
         out: list[RawWidgetNode] = []
         alert_idx = 0
         msg_idx = 0
-        for owner in ordered_z_owners:
+        for idx, owner in enumerate(ordered_z_owners):
             if not is_valid_user_ptr(owner):
                 continue
             vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
@@ -1809,7 +1817,23 @@ class OldGuiMemoryProvider:
                 continue
             if tname == "alerticon_banner":
                 alert_idx += 1
-                label = f"Avviso attivo {alert_idx}"
+                label = ""
+                if idx + 1 < len(ordered_z_owners):
+                    icon_owner = ordered_z_owners[idx + 1]
+                    if is_valid_user_ptr(icon_owner):
+                        icon_tp = read_u64(self._reader, icon_owner + go_type_off)
+                        if icon_tp is not None and is_valid_user_ptr(icon_tp):
+                            icon_tn = read_std_string(self._reader, icon_tp + type_name_off, max_len=64)
+                            if icon_tn == "alerticon":
+                                gfx_node = read_u64(self._reader, icon_owner + 0x188)
+                                if gfx_node is not None and is_valid_user_ptr(gfx_node):
+                                    sp_ptr = read_u64(self._reader, gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]))
+                                    if sp_ptr is not None and is_valid_user_ptr(sp_ptr):
+                                        sp_name = read_std_string(self._reader, sp_ptr + 0x18, max_len=80) or ""
+                                        if sp_name.upper().startswith("GFX_"):
+                                            label = self._get_loc().resolve_alert(sp_name)
+                if not label:
+                    label = f"Avviso attivo {alert_idx}"
             else:
                 msg_idx += 1
                 msg_key = ""
@@ -1817,7 +1841,7 @@ class OldGuiMemoryProvider:
                 if parent_obj is not None and is_valid_user_ptr(parent_obj):
                     raw_key = read_std_string(self._reader, parent_obj + msg_key_off, max_len=min(128, max_len))
                     if raw_key:
-                        msg_key = clean_stellaris_text(raw_key)
+                        msg_key = self._get_loc().resolve_message_key(raw_key)
                 label = msg_key if msg_key else f"Notifica {msg_idx}"
             out.append(
                 RawWidgetNode(

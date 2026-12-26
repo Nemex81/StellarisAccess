@@ -46,6 +46,7 @@ from stellaris_core.views.popup_dialog_view import (
     format_popup_dialog_summary,
 )
 from stellaris_platform.galaxy_reader import GalaxyMemoryProvider
+from stellaris_platform.localisation_loader import StellarisLocalisationResolver
 from stellaris_platform.oldgui_reader import OldGuiMemoryProvider
 from stellaris_platform.oldgui_structures import load_oldgui_schema, parse_int
 
@@ -492,6 +493,25 @@ class TestLotto11V10Release(unittest.TestCase):
         summary = format_game_setup_summary(view)
         self.assertIn("Nazioni Unite della Terra", summary)
         self.assertIn("Ellisse", summary)
+
+    def test_alert_and_message_localisation_resolution(self) -> None:
+        loc = StellarisLocalisationResolver(
+            entries={
+                "alert_physics_research_title": "Ricerca Fisica",
+                "alert_physics_research_instant": "Tecnologie Fisiche pronte allo sviluppo.",
+                "game_start.74.title": r"Seleziona un focus.\n\nAttualmente non ha costi.",
+            }
+        )
+        self.assertEqual(
+            loc.resolve_alert("GFX_alert_physics_research"),
+            "Ricerca Fisica: Tecnologie Fisiche pronte allo sviluppo.",
+        )
+        self.assertEqual(loc.resolve_alert("GFX_alert_unknown_custom"), "Unknown custom")
+        self.assertEqual(
+            loc.resolve_message_key("game_start.74.title"),
+            "Seleziona un focus. Attualmente non ha costi.",
+        )
+        self.assertEqual(loc.resolve_message_key("missing.key"), "missing.key")
 
     def test_popup_dialog_view_and_escape_decline(self) -> None:
         win = WindowSnapshot(

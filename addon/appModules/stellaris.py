@@ -45,7 +45,8 @@ class AppModule(appModuleHandler.AppModule):
         self._sync_focus()
         self._logger = RuntimeFileLogger()
         self._backend = Win32MemoryBackend(process_name="stellaris.exe", pid=self._pid)
-        self._provider = OldGuiMemoryProvider(reader=self._backend, include_raw=False, skip_hidden_subtrees=True)
+        self._loc = StellarisLocalisationResolver()
+        self._provider = OldGuiMemoryProvider(reader=self._backend, include_raw=False, skip_hidden_subtrees=True, localisation=self._loc)
         self._speech = SpeechPipeline(sink=NvdaSpeechSink())
         self._executor = Win32ActionExecutor(
             pid_getter=lambda: self._backend.get_process_id() or self._pid, hwnd_getter=lambda: self._fg_hwnd,
@@ -53,7 +54,7 @@ class AppModule(appModuleHandler.AppModule):
             nvda_key_sender=(lambda key: _kb_handler.KeyboardInputGesture.fromName(key).send()) if _kb_handler else None,
             async_mode=True, notify_fn=lambda fn, call_args: wx.CallAfter(fn, *call_args), on_action_done=self._on_async_action_done,
         )
-        self._galaxy_provider = GalaxyMemoryProvider(reader=self._backend, localisation=StellarisLocalisationResolver())
+        self._galaxy_provider = GalaxyMemoryProvider(reader=self._backend, localisation=self._loc)
         self._bookmark_store = JsonBookmarkStore()
         self._controller = AccessibilityController(
             provider=self._provider, executor=self._executor, speech=self._speech,

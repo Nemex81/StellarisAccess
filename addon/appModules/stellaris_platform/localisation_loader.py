@@ -22,7 +22,10 @@ _RELEVANT_PREFIXES = (
     "NAME_", "pc_", "sc_", "SPEC_", "MACHINE", "PRESCRIPTED_",
     "PLANET_NAME_", "SUBPLANET_NAME_", "STAR_NAME_",
     "HUMAN", "PREFIX_NAME_", "shipclass_",
+    "alert_", "ALERT_", "MESSAGE_", "message_",
 )
+_RELEVANT_SUFFIXES = (".title", "_title", "_instant", "_TITLE", "_MESSAGE")
+_WS_RE = re.compile(r"\s+")
 _VAR_PATTERN = re.compile(r"\$([A-Za-z0-9_.\-]+)\$")
 _KNOWN_KEY_PREFIXES = ("NAME_", "pc_", "sc_")
 _FLEET_FALLBACK_RE = re.compile(r"^[A-Z0-9]+_(?:SHIP|FLEET)_")
@@ -47,7 +50,7 @@ def _parse_yml_file(path: Path, target: dict[str, str], *, overwrite: bool) -> N
         if colon <= 0:
             continue
         key = stripped[:colon].strip()
-        if not key.startswith(_RELEVANT_PREFIXES):
+        if not key.startswith(_RELEVANT_PREFIXES) and not key.endswith(_RELEVANT_SUFFIXES):
             continue
         if not overwrite and key in target:
             continue
@@ -117,6 +120,10 @@ class StellarisLocalisationResolver:
 
         return _VAR_PATTERN.sub(_repl, value)
 
+    def _normalize_text(self, value: str) -> str:
+        expanded = self._expand(value, 0).replace("\\n", " ").replace("\n", " ").replace("\r", " ")
+        return _WS_RE.sub(" ", clean_stellaris_text(expanded)).strip()
+
     def resolve(self, key: str) -> str:
         """Resolve a Paradox localization key into clean Italian text with safe fallback."""
         raw = str(key or "").strip()
@@ -126,8 +133,41 @@ class StellarisLocalisationResolver:
         found = self._entries.get(raw)
         if found is None:
             return _humanize_fallback(raw)
-        expanded = self._expand(found, 0)
-        return clean_stellaris_text(expanded).strip() or _humanize_fallback(raw)
+        return self._normalize_text(found) or _humanize_fallback(raw)
+
+    def resolve_alert(self, sprite_name: str) -> str:
+        """Resolve an alerticon GFX_alert_* sprite name into a localized Italian label."""
+        raw = str(sprite_name or "").strip()
+        if not raw:
+            return ""
+        self._ensure_loaded()
+        base = raw[4:] if raw.upper().startswith("GFX_") else raw
+        title_raw = self._entries.get(f"{base}_title") or ""
+        instant_raw = self._entries.get(f"{base}_instant") or ""
+        title = self._normalize_text(title_raw) if title_raw else ""
+        instant = self._normalize_text(instant_raw) if instant_raw else ""
+        if title and instant and instant.lower() != title.lower():
+            return f"{title}: {instant}"
+        if title:
+            return title
+        if instant:
+            return instant
+        exact = self._entries.get(base)
+        if exact:
+            return self._normalize_text(exact)
+        human = base[6:] if base.lower().startswith("alert_") else base
+        return human.replace("_", " ").strip().capitalize()
+
+    def resolve_message_key(self, raw_key: str) -> str:
+        """Resolve a notification message_icon_button key into clean single-line Italian text."""
+        raw = str(raw_key or "").strip()
+        if not raw:
+            return ""
+        self._ensure_loaded()
+        found = self._entries.get(raw)
+        if found is None:
+            return clean_stellaris_text(raw)
+        return self._normalize_text(found) or clean_stellaris_text(raw)
 
     def resolve_template(self, key: str, variables: dict[str, str] | None = None) -> str:
         """Resolve a parameterized CLocalisationString template (e.g. PLANET_NAME_FORMAT)."""
