@@ -548,6 +548,149 @@ class OldGuiMemoryProvider:
             node = next_node if next_node is not None else 0
             row_idx += 1
 
+    def _emit_grid_tile_node(
+        self,
+        entry_cw: int,
+        row_path: str,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+        out_widgets: list[RawWidgetNode],
+    ) -> None:
+        """Emit a clickable tile node when a CGridBox entry uses background 'bg' in unified children."""
+        cw_cfg = self._schema["ccontainer_window"]
+        uni_off = parse_int(cw_cfg.get("unified_children_array", "0xB28"))
+        uni_ptrs = read_carray_ptrs(self._reader, entry_cw + uni_off, self._schema, max_count=32) or []
+        if not uni_ptrs:
+            return
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
+        has_bg = False
+        bg_addr = entry_cw
+        bg_visible = True
+        selected: bool | None = None
+        for child in uni_ptrs:
+            if not is_valid_user_ptr(child):
+                continue
+            tp = read_u64(self._reader, child + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            tn = read_std_string(self._reader, tp + type_name_off, max_len=64)
+            vis = (read_u8(self._reader, child + go_vis_off) or 0) != 0
+            if tn == "bg":
+                has_bg = True
+                bg_addr = child
+                bg_visible = vis
+            elif tn == "selected_overlay":
+                selected = vis
+        if not has_bg:
+            return
+        gfx_node = read_u64(self._reader, entry_cw + parse_int(cw_cfg["graphics_node"]))
+        rect = (
+            compute_widget_rect(self._reader, gfx_node, viewport, self._schema, centered_cartesian=False)
+            if gfx_node is not None and is_valid_user_ptr(gfx_node)
+            else None
+        )
+        # Check if disabled_bg icon is visible inside the entry container.
+        tile_enabled = bg_visible
+        icon_col = cw_cfg["collections"].get("iconType")
+        if isinstance(icon_col, dict):
+            iptrs = read_carray_ptrs(self._reader, entry_cw + parse_int(icon_col["objects"]), self._schema, max_count=16) or []
+            inames = read_carray_cstrings(self._reader, entry_cw + parse_int(icon_col["names"]), self._schema, max_count=16) or []
+            for iname, iptr in zip(inames, iptrs):
+                if iname.lower() == "disabled_bg" and is_valid_user_ptr(iptr):
+                    if (read_u8(self._reader, iptr + go_vis_off) or 0) != 0:
+                        tile_enabled = False
+        cw_sub = parse_int(cw_cfg["gui_object_offset"])
+        flags = self._read_gui_object_flags(entry_cw + cw_sub, gui_ptr, module_base)
+        if flags is not None and not flags[3]:
+            tile_enabled = False
+        z_index = zmap.get(bg_addr, zmap.get(entry_cw + cw_sub, -1))
+        out_widgets.append(
+            RawWidgetNode(
+                address=bg_addr,
+                name="tile",
+                kind=WidgetKind.BUTTON,
+                text="",
+                visible=bool(flags[1]) if flags is not None else bg_visible,
+                enabled=tile_enabled,
+                transparent=False,
+                checked=selected,
+                focused=(focused_addr != 0 and (focused_addr == bg_addr or focused_addr == entry_cw)),
+                covered=False,
+                z_index=z_index,
+                rect=rect,
+                container_path=f"{row_path}/tile",
+            )
+        )
+
+    def _traverse_gridbox_entries(
+        self,
+        grid_ptr: int,
+        grid_path: str,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        ancestor_visible: bool,
+        focused_addr: int,
+        zmap: dict[int, int],
+        visited: set[int],
+        depth: int,
+        out_widgets: list[RawWidgetNode],
+        raw_nodes: list[dict[str, Any]] | None,
+    ) -> None:
+        gb_cfg = self._schema["widgets"].get("gridbox")
+        if not isinstance(gb_cfg, dict) or not ancestor_visible:
+            return
+        max_entries = int(gb_cfg.get("max_entries", 128))
+        max_widgets = int(self._schema["limits"]["max_widgets_per_window"])
+        arr_off = parse_int(gb_cfg.get("entries_array", "0x270"))
+        entry_cw_off = parse_int(gb_cfg.get("entry_container_offset", "0x08"))
+        cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
+
+        entries = read_carray_ptrs(
+            self._reader, grid_ptr + arr_off, self._schema, max_count=max_entries
+        )
+        if not entries:
+            return
+        seen_entries: set[int] = set()
+        for row_idx, entry_ptr in enumerate(entries):
+            if len(out_widgets) >= max_widgets:
+                break
+            if not is_valid_user_ptr(entry_ptr) or entry_ptr in seen_entries:
+                continue
+            seen_entries.add(entry_ptr)
+            wrapped_cw = read_u64(self._reader, entry_ptr + entry_cw_off)
+            entry_cw = 0
+            if wrapped_cw is not None and self._is_valid_container(wrapped_cw, gui_ptr, module_base):
+                entry_cw = wrapped_cw
+            elif self._is_valid_container(entry_ptr, gui_ptr, module_base):
+                entry_cw = entry_ptr
+            elif self._is_valid_container(entry_ptr - cw_sub, gui_ptr, module_base):
+                entry_cw = entry_ptr - cw_sub
+            if not entry_cw or entry_cw in visited:
+                continue
+            row_path = f"{grid_path}/row_{row_idx}"
+            self._emit_grid_tile_node(
+                entry_cw=entry_cw,
+                row_path=row_path,
+                gui_ptr=gui_ptr,
+                module_base=module_base,
+                viewport=viewport,
+                focused_addr=focused_addr,
+                zmap=zmap,
+                out_widgets=out_widgets,
+            )
+            self._traverse_container(
+                win_ptr=entry_cw, container_path=row_path, gui_ptr=gui_ptr,
+                module_base=module_base, viewport=viewport, ancestor_visible=True,
+                focused_addr=focused_addr, zmap=zmap, visited=visited,
+                depth=depth + 1, out_widgets=out_widgets, raw_nodes=raw_nodes,
+            )
+
     def _traverse_container(
         self,
         win_ptr: int,
@@ -672,6 +815,21 @@ class OldGuiMemoryProvider:
                                 out_widgets=out_widgets,
                                 raw_nodes=raw_nodes,
                                 list_cfg_key=("smooth_listbox" if col_name == "smoothListboxType" else "listbox"),
+                            )
+                        if col_name == "gridBoxType" and widget.visible:
+                            self._traverse_gridbox_entries(
+                                grid_ptr=child_ptr,
+                                grid_path=widget.container_path,
+                                gui_ptr=gui_ptr,
+                                module_base=module_base,
+                                viewport=viewport,
+                                ancestor_visible=effective_visible,
+                                focused_addr=focused_addr,
+                                zmap=zmap,
+                                visited=visited,
+                                depth=depth,
+                                out_widgets=out_widgets,
+                                raw_nodes=raw_nodes,
                             )
                         if kind == WidgetKind.SCROLLBAR and child_name.lower().endswith("_slider"):
                             sb_cfg = self._schema["widgets"].get("scrollbar", {})
@@ -819,12 +977,12 @@ class OldGuiMemoryProvider:
             return ("", tuple(windows))
 
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int, int]:
-            # Priority tiers: 3 events/context menu, 2 modals/overlays, 1 entity/panel views, 0 base HUD.
-            if win.source in ("event_window", "context_orders"):
+            # Priority tiers: 3 events/context/monthly trade, 2 modals/overlays, 1 entity/panel views, 0 base HUD.
+            if win.source in ("event_window", "context_orders", "monthly_trade_view"):
                 tier = 3
             elif win.source in ("frontendgui", "maingui", "outliner", "zorder"):
                 tier = 0
-            elif win.source in ("technology_view", "planet_view", "fleet_view", "starbase_view"):
+            elif win.source in ("technology_view", "planet_view", "market_view", "fleet_view", "fleet_action_view", "starbase_view"):
                 tier = 1
             else:
                 tier = 2
@@ -1533,6 +1691,66 @@ class OldGuiMemoryProvider:
             )
         return out
 
+    def _find_sidebar_market_button(
+        self,
+        ordered_z_owners: list[int],
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+    ) -> RawWidgetNode | None:
+        """Locate the hidden/slid-out left sidebar 'Mercato'/'Market' button from Z-order."""
+        if not ordered_z_owners:
+            return None
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
+        owner_off = parse_int(self._schema["widgets"].get("button_owner_obj", "0x28"))
+        for idx, owner in enumerate(ordered_z_owners):
+            if not is_valid_user_ptr(owner) or read_u64(self._reader, owner) != vt_txt:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            if read_std_string(self._reader, tp + type_name_off, max_len=64) != "text":
+                continue
+            txt = self._read_instant_text_box_string(owner).strip().lower()
+            if txt not in ("mercato", "market"):
+                continue
+            par = read_u64(self._reader, owner + owner_off) or 0
+            for j in range(max(0, idx - 3), min(len(ordered_z_owners), idx + 4)):
+                cand = ordered_z_owners[j]
+                if not is_valid_user_ptr(cand) or read_u64(self._reader, cand) != vt_btn:
+                    continue
+                if par and (read_u64(self._reader, cand + owner_off) or 0) != par:
+                    continue
+                nd = self._read_widget_entry(
+                    widget_ptr=cand, widget_name="market_button", kind=WidgetKind.BUTTON,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path="maingui/sidebar",
+                )
+                if nd is not None and nd.rect is not None and nd.rect.client_center is not None:
+                    return RawWidgetNode(
+                        address=nd.address,
+                        name="market_button",
+                        kind=WidgetKind.BUTTON,
+                        text=txt.title(),
+                        visible=False,
+                        enabled=nd.enabled,
+                        transparent=False,
+                        checked=None,
+                        focused=False,
+                        covered=False,
+                        z_index=nd.z_index,
+                        rect=nd.rect,
+                        container_path="maingui/sidebar/market_button",
+                    )
+        return None
+
     def read_snapshot(self) -> ProbeSnapshot:
         """Perform one complete, fail-closed, read-only pass over pdx_oldgui."""
         start_time = self._clock()
@@ -1641,6 +1859,8 @@ class OldGuiMemoryProvider:
                     ("gotobox_view_offset", "gotobox", False),
                     ("savegame_view_offset", "savegame_view", False),
                     ("loadgame_view_offset", "loadgame_view", False),
+                    ("market_view_offset", "market_view", False),
+                    ("monthly_trade_view_offset", "monthly_trade_view", False),
                 )
                 for cfg_key, win_name, attach_alerts in ig_specs:
                     off_str = ingame_cfg.get(cfg_key)
@@ -1673,6 +1893,16 @@ class OldGuiMemoryProvider:
                                 focused_addr=focused_addr,
                                 zmap=zmap,
                             )
+                            sb_mkt = self._find_sidebar_market_button(
+                                ordered_z_owners=ordered_z_owners,
+                                gui_ptr=gui_ptr,
+                                module_base=module_base,
+                                viewport=viewport,
+                                focused_addr=focused_addr,
+                                zmap=zmap,
+                            )
+                            if sb_mkt is not None:
+                                extra.append(sb_mkt)
                             if extra:
                                 ig_snap = WindowSnapshot(
                                     name=ig_snap.name,

@@ -10,14 +10,18 @@ from .game_setup_view import build_game_setup_view
 from .gotobox_view import build_gotobox_view
 from .ingame_hud_view import build_ingame_hud_view, build_start_screen_view
 from .loadgame_view import build_loadgame_view
+from .market_view import build_market_view, build_monthly_trade_view
 from .models import VirtualItem, VirtualItemKind, VirtualView
 from .outliner_view import build_outliner_view
 from .pause_menu_view import build_pause_menu_view
+from .planet_view import build_planet_view
 from .settings_view import build_settings_view
 from .technology_view import build_technology_view
 
 _WINDOW_TITLES_IT: dict[str, str] = {
     "planet_view": "Scheda Pianeta",
+    "market_view": "Mercato Interno",
+    "monthly_trade_view": "Scambio Mensile Automatico",
     "fleet_view": "Scheda Flotta",
     "fleet_action_view": "Menu Ordini Flotta",
     "context_orders": "Menu Ordini",
@@ -105,6 +109,12 @@ def build_virtual_view(
         return build_event_view(snapshot, active)
     if active.name == "technology_view" or active.source == "technology_view":
         return build_technology_view(snapshot, active)
+    if active.name == "planet_view" or active.source == "planet_view":
+        return build_planet_view(snapshot, active)
+    if active.name == "market_view" or active.source == "market_view":
+        return build_market_view(snapshot, active)
+    if active.name == "monthly_trade_view" or active.source == "monthly_trade_view":
+        return build_monthly_trade_view(snapshot, active)
     if active.name == "gotobox" or active.source == "gotobox":
         return build_gotobox_view(snapshot, active)
     if active.name == "fleet_view" or active.source == "fleet_view":

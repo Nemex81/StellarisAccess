@@ -24,17 +24,35 @@ from .views.fleet_view import build_fleet_view, format_fleet_orders_summary
 from .views.ingame_hud_view import (
     build_ingame_hud_view,
     format_alerts_summary,
+    format_empire_budget_summary,
     format_resources_summary,
     format_time_summary,
 )
+from .views.market_view import format_market_summary, format_monthly_trade_summary
 from .views.models import VirtualItemKind, VirtualView
 from .views.outliner_view import build_outliner_view
+from .views.planet_view import format_planet_summary
 from .views.technology_view import format_technology_summary
 
+VK_B = 0x42
+VK_C = 0x43
 VK_F = 0x46
 VK_F4 = 0x73
 VK_O = 0x4F
+VK_V = 0x56
+VK_X = 0x58
+VK_Z = 0x5A
 HELP_TEXT_IT = format_global_help_text()
+
+_TAB_HOTKEYS: dict[str, int] = {
+    "planet:tab:summary": VK_Z,
+    "planet:tab:management": VK_X,
+    "planet:tab:population": VK_C,
+    "planet:tab:armies": VK_V,
+    "planet:tab:corporate": VK_B,
+    "market:tab:market": VK_Z,
+    "market:tab:slave_market": VK_X,
+}
 
 
 class SnapshotProvider(Protocol):
@@ -390,6 +408,74 @@ class AccessibilityController:
             self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
             return
         self._speech.say(format_alerts_summary(hud), priority=SpeechPriority.USER_ACTION, interrupt=True)
+
+    def read_empire_budget(self) -> None:
+        """Read structured empire budget with upfront deficit flags (Alt+I)."""
+        hud = self._resolve_hud_view()
+        if hud is None:
+            self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
+            return
+        msg = format_empire_budget_summary(hud)
+        self._telemetry.record_command("read_empire_budget", view_id="maingui", detail=msg[:160])
+        self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+
+    def open_market_view(self) -> None:
+        """Open or toggle Stellaris Internal Market via left sidebar (Alt+M)."""
+        if self._help_mode:
+            self._close_help_overlay(announce=False)
+        snap = self._last_snapshot
+        if snap is None or snap.status != ProviderStatus.READY:
+            snap = self.poll_once()
+        if snap is None or snap.status != ProviderStatus.READY:
+            self._announce_unavailable()
+            return
+        cur = self._nav.current_view
+        if cur is not None and cur.view_id in ("market_view", "monthly_trade_view"):
+            self.go_back()
+            return
+        in_game_wins = (
+            "maingui", "outliner", "planet_view", "fleet_view", "technology_view", "market_view", "monthly_trade_view",
+        )
+        in_game = any(w.name in in_game_wins or w.source in in_game_wins for w in snap.windows)
+        if not in_game:
+            self._speech.say(
+                "Il Mercato Interno è disponibile solo in partita.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        mg_win = next((w for w in snap.windows if w.name == "maingui" or w.source == "maingui"), None)
+        sb_btn = next(
+            (w for w in mg_win.widgets if w.container_path == "maingui/sidebar/market_button"),
+            None,
+        ) if mg_win is not None else None
+        if sb_btn is not None and sb_btn.rect is not None and sb_btn.rect.client_center is not None:
+            bx, by = int(sb_btn.rect.client_center.x), int(sb_btn.rect.client_center.y)
+        else:
+            bx, by = -96, 580
+        if bx >= 0:
+            ok, reason = self._executor.click_client(bx, by)
+        else:
+            hover_fn = getattr(self._executor, "hover_and_click_client", None)
+            target_x = bx + 220 if bx + 220 > 10 else 124
+            if hover_fn is not None:
+                ok, reason = hover_fn(10, 200, target_x, by)
+            else:
+                ok, reason = self._executor.click_client(target_x, by)
+        self._telemetry.record_command(
+            "open_market_view",
+            view_id=cur.view_id if cur else "",
+            detail=f"btn=({bx},{by}) ok={ok} reason={reason}",
+        )
+        if not ok:
+            self._speech.say(
+                f"Impossibile aprire il Mercato Interno: {reason}.",
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
+            return
+        if reason != "dispatched_async":
+            self.poll_once()
 
     def _announce_unavailable(self) -> None:
         snap = self._last_snapshot
@@ -832,6 +918,26 @@ class AccessibilityController:
         if item.kind in (VirtualItemKind.SPIN_OPTION, VirtualItemKind.SLIDER):
             self._adjust_adjustable(1, steps=1)
             return
+        if item.item_id in _TAB_HOTKEYS:
+            vk = _TAB_HOTKEYS[item.item_id]
+            ok, reason = self._executor.send_key_vk(vk)
+            self._telemetry.record_command(
+                "activate_tab_hotkey",
+                view_id=self._nav.current_view.view_id if self._nav.current_view else "",
+                item_id=item.item_id,
+                item_label=item.label,
+                detail=f"vk=0x{vk:X} ok={ok} reason={reason}",
+            )
+            if not ok:
+                self._speech.say(
+                    f"Cambio scheda non riuscito: {reason}.",
+                    priority=SpeechPriority.USER_ACTION,
+                )
+                return
+            self._speech.beep(660.0, 20, volume=24)
+            if reason != "dispatched_async":
+                self.poll_once()
+            return
         if item.target_point is None:
             self._log(f"activate skip no_target: item={item.item_id} label={item.label!r}")
             self._speech.say(
@@ -891,6 +997,53 @@ class AccessibilityController:
             else:
                 self._speech.say("Chiuso Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
             return True
+        if view.view_id == "monthly_trade_view":
+            btn = next((i for i in view.items if i.item_id == "monthly_trade:cancel" and i.enabled and i.target_point is not None), None)
+            if btn is not None and btn.target_point is not None:
+                ok, reason = self._executor.click_client(btn.target_point.x, btn.target_point.y)
+                self._telemetry.record_command("go_back", view_id="monthly_trade_view", item_id=btn.item_id, detail=f"ok={ok} reason={reason}")
+                if not ok:
+                    self._speech.say(f"Impossibile annullare scambio mensile: {reason}.", priority=SpeechPriority.USER_ACTION)
+                    return True
+                if reason == "dispatched_async":
+                    self._pending_action_kind = "go_back"
+                    self._pending_item_id = btn.item_id
+                    self._pending_before_val = ""
+                    return True
+                self.poll_once()
+                return True
+        if view.view_id == "market_view":
+            btn = next((i for i in view.items if i.item_id == "market:close" and i.enabled and i.target_point is not None), None)
+            if btn is not None and btn.target_point is not None:
+                ok, reason = self._executor.click_client(btn.target_point.x, btn.target_point.y)
+                self._telemetry.record_command("go_back", view_id="market_view", item_id=btn.item_id, detail=f"ok={ok} reason={reason}")
+                if not ok:
+                    self._speech.say(f"Impossibile chiudere il mercato: {reason}.", priority=SpeechPriority.USER_ACTION)
+                    return True
+                if reason == "dispatched_async":
+                    self._pending_action_kind = "go_back"
+                    self._pending_item_id = btn.item_id
+                    self._pending_before_val = ""
+                    return True
+                self.poll_once()
+                return True
+        if view.view_id == "planet_view":
+            p_close = next((i for i in view.items if i.item_id == "planet:sidebar:close" and i.enabled and i.target_point is not None), None)
+            if p_close is None:
+                p_close = next((i for i in view.items if i.item_id == "planet:action:close" and i.enabled and i.target_point is not None), None)
+            if p_close is not None and p_close.target_point is not None:
+                ok, reason = self._executor.click_client(p_close.target_point.x, p_close.target_point.y)
+                self._telemetry.record_command("go_back", view_id="planet_view", item_id=p_close.item_id, detail=f"ok={ok} reason={reason}")
+                if not ok:
+                    self._speech.say(f"Impossibile chiudere la schermata pianeta: {reason}.", priority=SpeechPriority.USER_ACTION)
+                    return True
+                if reason == "dispatched_async":
+                    self._pending_action_kind = "go_back"
+                    self._pending_item_id = p_close.item_id
+                    self._pending_before_val = ""
+                    return True
+                self.poll_once()
+                return True
         if view.view_id == "technology_view":
             sub_close = next(
                 (
@@ -1032,6 +1185,15 @@ class AccessibilityController:
             return
         if view.view_id == "technology_view":
             self._speech.say(format_technology_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "planet_view":
+            self._speech.say(format_planet_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "market_view":
+            self._speech.say(format_market_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            return
+        if view.view_id == "monthly_trade_view":
+            self._speech.say(format_monthly_trade_summary(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         self._speech.say(
             self._announce_view_header(view),

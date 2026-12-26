@@ -8,10 +8,14 @@ from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
+_INLINE_ICON_PREFIX_RE = re.compile(
+    r"\b(?:colony|building|district|zone|housing|job|stability|crime|pop)\s+(?=[A-ZÀ-ÖØ-Ý])"
+)
 
 
 def _clean(value: str) -> str:
     txt = (value or "").replace("\xa0", " ").strip()
+    txt = _INLINE_ICON_PREFIX_RE.sub("", txt)
     return _WS_RE.sub(" ", txt)
 
 

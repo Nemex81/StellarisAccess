@@ -16,6 +16,8 @@ from .win32_memory_backend import (
     _U32,
     _focus_window_strict,
     find_process_hwnd,
+    get_client_origin_screen,
+    get_client_rect_size,
     is_valid_process_hwnd,
     send_single_left_click,
     send_single_right_click,
@@ -132,6 +134,62 @@ class Win32ActionExecutor:
                 ok, reason = send_single_right_click(
                     hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
                 )
+            self._emit_done(ok, reason)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return (True, "dispatched_async")
+
+    def hover_and_click_client(
+        self,
+        hover_x: int,
+        hover_y: int,
+        click_x: int,
+        click_y: int,
+        *,
+        hover_wait_s: float = 0.45,
+    ) -> tuple[bool, str]:
+        """Hover a client coordinate (e.g. left sidebar edge) then send a single left click."""
+        hwnd, pid = self._resolve_hwnd()
+        if hwnd is None:
+            return (False, "target_window_unavailable")
+        expected_pid = pid if pid > 0 else None
+        raw_vp = self._viewport_getter() if self._viewport_getter is not None else None
+        src_vp = raw_vp if (raw_vp is not None and raw_vp[0] > 0 and raw_vp[1] > 0) else None
+        hx, hy = int(hover_x), int(hover_y)
+        cx, cy = int(click_x), int(click_y)
+        wait_s = max(0.05, min(1.5, float(hover_wait_s)))
+
+        def _do_hover_click() -> tuple[bool, str]:
+            if expected_pid is not None:
+                proc_id = wt.DWORD()
+                _U32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+                if int(proc_id.value) != expected_pid:
+                    return (False, "window_pid_mismatch")
+            if not _focus_window_strict(hwnd):
+                return (False, "target_window_not_foreground")
+            shx, shy = hx, hy
+            if src_vp is not None:
+                cw, ch = get_client_rect_size(hwnd)
+                if cw > 0 and ch > 0:
+                    shx = int(round(hx * (cw / float(src_vp[0]))))
+                    shy = int(round(hy * (ch / float(src_vp[1]))))
+            ox, oy = get_client_origin_screen(hwnd)
+            _U32.SetCursorPos(int(ox + shx), int(oy + shy))
+            time.sleep(0.12)
+            _U32.SetCursorPos(int(ox + shx + 6), int(oy + shy))
+            time.sleep(wait_s)
+            return send_single_left_click(
+                hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
+            )
+
+        if not self._async_mode:
+            return _do_hover_click()
+
+        def _worker() -> None:
+            with self._lock:
+                if self._closed:
+                    return
+                ok, reason = _do_hover_click()
             self._emit_done(ok, reason)
 
         threading.Thread(target=_worker, daemon=True).start()

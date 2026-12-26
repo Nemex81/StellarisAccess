@@ -53,6 +53,8 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
         "HUD in Partita, Outliner e Flotte",
         (
             ("Alt O o NVDA Shift O", "Passa tra HUD di partita e Outliner virtualizzato (apre l'Outliner se chiuso)."),
+            ("Alt M o NVDA Shift M", "Apre o chiude il Mercato Interno (acquisti, vendite e scambi mensili automatici)."),
+            ("Alt I o NVDA Shift I", "Legge il Bilancio Imperiale raggruppato evidenziando subito eventuali risorse in deficit."),
             ("Alt F o NVDA Shift F", "Apre o chiude la Ricerca Rapida Sistemi (gotobox)."),
             ("Alt K o NVDA Shift K", "Apre o chiude la finestra Ricerca Scientifica (Fisica, Sociologia, Ingegneria)."),
             ("Alt Q o NVDA Shift Q", "Legge stato e coda ordini della flotta o nave selezionata."),
@@ -151,9 +153,31 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "planet_view": (
         "Scheda Pianeta",
         (
-            ("Su e Giù", "Scorri i testi e i pulsanti visibili del pianeta."),
-            ("Invio", "Attiva il pulsante selezionato."),
-            ("Escape", "Chiude la scheda pianeta e ritorna alla riga precedente dell'Outliner."),
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta tra Schede Pianeta, Stato Pianeta, Distretti ed Edifici, Coda di Costruzione e Azioni."),
+            ("Su e Giù", "Scorri indicatori, distretti, code di costruzione, decisioni e azioni planetarie."),
+            ("Invio", "Cambia scheda (Z X C V B), costruisce un distretto o apre pannelli come Decisioni."),
+            ("Numpad diviso", "Legge il riepilogo economico e demografico della colonia."),
+            ("Escape", "Chiude prima il pannello laterale (come Decisioni) e poi la Scheda Pianeta."),
+        ),
+    ),
+    "market_view": (
+        "Mercato Interno",
+        (
+            ("Tab e Shift Tab o Numpad 9 e 7", "Salta tra Stato Mercato, Risorse, Acquista, Vendi, Scambi Mensili Automatici e Azioni."),
+            ("Su e Giù", "Scorri le risorse negoziabili, i tagli di acquisto o vendita e gli scambi mensili attivi."),
+            ("Invio", "Seleziona una risorsa, esegue un ordine immediato oppure apre o modifica uno scambio mensile."),
+            ("Numpad diviso", "Legge stato mercato, prezzi unitari e numero di scambi mensili attivi."),
+            ("Escape o Alt M", "Chiude il Mercato Interno."),
+        ),
+    ),
+    "monthly_trade_view": (
+        "Scambio Mensile Automatico",
+        (
+            ("Su e Giù", "Scorri Tipo Scambio (Acquista o Vendi), Risorsa, Quantità mensile, Prezzo limite e Azioni."),
+            ("Sinistra e Destra o Numpad 4 e 6", "Regola la quantità mensile o il prezzo limite unitario."),
+            ("Invio", "Seleziona tipo e risorsa oppure conferma o annulla lo scambio mensile."),
+            ("Numpad diviso", "Legge risorsa, quantità e prezzo limite correnti."),
+            ("Escape", "Annulla o rimuove lo scambio mensile e torna al Mercato Interno."),
         ),
     ),
     "fleet_view": (
@@ -372,7 +396,7 @@ def format_global_help_text() -> str:
         "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
         "Invio per attivare. Spazio mette in pausa in partita. "
         "Escape per chiudere aiuto, Outliner o finestre. "
-        "Alt O per Outliner, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
+        "Alt O per Outliner, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Control Shift Invio ordine al centro mappa. "
         "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
         "Numpad 5 per rileggere. Numpad diviso per il riepilogo. "
         "Numpad punto per silenzio. "

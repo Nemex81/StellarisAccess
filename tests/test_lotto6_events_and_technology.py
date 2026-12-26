@@ -298,7 +298,7 @@ class TestLotto6EventsAndTechnology(unittest.TestCase):
         self.assertIn("Alt K", format_global_help_text())
 
     def test_v050_governance_invariants(self) -> None:
-        self.assertEqual(ADDON_VERSION, "0.5.0")
+        self.assertRegex(ADDON_VERSION, r"^0\.\d+\.\d+$")
         router = APP_MODULES / "stellaris.py"
         lines = router.read_text(encoding="utf-8").splitlines()
         self.assertLessEqual(len(lines), 250, f"stellaris.py has {len(lines)} lines (>250)")

@@ -2,33 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>StellarisAccess 0.5.0 - Quick Guide</title>
+  <title>StellarisAccess 0.6.0 - Quick Guide</title>
 </head>
 <body>
-  <h1>StellarisAccess 0.5.0</h1>
+  <h1>StellarisAccess 0.6.0</h1>
   <p>Read-only native NVDA accessibility layer for Stellaris (pdx_oldgui). Zero memory writes and no mandatory OCR dependency.</p>
 
-  <h2>Scope of version 0.5.0</h2>
+  <h2>Scope of version 0.6.0</h2>
   <ul>
-    <li>Events (eventwindow.gui): highest modal priority, automatic critical speech announcement (title, description, option count), full on-demand reading via Numpad /, disabled options preserved (Zero Focus Drop), and direct selection via Enter.</li>
-    <li>Technology View (technology_view.gui): navigates all 3 research areas (Physics, Society, Engineering) with bonuses, active research, progress, ETA, and unlocks; tech selection list (select_window); researched list; quick shortcut Alt+K / NVDA+Shift+K; smart Escape closing sub-panels first.</li>
-    <li>Dual-level centralized telemetry and runtime logging (Light 2 MB / Debug 10 MB), hot-toggled via Alt+Shift+L or NVDA+Shift+L, with redacted diagnostic JSON reports.</li>
-    <li>Quick Solar System Search (gotobox.gui), Fleet View (fleet_view.gui), Z-order Orders context menu with map-center right-click (Ctrl+Shift+Enter), virtualized Outliner, General and Contextual Help, in-game HUD, Main Menu, Settings, New Game, Load Game, and Pause Menu.</li>
+    <li>Planet View (planet_view.gui): colony status (stability, pops, crime, housing, amenities, unemployment, production and deficit), tabs (Summary, Management, Economy, Armies, Holdings via Z/X/C/V/B), districts and buildings (CGridBox), build queue, and sidebar panels like Decisions with smart Escape handling.</li>
+    <li>Internal Market and Automatic Monthly Trades (market_view.gui and monthly_trade_view.gui): Alt+M / NVDA+Shift+M opener, resource selection, unit prices, instant buy/sell, and monthly trade creation/editing with Left/Right adjustments for amount and price limit.</li>
+    <li>Empire Budget (Alt+I / NVDA+Shift+I): structured summary grouped into Basic, Advanced, and Empire Capacity with upfront deficit flags.</li>
+    <li>Live-verified Events (eventwindow.gui) with inline icon cleanup, Technology View (technology_view.gui), dual-level runtime telemetry and logging, Quick Solar System Search, Fleet View, Orders context menu, virtualized Outliner, and General/Contextual Help.</li>
   </ul>
 
   <h2>Keyboard and Numpad Commands</h2>
   <ul>
     <li>Up Arrow / Numpad 8: previous item (safe loop).</li>
     <li>Down Arrow / Numpad 2: next item (safe loop).</li>
-    <li>Left Arrow / Numpad 4: previous spinner or slider value, or previous item.</li>
-    <li>Right Arrow / Numpad 6: next spinner or slider value, or next item.</li>
+    <li>Left Arrow / Numpad 4: previous spinner, slider, or monthly trade value, or previous item.</li>
+    <li>Right Arrow / Numpad 6: next spinner, slider, or monthly trade value, or next item.</li>
     <li>Page Down / Shift+Left: coarse slider decrease (5 steps) or jump back 5 items.</li>
     <li>Page Up / Shift+Right: coarse slider increase (5 steps) or jump forward 5 items.</li>
-    <li>Tab / Numpad 9: next section or research branch.</li>
-    <li>Shift+Tab / Numpad 7: previous section or research branch.</li>
+    <li>Tab / Numpad 9: next section or branch.</li>
+    <li>Shift+Tab / Numpad 7: previous section or branch.</li>
     <li>Enter / Numpad Enter: activate current control.</li>
     <li>Space: activate current control in menus; pause/unpause in game.</li>
-    <li>Escape: close help, tech sub-panel, quick search, Orders menu, Outliner, or active window.</li>
+    <li>Escape: close help, planet sidebar, monthly trade dialog, Market, tech sub-panel, quick search, Orders menu, Outliner, or active window.</li>
+    <li>Alt+M / NVDA+Shift+M: open or toggle the Internal Market.</li>
+    <li>Alt+I / NVDA+Shift+I: read the Empire Budget highlighting any deficits.</li>
     <li>Alt+O / NVDA+Shift+O: toggle between in-game HUD and virtualized Outliner.</li>
     <li>Alt+K / NVDA+Shift+K: open or toggle Technology View.</li>
     <li>Alt+F / NVDA+Shift+F: open Quick Solar System Search (gotobox).</li>
@@ -36,7 +38,7 @@
     <li>Ctrl+Shift+Enter: right-click map center to open the Orders menu on the centered system.</li>
     <li>Alt+T / Alt+R / Alt+A: read in-game time, resources, and alerts.</li>
     <li>Numpad 5: repeat current item.</li>
-    <li>Numpad /: window summary (full text on Events, 3-branch summary on Technology).</li>
+    <li>Numpad /: window summary (Planet, Market, Monthly Trade, Technology, Events).</li>
     <li>Numpad . (Decimal/Delete): stop speech.</li>
     <li>NVDA+H / F1 / Alt+H: toggle navigable General Help.</li>
     <li>Alt+Shift+H / NVDA+Shift+H: toggle dynamic Contextual Help.</li>

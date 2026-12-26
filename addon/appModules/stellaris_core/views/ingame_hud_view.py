@@ -270,3 +270,56 @@ def format_alerts_summary(view: VirtualView) -> str:
     n_msgs = sum(1 for i in alerts if i.item_id.startswith("hud:msg:"))
     labels = ", ".join(i.label for i in alerts[:6])
     return f"Avvisi attivi: {n_alerts}. Notifiche: {n_msgs}. {labels}."
+
+
+_BASIC_GROUPS = frozenset({"tb_energy_group", "tb_mineral_group", "tb_food_group"})
+_ADV_GROUPS = frozenset({
+    "tb_consumer_goods_group",
+    "tb_biomass_group",
+    "tb_alloys_group",
+    "tb_trade_group",
+    "tb_operational_reserves_group",
+    "tb_others_group",
+    "tb_influence_group",
+    "tb_unity_group",
+    "tb_research_group",
+})
+
+
+def _has_negative_balance(value: str) -> bool:
+    tokens = (value or "").replace("\xa0", " ").split()
+    return any(tok.startswith("-") and any(ch.isdigit() for ch in tok) for tok in tokens)
+
+
+def format_empire_budget_summary(view: VirtualView) -> str:
+    """Format structured Italian empire budget summary highlighting any deficits upfront."""
+    res_items = [i for i in view.items if i.section == "Risorse" and i.value]
+    if not res_items:
+        return "Bilancio imperiale non disponibile."
+    deficits: list[str] = []
+    basic: list[str] = []
+    advanced: list[str] = []
+    capacity: list[str] = []
+    for item in res_items:
+        grp = item.item_id.removeprefix("hud:res:")
+        entry = f"{item.label}: {item.value}"
+        if _has_negative_balance(item.value):
+            deficits.append(entry)
+        if grp in _BASIC_GROUPS:
+            basic.append(entry)
+        elif grp in _ADV_GROUPS:
+            advanced.append(entry)
+        else:
+            capacity.append(entry)
+    parts: list[str] = ["Bilancio Imperiale."]
+    if deficits:
+        parts.append("Attenzione deficit: " + ", ".join(deficits) + ".")
+    else:
+        parts.append("Nessuna risorsa in deficit.")
+    if basic:
+        parts.append("Risorse base: " + ", ".join(basic) + ".")
+    if advanced:
+        parts.append("Risorse avanzate: " + ", ".join(advanced) + ".")
+    if capacity:
+        parts.append("Capacità impero: " + ", ".join(capacity) + ".")
+    return " ".join(parts)
