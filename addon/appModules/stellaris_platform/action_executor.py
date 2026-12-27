@@ -324,13 +324,15 @@ class Win32ActionExecutor:
                         hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
                     )
                 if ok and auto_park and self._auto_park_enabled and self._motion_seq == my_seq and not self._closed:
-                    time.sleep(0.03)
+                    time.sleep(0.05)
                     if self._motion_seq == my_seq and self._park_cursor_locked(
                         hwnd, expected_pid=expected_pid, avoid_pt=(cx, cy)
                     ):
                         self._cursor_dirty_from_hover = False
                 elif ok:
                     self._cursor_dirty_from_hover = True
+                    if not self._closed:
+                        time.sleep(0.05)
             self._emit_done(ok, reason)
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -369,13 +371,15 @@ class Win32ActionExecutor:
                     hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
                 )
                 if ok and auto_park and self._auto_park_enabled and self._motion_seq == my_seq and not self._closed:
-                    time.sleep(0.03)
+                    time.sleep(0.05)
                     if self._motion_seq == my_seq and self._park_cursor_locked(
                         hwnd, expected_pid=expected_pid, avoid_pt=(cx, cy)
                     ):
                         self._cursor_dirty_from_hover = False
                 elif ok:
                     self._cursor_dirty_from_hover = True
+                    if not self._closed:
+                        time.sleep(0.05)
             self._emit_done(ok, reason)
 
         threading.Thread(target=_worker, daemon=True).start()

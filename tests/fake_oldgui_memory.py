@@ -335,9 +335,11 @@ class OldGuiWorldBuilder:
             enabled=enabled,
         )
         self.write_cstring(chk + 0x160, label)
-        # Live Stellaris stores checkbox state int32 at +0x118 (1 = unchecked, 2 = checked).
-        self.mem.write_i32(chk + 0x118, 2 if checked else 1)
+        # Live Stellaris 4.6.2 stores checkbox state int32 at +0x118 (0 = unchecked, 1 = checked)
+        # and mirrors it to 1-indexed CSprite frame u16 at gfx_node+0x1A8 (1 = unchecked, 2 = checked).
+        self.mem.write_i32(chk + 0x118, 1 if checked else 0)
         gfx_node = self.make_gfx_node(chk + 0x08, -100.0, -40.0, 28, 28)
+        self.mem.write_u16(gfx_node + 0x1A8, 2 if checked else 1)
         self.mem.write_u64(chk + 0x128, gfx_node)
         return chk
 

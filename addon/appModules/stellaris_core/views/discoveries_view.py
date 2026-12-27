@@ -443,10 +443,10 @@ def build_discoveries_view(
                 VirtualItem(
                     item_id=f"discoveries:vivarium:cull_opt:{idx}",
                     label=lbl,
-                    value=tr("attivo", "enabled") if chk.checked else tr("disattivo", "disabled"),
+                    value=tr("stato non disponibile", "state unavailable") if chk.checked is None else (tr("attivo", "enabled") if chk.checked else tr("disattivo", "disabled")),
                     kind=VirtualItemKind.CHECKBOX,
                     enabled=bool(chk.enabled),
-                    checked=bool(chk.checked),
+                    checked=chk.checked,
                     focused=bool(chk.focused),
                     section=sec_vivarium,
                     target_point=_safe_point(chk),

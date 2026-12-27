@@ -3,6 +3,32 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.7.1] — 2026-12-27 (Editti e Politiche dedicata, Fix Caselle di Controllo, Gotobox e Barra Inferiore)
+
+### Aggiunto
+- **Vista virtualizzata dedicata per Editti e Politiche (`edicts_policies_view.py`)**:
+  - Sezioni dedicate bilingue IT/EN (`Politiche`/`Policies`, `Editti`/`Edicts`, `Schede`/`Tabs`, `Azioni`/`Actions`), pulsante `Espandi o comprimi tutte le politiche`, eventuale avviso `In violazione della Legge Galattica`, categorie politiche e opzioni nidificate (`selezionata`/`non selezionata`), `Fondo Editti`, editti con stato attivo/inattivo e costo/mantenimento integrati nella voce, e riepilogo `Numpad /` dedicato.
+- **Supporto `CCorneredTileSprite` (`oldgui_schema.json`, `oldgui_structures.py`, `oldgui_reader.py`)**:
+  - Riconoscimento fail-closed tramite vtable `0x27925E8` e dimensioni `(width, height)` agli offset `0x15C` / `0x160` (`cartesian_top_anchored=True`), sbloccando clic e coordinate reali su categorie politiche, politiche, opzioni e intestazioni dell'Outliner (*Flotte Militari*, *Navi di Servizio*, *Cantieri Navali*).
+- **Pulizia token icona compilati (`text_cleaner.py`)**:
+  - Traduzione di `\x13nome|frame` prima della rimozione dei byte di controllo e supporto al suffisso `|frame` nei token `£...£`, eliminando prefissi sporchi come `unity6` o `economyPolitiche Economiche`.
+
+### Corretto
+- **Caselle di controllo (`CCheckBox` e `CButton` checkbox)**:
+  - Corretto `"checked_state_value"` da `2` a `1` (`0` = non selezionata, `1` = selezionata, verificato sul codice macchina `CCheckBox::UpdateVisualState` a `RVA 0x1E00D90` e su 22 checkbox reali in partita), con fallback su frame sprite `gfx_node + 0x1A8`.
+  - Estesa la lettura dello stato ai `CButton` con sprite `checkbox` (promossi a `VirtualItemKind.CHECKBOX` in `generic_view_builder.py`).
+  - Introdotto settle delay post-clic (`50 ms`) anche con `auto_park_enabled=False`, confronto `_pending_before_checked`, ricerca per `item_id` se la lista scorre, ri-poll di conferma e annuncio esplicito (`selezionata`/`non selezionata`/`invariata`).
+  - Stato ignoto (`checked is None`) annunciato esplicitamente come *"stato non disponibile"* / *"state unavailable"* invece di *"non selezionata"*.
+- **Ricerca Rapida Sistemi (`gotobox`) e loop `Escape` sugli editbox**:
+  - Aggiunti `gotobox` e `ambient_object_view` al `tier = 1` in `_apply_active_and_coverage`, impedendo a una finestra `gotobox` sepolta sotto `planet_view`/`situation_log` di mascherare la finestra realmente in primo piano.
+  - Chiusura diretta di `gotobox:close` in `go_back()`, protezione anti-loop `_last_exit_edit_key` per tutti gli editbox e navigazione `Su`/`Giù`/`Tab`/`Shift+Tab` consentita in `gotobox` (`allow_gotobox_nav=True`) preservando `console_open`.
+- **Coesistenza `main_bottom` con `maingui`**:
+  - Esteso `coexists_with_main` in `oldgui_reader.py` a `("outliner", "main_bottom")`, eliminando il falso stato `disabilitato` sui pulsanti attivi della barra inferiore come *Base natale*.
+
+### Verificato
+- Suite automatica `unittest`: **`201/201` test superati**, `stellaris.py = 245` righe (`<= 250`), `controller.py = 1486` righe (`< 1500`), purezza AST e UTF-8 senza BOM / CRLF confermati.
+- Collaudo live superato con Luca su Stellaris `4.6.2 (9281)` per `gotobox`, **Editti e Politiche**, caselle di controllo (`7/7` attive, `15/15` non attive) e **Base natale** (`enabled=True`).
+
 ## [1.7.0] — 2026-12-27 (Finestra Impostazioni Interna e Output Bilingue IT/EN)
 
 ### Aggiunto

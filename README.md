@@ -1,6 +1,12 @@
-# StellarisAccess v1.7.0 (Impostazioni Interne Addon e Output Bilingue IT/EN)
+# StellarisAccess v1.7.1 (Editti e Politiche, Fix Caselle di Controllo, Gotobox e Barra Inferiore)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.7.1
+
+- **Vista dedicata Editti e Politiche (`edicts_policies_view.py`)**: sezioni `Politiche`, `Editti`, `Schede` e `Azioni`, supporto `CCorneredTileSprite` (`0x27925E8`) per categorie, politiche e opzioni nidificate cliccabili (e intestazioni Outliner), `Fondo Editti`, stato attivo/inattivo editti e pulizia token icona `\x13nome|frame`.
+- **Revisione completa caselle di controllo (`CCheckBox` / `CButton` checkbox)**: corretto `checked_state_value = 1` con fallback su frame sprite `0x1A8`, annuncio esplicito del cambio stato post-clic (`selezionata`/`non selezionata`/`invariata`) e stato ignoto (`stato non disponibile`).
+- **Fix `gotobox`, anti-loop `Escape` e `main_bottom`**: priorita' Z corretta per `gotobox` e `ambient_object_view`, chiusura diretta e navigazione risultati/opzioni in `gotobox`, protezione anti-loop su `Escape` negli editbox, e coesistenza `main_bottom` con `maingui` (*Base natale* e barra inferiore attivi).
 
 ## Novita' v1.7.0
 
@@ -35,7 +41,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.7.0`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.7.1`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer
@@ -51,7 +57,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.7.0`: **184/184 test superati** (suite bilingue IT/EN, impostazioni persistenti, rilevamento console di debug, purezza AST e contratti di packaging).
+Stato verificato su `v1.7.1`: **201/201 test superati** (suite bilingue IT/EN, impostazioni persistenti, rilevamento console di debug, `gotobox`/anti-loop editbox, `CCorneredTileSprite`/`edicts_policies_view`, checkbox `0/1` + feedback post-clic, coesistenza `main_bottom`, purezza AST e contratti di packaging).
 
 ## Autori
 

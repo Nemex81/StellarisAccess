@@ -53,6 +53,7 @@ from .oldgui_structures import (
     read_std_string,
     read_std_u32string,
     read_u8,
+    read_u16,
     read_u64,
     read_viewport,
     validate_pe_header,
@@ -426,13 +427,17 @@ class OldGuiMemoryProvider:
                         cartesian_top_anchored=True,
                     )
                 else:
-                    if not text:
-                        sp_ptr = read_u64(
-                            self._reader,
-                            gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]),
-                        )
-                        if sp_ptr is not None and is_valid_user_ptr(sp_ptr):
-                            sprite_name = read_std_string(self._reader, sp_ptr + 0x18, max_len=80) or ""
+                    sp_ptr = read_u64(
+                        self._reader,
+                        gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]),
+                    )
+                    if sp_ptr is not None and is_valid_user_ptr(sp_ptr):
+                        sprite_name = read_std_string(self._reader, sp_ptr + 0x18, max_len=80) or ""
+                    frame_off_s = self._schema["cgraphics_object"].get("sprite_frame")
+                    if frame_off_s and "checkbox" in sprite_name.lower():
+                        frame = read_u16(self._reader, gfx_node + parse_int(frame_off_s))
+                        if frame in (1, 2):
+                            checked = (frame == 2)
                     sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
                     rect = compute_widget_rect(
                         self._reader,
@@ -469,11 +474,7 @@ class OldGuiMemoryProvider:
         elif kind == WidgetKind.CHECKBOX:
             ccfg = widgets_cfg["checkbox"]
             state_val = read_i32(self._reader, widget_ptr + parse_int(ccfg["state"]))
-            checked = (
-                bool(state_val == int(ccfg["checked_state_value"]))
-                if state_val is not None
-                else None
-            )
+            checked_val = int(ccfg["checked_state_value"])
             raw_text = read_cstring(
                 self._reader,
                 widget_ptr + parse_int(ccfg["text_cstring"]),
@@ -481,6 +482,17 @@ class OldGuiMemoryProvider:
             )
             text = clean_stellaris_text(raw_text) if raw_text else ""
             gfx_node = read_u64(self._reader, widget_ptr + parse_int(ccfg["graphics_node"]))
+            if state_val == checked_val:
+                checked = True
+            elif state_val == 0:
+                checked = False
+            else:
+                frame_off_s = self._schema["cgraphics_object"].get("sprite_frame")
+                if gfx_node is not None and is_valid_user_ptr(gfx_node) and frame_off_s:
+                    frame = read_u16(self._reader, gfx_node + parse_int(frame_off_s))
+                    checked = (frame == 2) if frame in (1, 2) else None
+                else:
+                    checked = None
             if gfx_node is not None:
                 sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
                 rect = compute_widget_rect(
@@ -1317,7 +1329,7 @@ class OldGuiMemoryProvider:
         for win in windows:
             is_active = win.address == active_win.address and win.visible
             coexists_with_main = (
-                active_win.source == "maingui" and win.source == "outliner"
+                active_win.source == "maingui" and win.source in ("outliner", "main_bottom")
             )
             covered_window = (
                 win.visible

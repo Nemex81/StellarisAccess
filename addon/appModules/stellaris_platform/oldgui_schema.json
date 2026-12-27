@@ -71,6 +71,7 @@
     "size_width": "0x10C",
     "size_height": "0x110",
     "sprite_type_ptr": "0x160",
+    "sprite_frame": "0x1A8",
     "bitmap_text_width": "0x1C0",
     "bitmap_text_height": "0x1C4",
     "cornered_tile_width": "0x15C",
@@ -142,7 +143,7 @@
     "checkbox": {
       "gui_object_offset": "0x08",
       "state": "0x118",
-      "checked_state_value": 2,
+      "checked_state_value": 1,
       "graphics_node": "0x128",
       "text_cstring": "0x160"
     },

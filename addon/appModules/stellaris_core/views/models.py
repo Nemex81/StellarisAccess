@@ -70,7 +70,10 @@ class VirtualItem:
             role = "selector" if en else "selettore"
             return f"{label}: {val}, {role}{note}{pos}"
         if self.kind == VirtualItemKind.CHECKBOX:
-            state = ("checked" if self.checked else "unchecked") if en else ("selezionata" if self.checked else "non selezionata")
+            if self.checked is None:
+                state = "state unavailable" if en else "stato non disponibile"
+            else:
+                state = ("checked" if self.checked else "unchecked") if en else ("selezionata" if self.checked else "non selezionata")
             role = f"checkbox {state}" if en else f"casella {state}"
             return f"{label}, {role}{disabled_note}{pos}"
         if self.kind == VirtualItemKind.EDITBOX:

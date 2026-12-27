@@ -155,6 +155,7 @@ class AccessibilityController:
         self._pending_action_kind: str = ""
         self._pending_item_id: str = ""
         self._pending_before_val: str = ""
+        self._pending_before_checked: bool | None = None
         self._last_hud_speed: str = ""
         self._last_hud_msg_ids: set[str] = set()
         self._feed_verbosity: FeedVerbosity = self._parse_verbosity(self._settings.feed_verbosity)
@@ -711,12 +712,21 @@ class AccessibilityController:
         """Return a concise Italian diagnostic summary for NVDA+Shift+S."""
         return _hud_readout_flow.get_status_text(self)
 
-    def _emit_post_action_feedback(self, kind: str, item_id: str, before_val: str) -> None:
+    def _emit_post_action_feedback(
+        self,
+        kind: str,
+        item_id: str,
+        before_val: str,
+        *,
+        before_checked: bool | None = None,
+    ) -> None:
         view = self._nav.current_view
         if view is None:
             return
         updated = self._nav.current_item()
-        if updated is None or (item_id and updated.item_id != item_id):
+        if item_id and (updated is None or updated.item_id != item_id):
+            updated = next((i for i in view.items if i.item_id == item_id), None)
+        if updated is None:
             return
         if kind == "spinner":
             if updated.value and updated.value != before_val:
@@ -724,18 +734,30 @@ class AccessibilityController:
             else:
                 self._speech.say(f"{updated.label}: {updated.value or tr('invariato', 'unchanged')}", priority=SpeechPriority.USER_ACTION)
         elif kind == "activate" and updated.kind == VirtualItemKind.CHECKBOX:
-            state = tr("selezionata", "checked") if updated.checked else tr("non selezionata", "unchecked")
-            self._speech.say(f"{updated.label}, {state}.", priority=SpeechPriority.USER_ACTION)
+            if updated.checked is None:
+                state = tr("stato non disponibile", "state unavailable")
+            else:
+                state = tr("selezionata", "checked") if updated.checked else tr("non selezionata", "unchecked")
+            if before_checked is not None and updated.checked is not None and updated.checked == before_checked:
+                self._speech.say(
+                    tr(f"{updated.label}, {state}, invariata.", f"{updated.label}, {state}, unchanged."),
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+            else:
+                self._speech.say(f"{updated.label}, {state}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def on_async_action_done(self, ok: bool, reason: str) -> None:
         """Handle completion callback from an asynchronous C-06 Win32 action."""
         kind = self._pending_action_kind
         item_id = self._pending_item_id
         before_val = self._pending_before_val
+        before_checked = self._pending_before_checked
         before_view_id = self._nav.current_view.view_id if self._nav.current_view is not None else ""
         self._pending_action_kind = ""
         self._pending_item_id = ""
         self._pending_before_val = ""
+        self._pending_before_checked = None
         self._log(f"async_done kind={kind or 'unknown'} ok={ok} reason={reason}")
         if not ok:
             err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
@@ -749,7 +771,15 @@ class AccessibilityController:
                 if fv is not None:
                     self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
                     return
-            self._emit_post_action_feedback(kind, item_id, before_val)
+            if kind == "activate" and before_checked is not None:
+                cur_view = self._nav.current_view
+                cur_item = self._nav.current_item()
+                target = cur_item if (cur_item is not None and (not item_id or cur_item.item_id == item_id)) else None
+                if target is None and cur_view is not None and item_id:
+                    target = next((i for i in cur_view.items if i.item_id == item_id), None)
+                if target is not None and target.kind == VirtualItemKind.CHECKBOX and target.checked == before_checked:
+                    self.poll_once()
+            self._emit_post_action_feedback(kind, item_id, before_val, before_checked=before_checked)
         elif before_view_id == "context_orders" and kind != "go_back":
             fv = self._find_fleet_view(self._last_snapshot)
             if fv is not None:
@@ -1081,6 +1111,7 @@ class AccessibilityController:
             self._pending_action_kind = "activate"
             self._pending_item_id = item.item_id
             self._pending_before_val = item.value
+            self._pending_before_checked = item.checked
             return
         prev_view_id = self._nav.current_view.view_id if self._nav.current_view else ""
         self.poll_once()
@@ -1089,7 +1120,7 @@ class AccessibilityController:
             if fv is not None:
                 self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
                 return
-        self._emit_post_action_feedback("activate", item.item_id, item.value)
+        self._emit_post_action_feedback("activate", item.item_id, item.value, before_checked=item.checked)
 
     def right_click_current(self) -> None:
         _interaction_flow.right_click_current(self)

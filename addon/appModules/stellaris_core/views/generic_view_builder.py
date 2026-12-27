@@ -182,11 +182,12 @@ def _emit_control_item(
             raw_path=w.container_path,
             **ck,
         )
+    is_checkbox_btn = w.checked is not None and "checkbox" in (w.sprite_name or "").lower()
     return VirtualItem(
         item_id=item_id,
         label=label,
         value="",
-        kind=VirtualItemKind.BUTTON,
+        kind=VirtualItemKind.CHECKBOX if is_checkbox_btn else VirtualItemKind.BUTTON,
         enabled=bool(w.enabled),
         checked=w.checked,
         focused=bool(w.focused),
