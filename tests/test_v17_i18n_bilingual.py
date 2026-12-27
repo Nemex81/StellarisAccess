@@ -828,6 +828,132 @@ class TestV17I18nBilingual(unittest.TestCase):
                 self.assertEqual(resolver.resolve_alert("no_research"), "No active research")
                 self.assertEqual(tr("Ciao", "Hello"), "Hello")
 
+    def test_console_open_close_announcements_and_edit_guard_it_en(self) -> None:
+        from dataclasses import replace
+
+        base = _make_win(
+            "maingui",
+            (_node("time", WidgetKind.TEXT, "2200.01.01", "maingui/time_window/time"),),
+        )
+        open_snap = replace(base, console_open=True)
+        closed_snap = replace(base, console_open=False)
+
+        provider = _DummyProvider(open_snap)
+        speaker = _DummySpeaker()
+        executor = _DummyExecutor()
+        ctrl = AccessibilityController(provider=provider, executor=executor, speech=speaker)
+
+        with use_language("it"):
+            # Already open on first poll -> announce immediately.
+            ctrl.poll_once()
+            self.assertTrue(any("Console di debug aperta" in s for s in speaker.spoken))
+            self.assertTrue(ctrl.is_editing_text())
+            self.assertFalse(ctrl.go_back())
+
+            # Steady open state -> no repeated announcement.
+            count_before = len(speaker.spoken)
+            ctrl.poll_once()
+            self.assertEqual(len(speaker.spoken), count_before)
+
+            # Transition to closed -> announce closed and release edit guard.
+            provider._snapshot = closed_snap
+            ctrl.poll_once()
+            self.assertTrue(any("Console di debug chiusa" in s for s in speaker.spoken))
+            self.assertFalse(ctrl.is_editing_text())
+
+        # English mode transition check.
+        provider2 = _DummyProvider(closed_snap)
+        speaker2 = _DummySpeaker()
+        ctrl2 = AccessibilityController(provider=provider2, executor=executor, speech=speaker2)
+        with use_language("en"):
+            ctrl2.poll_once()
+            provider2._snapshot = open_snap
+            ctrl2.poll_once()
+            self.assertTrue(any("Debug console opened" in s for s in speaker2.spoken))
+            self.assertTrue(ctrl2.is_editing_text())
+            self.assertFalse(ctrl2.go_back())
+            provider2._snapshot = closed_snap
+            ctrl2.poll_once()
+            self.assertTrue(any("Debug console closed" in s for s in speaker2.spoken))
+            self.assertFalse(ctrl2.is_editing_text())
+
+    def test_oldgui_reader_is_console_focused_and_caches(self) -> None:
+        import struct
+        from stellaris_platform.oldgui_reader import OldGuiMemoryProvider
+
+        class _FakeReader:
+            def __init__(self, mem: dict[int, bytes]) -> None:
+                self._mem = mem
+                self.reads = 0
+
+            def read_bytes(self, addr: int, size: int) -> bytes | None:
+                self.reads += 1
+                out = bytearray()
+                for i in range(size):
+                    chunk = self._mem.get(addr + i)
+                    if chunk is None:
+                        return None
+                    out.extend(chunk)
+                return bytes(out)
+
+        def _put_bytes(mem: dict[int, bytes], addr: int, data: bytes) -> None:
+            for i, b in enumerate(data):
+                mem[addr + i] = bytes([b])
+
+        heap_next = [0x600000]
+
+        def _std_str(mem: dict[int, bytes], text: str) -> bytes:
+            raw = text.encode("ascii")
+            buf = bytearray(32)
+            if len(raw) <= 15:
+                buf[: len(raw)] = raw
+                struct.pack_into("<Q", buf, 0x18, 15)
+            else:
+                hp = heap_next[0]
+                heap_next[0] += len(raw) + 16
+                _put_bytes(mem, hp, raw + b"\x00")
+                struct.pack_into("<Q", buf, 0x00, hp)
+                struct.pack_into("<Q", buf, 0x18, len(raw) + 1)
+            struct.pack_into("<Q", buf, 0x10, len(raw))
+            return bytes(buf)
+
+        mem: dict[int, bytes] = {}
+        con_obj, con_tp = 0x100000, 0x200000
+        btn_obj, btn_tp = 0x300000, 0x400000
+        _put_bytes(mem, con_obj + 0x38, struct.pack("<Q", con_tp))
+        _put_bytes(mem, con_tp + 0x48, _std_str(mem, "console_edit"))
+        _put_bytes(mem, con_tp + 0x78, _std_str(mem, "interface/console.gui"))
+        _put_bytes(mem, btn_obj + 0x38, struct.pack("<Q", btn_tp))
+        _put_bytes(mem, btn_tp + 0x48, _std_str(mem, "play_btn"))
+        _put_bytes(mem, btn_tp + 0x78, _std_str(mem, "interface/main.gui"))
+
+        reader = _FakeReader(mem)
+        schema = {
+            "cgui_object": {"type_ptr": "0x38"},
+            "tooltip": {"type_file_offset": "0x78"},
+            "clausewitz": {
+                "std_string_buf": "0x00",
+                "std_string_size": "0x10",
+                "std_string_cap": "0x18",
+                "std_string_sso_max": 15,
+            },
+        }
+        prov = OldGuiMemoryProvider(reader=reader, schema=schema)
+        self.assertFalse(prov._is_console_focused(0))
+        self.assertTrue(prov._is_console_focused(con_obj))
+        reads_after_first = reader.reads
+        # Cached hit: only reads type_ptr (1 read), skips reading type_name/type_file strings.
+        self.assertTrue(prov._is_console_focused(con_obj))
+        self.assertEqual(reader.reads, reads_after_first + 1)
+        self.assertFalse(prov._is_console_focused(btn_obj))
+
+    def test_probe_snapshot_to_dict_includes_console_open(self) -> None:
+        from dataclasses import replace
+
+        snap = replace(_make_win("maingui"), console_open=True)
+        self.assertTrue(snap.to_dict()["console_open"])
+        self.assertFalse(_make_win("maingui").to_dict()["console_open"])
+
 
 if __name__ == "__main__":
     unittest.main()

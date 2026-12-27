@@ -94,6 +94,7 @@ class OldGuiMemoryProvider:
         self._last_validation_error: str = ""
         self._last_viewport_size: tuple[int, int] = (0, 0)
         self._sidebar_cache: tuple[tuple[int, int, int], tuple[RawWidgetNode, ...]] | None = None
+        self._console_focus_cache: tuple[int, int, bool] | None = None
 
     def _get_loc(self) -> StellarisLocalisationResolver:
         if self._loc is None:
@@ -158,6 +159,28 @@ class OldGuiMemoryProvider:
         self._last_validation_error = ""
         self._last_viewport_size = (0, 0)
         self._sidebar_cache = None
+        self._console_focus_cache = None
+
+    def _is_console_focused(self, focused_addr: int) -> bool:
+        """Return True when Stellaris g_pGui->focus_object points to the debug console input."""
+        if not focused_addr or not is_valid_user_ptr(focused_addr):
+            return False
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        tp = read_u64(self._reader, focused_addr + go_type_off)
+        if tp is None or not is_valid_user_ptr(tp):
+            return False
+        cache = self._console_focus_cache
+        if cache is not None and cache[0] == focused_addr and cache[1] == tp:
+            return cache[2]
+        type_cfg = self._schema.get("cgui_object_type", {})
+        tt_cfg = self._schema.get("tooltip", {})
+        name_off = parse_int(type_cfg.get("name_offset", "0x48"))
+        file_off = parse_int(type_cfg.get("file_offset", tt_cfg.get("type_file_offset", "0x78")))
+        type_name = (read_std_string(self._reader, tp + name_off, max_len=64) or "").strip().lower()
+        type_file = (read_std_string(self._reader, tp + file_off, max_len=96) or "").strip().lower()
+        is_console = type_name == "console_edit" or "console.gui" in type_file
+        self._console_focus_cache = (focused_addr, tp, is_console)
+        return is_console
 
     def _empty_snapshot(
         self,
@@ -2396,6 +2419,7 @@ class OldGuiMemoryProvider:
         if viewport is not None and viewport.viewport_width > 0 and viewport.viewport_height > 0:
             self._last_viewport_size = (int(viewport.viewport_width), int(viewport.viewport_height))
         focused_addr = read_u64(self._reader, gui_ptr + parse_int(cgui_cfg["focus_object"])) or 0
+        console_open = self._is_console_focused(focused_addr)
         if gfx_ptr is not None and is_valid_user_ptr(gfx_ptr):
             zmap, ordered_z_owners, owner_vtables = self._read_zorder_map_with_vtables(gfx_ptr, module_base)
         else:
@@ -2824,6 +2848,7 @@ class OldGuiMemoryProvider:
                 "buttons_actionable": buttons_actionable,
             },
             raw_debug=raw_debug,
+            console_open=console_open,
         )
 
     _RESOURCE_SPRITE_LABELS_IT: dict[str, str] = {

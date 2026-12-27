@@ -232,6 +232,7 @@ class ProbeSnapshot:
     read_duration_ms: float
     stats: dict[str, int] = field(default_factory=dict)
     raw_debug: dict[str, Any] | None = None
+    console_open: bool = False
 
     def active_window(self) -> WindowSnapshot | None:
         for window in self.windows:
@@ -254,6 +255,7 @@ class ProbeSnapshot:
             "windows": [window.to_dict() for window in self.windows],
             "read_duration_ms": round(_safe_float(self.read_duration_ms), 3),
             "stats": {str(k): int(v) for k, v in self.stats.items()},
+            "console_open": bool(self.console_open),
         }
         if include_raw and self.raw_debug is not None:
             data["raw_debug"] = self.raw_debug

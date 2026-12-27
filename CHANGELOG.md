@@ -6,6 +6,8 @@ Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27
 ## [1.7.0] — 2026-12-27 (Finestra Impostazioni Interna e Output Bilingue IT/EN)
 
 ### Aggiunto
+- **Rilevamento e annuncio bilingue console di debug (`interface/console.gui` / `console_edit`)**:
+  - Nuovo campo retrocompatibile `ProbeSnapshot.console_open` (`models.py`), rilevamento in sola lettura con cache `(focused_addr, type_ptr)` in `oldgui_reader.py` e annunci automatici di apertura/chiusura in `controller.py` (`is_editing_text()` attivo e passthrough nativo di `Escape` quando la console è aperta).
 - **Finestra Impostazioni interna (`Alt+Shift+S` / `NVDA+Alt+Shift+S`)**:
   - Nuovo modello AST-pure `settings_model.py` con 10 opzioni validate (`language`: `auto`/`it`/`en`, `feed_verbosity`, `announce_position`, `earcons_enabled`, `earcon_volume`, `braille_enabled`, `log_level`, `auto_park_cursor`, `tooltip_wait_ms`, `poll_interval_ms`) e 2 azioni (`Apri cartella log`, `Ripristina predefiniti`).
   - Persistenza nativa tramite `config.conf["stellarisAccess"]` in `nvda_settings.py`, con gestione del cambio profilo NVDA (`config.post_configProfileSwitch` con strong reference) e sincronizzazione bidirezionale con `Alt+Shift+F` e `Alt+Shift+L`.
@@ -22,7 +24,7 @@ Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27
 ### Note
 - Le stringhe di gioco restano interamente gestite da Stellaris e dalle mod abilitate nel launcher.
 - Nessuna modifica al comportamento `PROCESS_VM_READ` read-only o al checksum.
-- Verificato con `181/181` test automatici verdi (`unittest`), audit avversariale indipendente `CONVALIDATO`, `stellaris.py` = `245` righe (`<= 250`), `controller.py` = `1415` righe (`< 1500`).
+- Verificato con `184/184` test automatici verdi (`unittest`), audit avversariale indipendente `CONVALIDATO`, `stellaris.py` = `245` righe (`<= 250`), `controller.py` = `1436` righe (`< 1500`).
 
 ## [1.6.0] — 2026-12-27 (Copertura Totale Finestre, Widget Clausewitz e Localizzazione Italiana)
 

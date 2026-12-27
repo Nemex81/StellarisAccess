@@ -176,6 +176,7 @@ class AccessibilityController:
         self._system_bodies_mode: bool = False
         self._system_bodies_return_view: VirtualView | None = None
         self._system_bodies_system_name: str = ""
+        self._last_console_open: bool = False
 
     @staticmethod
     def _parse_verbosity(value: str) -> FeedVerbosity:
@@ -308,6 +309,22 @@ class AccessibilityController:
         if self._last_error_key:
             self._log(f"Provider pronto: active={snap.active_window_name or 'none'}")
         self._last_error_key = ""
+        console_now = bool(getattr(snap, "console_open", False))
+        if console_now != self._last_console_open:
+            self._last_console_open = console_now
+            if console_now:
+                c_msg = tr(
+                    "Console di debug aperta. Premi backslash o Escape per chiuderla.",
+                    "Debug console opened. Press backslash or Escape to close it.",
+                )
+                self._telemetry.record_event("console_open", c_msg)
+                self._feed_history.record("console", c_msg, self._clock())
+                self._speech.say(c_msg, priority=SpeechPriority.CRITICAL, interrupt=True, dedup_key="console:open")
+            else:
+                c_msg = tr("Console di debug chiusa.", "Debug console closed.")
+                self._telemetry.record_event("console_close", c_msg)
+                self._feed_history.record("console", c_msg, self._clock())
+                self._speech.say(c_msg, priority=SpeechPriority.STATUS, interrupt=True, dedup_key="console:close")
         active = snap.active_window()
         if active is not None and active.name in ("frontendgui", "settings_view", "game_setup", "loadgame_view"):
             self._outliner_mode = False
@@ -736,6 +753,8 @@ class AccessibilityController:
                 self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
 
     def is_editing_text(self) -> bool:
+        if self._last_console_open:
+            return True
         item = self._nav.current_item()
         return bool(item is not None and item.kind == VirtualItemKind.EDITBOX and item.focused)
 
@@ -1173,6 +1192,8 @@ class AccessibilityController:
             "ship_designer_view": ("generic:action:close",),
             "discoveries_view": ("discoveries:action:close",),
         }
+        if self._last_console_open:
+            return False
         if self.is_editing_text():
             vp = self._last_snapshot.viewport if self._last_snapshot is not None else None
             vp_w = int(vp.viewport_width) if vp is not None and vp.viewport_width > 0 else 1280

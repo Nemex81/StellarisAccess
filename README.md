@@ -51,7 +51,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.7.0`: **181/181 test superati** (suite bilingue IT/EN, impostazioni persistenti, purezza AST e contratti di packaging).
+Stato verificato su `v1.7.0`: **184/184 test superati** (suite bilingue IT/EN, impostazioni persistenti, rilevamento console di debug, purezza AST e contratti di packaging).
 
 ## Autori
 
