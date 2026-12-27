@@ -9,8 +9,10 @@ import re
 from typing import Callable, Iterable
 
 try:
+    from ..stellaris_core import i18n as _i18n
     from ..stellaris_core.text_cleaner import clean_stellaris_text
 except ImportError:
+    from stellaris_core import i18n as _i18n
     from stellaris_core.text_cleaner import clean_stellaris_text
 
 ITALIAN_MOD_WORKSHOP_ID = "2611194666"
@@ -22,6 +24,7 @@ DEFAULT_ITALIAN_MOD_DIR = Path(
 DEFAULT_VANILLA_EN_DIR = Path(
     r"C:\Program Files (x86)\Steam\steamapps\common\Stellaris\localisation\english"
 )
+_SETTINGS_LANG_RE = re.compile(r'(?m)^\s*language\s*=\s*"([^"]+)"')
 
 _RELEVANT_PREFIXES = (
     "NAME_", "pc_", "sc_", "SPEC_", "MACHINE", "PRESCRIPTED_",
@@ -166,6 +169,98 @@ _MESSAGE_FALLBACK_IT: dict[str, str] = {
 }
 
 
+_STAR_CLASS_FALLBACK_EN: dict[str, str] = {
+    "sc_b": "Class B star", "sc_a": "Class A star", "sc_f": "Class F star",
+    "sc_g": "Class G star", "sc_k": "Class K star", "sc_m": "Class M star",
+    "sc_m_giant": "Class M red giant", "sc_t": "Brown dwarf",
+    "sc_black_hole": "Black hole", "sc_neutron_star": "Neutron star", "sc_pulsar": "Pulsar",
+    **{f"sc_binary_{i}": "Binary system" for i in range(1, 11)},
+    **{f"sc_trinary_{i}": "Trinary system" for i in range(1, 5)},
+}
+_PLANET_CLASS_FALLBACK_EN: dict[str, str] = {
+    "pc_desert": "Desert world", "pc_arid": "Arid world", "pc_savannah": "Savannah world",
+    "pc_ocean": "Ocean world", "pc_continental": "Continental world", "pc_tropical": "Tropical world",
+    "pc_tundra": "Tundra world", "pc_arctic": "Arctic world", "pc_alpine": "Alpine world",
+    "pc_gaia": "Gaia world", "pc_nuked": "Tomb world", "pc_relic": "Relic world", "pc_relic_world": "Relic world",
+    "pc_city": "Ecumenopolis", "pc_hive": "Hive world", "pc_machine": "Machine world",
+    "pc_ringworld_habitable": "Ring world", "pc_habitat": "Habitat", "pc_gas_giant": "Gas giant",
+    "pc_asteroid": "Asteroid", "pc_ice_asteroid": "Ice asteroid", "pc_rare_crystal_asteroid": "Crystal asteroid",
+    "pc_molten": "Molten world", "pc_barren": "Barren world", "pc_barren_cold": "Cold barren world",
+    "pc_toxic": "Toxic world", "pc_frozen": "Frozen world", "pc_shrouded": "Shrouded world",
+    "pc_broken": "Broken world", "pc_shattered": "Shattered world",
+    "pc_b_star": "Class B star", "pc_a_star": "Class A star", "pc_f_star": "Class F star",
+    "pc_g_star": "Class G star", "pc_k_star": "Class K star", "pc_m_star": "Class M star",
+    "pc_m_giant_star": "Red giant", "pc_t_star": "Brown dwarf",
+    "pc_black_hole": "Black hole", "pc_neutron_star": "Neutron star", "pc_pulsar": "Pulsar",
+}
+_ALERT_FALLBACK_EN: dict[str, str] = {
+    "no_research": "No active research", "building_upgrade": "Upgradable buildings",
+    "unemployed_pops": "Unemployed pops", "low_housing": "Low housing",
+    "low_amenities": "Low amenities", "low_stability": "Low stability",
+    "high_crime": "High crime", "resource_shortage": "Resource shortage",
+    "resource_deficit": "Resource deficit", "idle_scientist": "Idle scientist",
+    "idle_ship": "Idle ship", "new_tradition": "New tradition available",
+    "new_ascension_perk": "New ascension perk available",
+    "new_agenda": "Council agenda ready", "council_agenda_ready": "Council agenda ready",
+    "election": "Election in progress", "war": "Active war",
+    "incoming_diplomacy": "Incoming diplomatic offer", "colony_ship_ready": "Colony ship ready",
+    "starbase_capacity": "Starbase capacity exceeded", "naval_capacity": "Naval capacity exceeded",
+    "leader_available": "Leader available", "unassigned_leader": "Unassigned leader",
+    "edict_available": "Edict available", "situation_log": "New Situation Log entry",
+    "anomaly": "Anomaly discovered", "archaeology": "Archaeological site available",
+    "astral_rift": "Astral rift available",
+}
+_MESSAGE_FALLBACK_EN: dict[str, str] = {
+    "MESSAGE_SURVEY_COMPLETE": "Survey complete", "MESSAGE_ANOMALY_FOUND": "Anomaly discovered",
+    "MESSAGE_CONSTRUCTION_COMPLETE": "Construction complete", "MESSAGE_TECH_RESEARCHED": "Technology researched",
+    "MESSAGE_FLEET_ARRIVED": "Fleet arrived", "MESSAGE_COLONY_FOUNDED": "New colony founded",
+    "MESSAGE_LEADER_LEVEL_UP": "Leader leveled up", "MESSAGE_LEADER_DIED": "A leader has died",
+    "MESSAGE_WAR_DECLARED": "War declared", "MESSAGE_PEACE_OFFERED": "Peace offer received",
+    "MESSAGE_FIRST_CONTACT": "First contact initiated", "MESSAGE_NEW_TRADITION": "Tradition available",
+}
+
+
+def _iter_stellaris_user_dirs() -> list[Path]:
+    """Return candidate Paradox user data directories (Documents/Documenti under USERPROFILE/OneDrive)."""
+    user_dirs: list[Path] = []
+    seen: set[str] = set()
+    for env_name in ("USERPROFILE", "OneDrive"):
+        base = os.environ.get(env_name, "")
+        if not base:
+            continue
+        for rel in (
+            r"Documents\Paradox Interactive\Stellaris",
+            r"Documenti\Paradox Interactive\Stellaris",
+        ):
+            cand = Path(base) / rel
+            key = str(cand).lower().rstrip("\\/")
+            if key not in seen and cand.is_dir():
+                seen.add(key)
+                user_dirs.append(cand)
+    return user_dirs
+
+
+def _read_game_language_from_settings(user_dirs: list[Path] | None = None) -> str:
+    """Read Stellaris language folder name from settings.txt (e.g. 'l_english' -> 'english')."""
+    dirs = user_dirs if user_dirs is not None else _iter_stellaris_user_dirs()
+    for udir in dirs:
+        settings_file = udir / "settings.txt"
+        if not settings_file.is_file():
+            continue
+        try:
+            text = settings_file.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        m = _SETTINGS_LANG_RE.search(text)
+        if m:
+            raw_lang = m.group(1).strip().lower()
+            if raw_lang.startswith("l_") and len(raw_lang) > 2:
+                return raw_lang[2:]
+            if raw_lang:
+                return raw_lang
+    return "english"
+
+
 def _read_steam_library_roots() -> list[Path]:
     """Discover Steam library roots from registry, libraryfolders.vdf, and drive letters."""
     roots: list[Path] = []
@@ -221,20 +316,9 @@ def _read_steam_library_roots() -> list[Path]:
     return roots
 
 
-def _read_enabled_mod_dirs(steam_roots: list[Path]) -> list[Path]:
-    """Discover enabled Italian/custom localization mod directories from dlc_load.json."""
-    user_dirs: list[Path] = []
-    for env_name in ("USERPROFILE", "OneDrive"):
-        base = os.environ.get(env_name, "")
-        if not base:
-            continue
-        for rel in (
-            r"Documents\Paradox Interactive\Stellaris",
-            r"Documenti\Paradox Interactive\Stellaris",
-        ):
-            cand = Path(base) / rel
-            if cand.is_dir():
-                user_dirs.append(cand)
+def _read_enabled_mod_dirs(steam_roots: list[Path], user_dirs: list[Path] | None = None) -> list[Path]:
+    """Discover enabled localization mod directories strictly from dlc_load.json."""
+    dirs = user_dirs if user_dirs is not None else _iter_stellaris_user_dirs()
     mod_dirs: list[Path] = []
     seen: set[str] = set()
 
@@ -244,7 +328,7 @@ def _read_enabled_mod_dirs(steam_roots: list[Path]) -> list[Path]:
             seen.add(key)
             mod_dirs.append(p)
 
-    for udir in user_dirs:
+    for udir in dirs:
         dlc_load = udir / "dlc_load.json"
         if not dlc_load.is_file():
             continue
@@ -275,8 +359,13 @@ def _read_enabled_mod_dirs(steam_roots: list[Path]) -> list[Path]:
     return mod_dirs
 
 
-def discover_stellaris_localisation_dirs(exe_path: str | None = None) -> tuple[Path, ...]:
-    """Build ordered localization search dirs (active Italian mod first, vanilla EN last)."""
+def discover_stellaris_localisation_dirs(
+    exe_path: str | None = None,
+    *,
+    user_dirs: list[Path] | None = None,
+    steam_roots: list[Path] | None = None,
+) -> tuple[Path, ...]:
+    """Build ordered localisation dirs strictly from enabled dlc_load.json mods and settings.txt."""
     result: list[Path] = []
     seen: set[str] = set()
 
@@ -286,37 +375,38 @@ def discover_stellaris_localisation_dirs(exe_path: str | None = None) -> tuple[P
             seen.add(key)
             result.append(p)
 
-    steam_roots = _read_steam_library_roots()
+    roots = list(steam_roots) if steam_roots is not None else _read_steam_library_roots()
     if exe_path:
         try:
             exe_p = Path(exe_path)
-            game_dir = exe_p.parent
-            steamapps = game_dir.parent.parent
+            steamapps = exe_p.parent.parent.parent
             if steamapps.name.lower() == "steamapps":
-                steam_roots.insert(0, steamapps.parent)
-                _add(steamapps / "workshop" / "content" / STELLARIS_APP_ID / ITALIAN_MOD_WORKSHOP_ID)
+                roots.insert(0, steamapps.parent)
         except Exception:
             pass
 
-    for sr in steam_roots:
-        _add(sr / "steamapps" / "workshop" / "content" / STELLARIS_APP_ID / ITALIAN_MOD_WORKSHOP_ID)
+    udirs = user_dirs if user_dirs is not None else _iter_stellaris_user_dirs()
+    game_lang = _read_game_language_from_settings(udirs)
+    lang_order = [game_lang] if game_lang == "english" else [game_lang, "english"]
 
-    for mdir in _read_enabled_mod_dirs(steam_roots):
+    # 1. Mods explicitly enabled by the player in dlc_load.json (never hardcoded mod IDs).
+    for mdir in _read_enabled_mod_dirs(roots, udirs):
         _add(mdir)
 
+    # 2. Vanilla localisation matching settings.txt language, then english fallback.
     if exe_path:
         try:
-            _add(Path(exe_path).parent / "localisation" / "italian")
-            _add(Path(exe_path).parent / "localisation" / "english")
+            for lname in lang_order:
+                _add(Path(exe_path).parent / "localisation" / lname)
         except Exception:
             pass
 
-    for sr in steam_roots:
-        _add(sr / "steamapps" / "common" / "Stellaris" / "localisation" / "italian")
-        _add(sr / "steamapps" / "common" / "Stellaris" / "localisation" / "english")
+    for sr in roots:
+        for lname in lang_order:
+            _add(sr / "steamapps" / "common" / "Stellaris" / "localisation" / lname)
 
     if not result:
-        return (DEFAULT_ITALIAN_MOD_DIR, DEFAULT_VANILLA_EN_DIR)
+        return (DEFAULT_VANILLA_EN_DIR,)
     return tuple(result)
 
 
@@ -351,14 +441,17 @@ def _parse_yml_file(path: Path, target: dict[str, str], *, overwrite: bool) -> N
 def _humanize_fallback(key: str) -> str:
     cleaned = clean_stellaris_text(key)
     low = cleaned.lower()
-    if low in _STAR_CLASS_FALLBACK_IT:
-        return _STAR_CLASS_FALLBACK_IT[low]
-    if low in _PLANET_CLASS_FALLBACK_IT:
-        return _PLANET_CLASS_FALLBACK_IT[low]
+    en = _i18n.is_english()
+    star_map = _STAR_CLASS_FALLBACK_EN if en else _STAR_CLASS_FALLBACK_IT
+    planet_map = _PLANET_CLASS_FALLBACK_EN if en else _PLANET_CLASS_FALLBACK_IT
+    if low in star_map:
+        return star_map[low]
+    if low in planet_map:
+        return planet_map[low]
     if cleaned.startswith("pc_"):
-        return "Pianeta"
+        return "Planet" if en else "Pianeta"
     if cleaned.startswith("sc_"):
-        return "Sistema stellare"
+        return "Star system" if en else "Sistema stellare"
     for prefix in _KNOWN_KEY_PREFIXES:
         if cleaned.startswith(prefix):
             return cleaned[len(prefix) :].replace("_", " ").strip()
@@ -418,15 +511,34 @@ class StellarisLocalisationResolver:
             self._search_dirs = self._explicit_dirs
         else:
             self._search_dirs = discover_stellaris_localisation_dirs(cur_exe or None)
-        # Iterate in priority order with overwrite=False so the Italian mod always wins.
+        # Iterate in priority order; inside each folder load active language before english fallback.
+        game_lang = _read_game_language_from_settings()
+        priority_suffixes: tuple[str, ...] = (
+            (f"_l_{game_lang}.yml", f"l_{game_lang}.yml")
+            if game_lang != "english"
+            else ("_l_italian.yml", "l_italian.yml")
+        )
+        allowed_suffixes = tuple(dict.fromkeys((*priority_suffixes, "_l_italian.yml", "l_italian.yml", "_l_english.yml", "l_english.yml")))
+
+        def _yml_priority(path: Path) -> tuple[int, str]:
+            name_low = path.name.lower()
+            if any(name_low.endswith(s) for s in priority_suffixes):
+                return (0, name_low)
+            if name_low.endswith(("_l_italian.yml", "l_italian.yml")):
+                return (1, name_low)
+            return (2, name_low)
+
         for root in self._search_dirs:
             if not root.is_dir():
                 continue
             try:
                 yml_files = sorted(
-                    p
-                    for p in root.rglob("*.yml")
-                    if p.name.lower().endswith(("_l_english.yml", "_l_italian.yml", "l_english.yml", "l_italian.yml"))
+                    (
+                        p
+                        for p in root.rglob("*.yml")
+                        if p.name.lower().endswith(allowed_suffixes)
+                    ),
+                    key=_yml_priority,
                 )
             except OSError:
                 continue
@@ -482,15 +594,17 @@ class StellarisLocalisationResolver:
         if exact:
             return self._normalize_text(exact)
         stem = (base[6:] if base.lower().startswith("alert_") else base).lower().strip()
-        if stem in _ALERT_FALLBACK_IT:
-            return _ALERT_FALLBACK_IT[stem]
-        for key, label in _ALERT_FALLBACK_IT.items():
+        en = _i18n.is_english()
+        alert_map = _ALERT_FALLBACK_EN if en else _ALERT_FALLBACK_IT
+        if stem in alert_map:
+            return alert_map[stem]
+        for key, label in alert_map.items():
             if key in stem:
                 return label
-        return "Avviso attivo"
+        return "Active alert" if en else "Avviso attivo"
 
     def resolve_message_key(self, raw_key: str) -> str:
-        """Resolve a notification message_icon_button key into clean single-line Italian text."""
+        """Resolve a notification message_icon_button key into clean single-line text."""
         raw = str(raw_key or "").strip()
         if not raw:
             return ""
@@ -501,10 +615,12 @@ class StellarisLocalisationResolver:
             if norm:
                 return norm
         upper = raw.upper()
-        if upper in _MESSAGE_FALLBACK_IT:
-            return _MESSAGE_FALLBACK_IT[upper]
+        en = _i18n.is_english()
+        msg_map = _MESSAGE_FALLBACK_EN if en else _MESSAGE_FALLBACK_IT
+        if upper in msg_map:
+            return msg_map[upper]
         if "_" in raw and raw.upper() == raw:
-            return "Notifica di gioco"
+            return "Game notification" if en else "Notifica di gioco"
         return clean_stellaris_text(raw)
 
     def resolve_template(self, key: str, variables: dict[str, str] | None = None) -> str:

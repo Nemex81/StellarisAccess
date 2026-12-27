@@ -80,12 +80,14 @@ class RuntimeFileLogger:
         self,
         log_dir: str | Path | None = None,
         *,
-        default_level: RuntimeLogLevel = RuntimeLogLevel.LIGHT,
+        default_level: RuntimeLogLevel | str = RuntimeLogLevel.LIGHT,
         enabled: bool = True,
+        use_config_file: bool = True,
     ) -> None:
         self._lock = threading.RLock()
         self._flush_cond = threading.Condition()
         self._closed = False
+        self._use_config_file = bool(use_config_file)
         self._level = _coerce_level(default_level, RuntimeLogLevel.LIGHT)
         self._max_bytes, self._backup_count = _rotation_params(self._level)
         self._log_dir: Path | None = None
@@ -119,7 +121,11 @@ class RuntimeFileLogger:
             target_dir.mkdir(parents=True, exist_ok=True)
             cfg_path = target_dir / _CONFIG_FILENAME
             log_path = target_dir / _LOG_FILENAME
-            level = self._read_persisted_level(cfg_path, default_level=default_level)
+            level = (
+                self._read_persisted_level(cfg_path, default_level=default_level)
+                if self._use_config_file
+                else _coerce_level(default_level, RuntimeLogLevel.LIGHT)
+            )
             max_bytes, backup_count = _rotation_params(level)
 
             fp = open(log_path, "a", encoding="utf-8", newline="\r\n")
@@ -298,7 +304,8 @@ class RuntimeFileLogger:
                 return self._level
             self._level = new_level
             self._max_bytes, self._backup_count = _rotation_params(new_level)
-            self._write_persisted_level(self._config_file_path, new_level)
+            if self._use_config_file:
+                self._write_persisted_level(self._config_file_path, new_level)
         self.log_info("logger", f"Livello log runtime impostato su {new_level.value.upper()}")
         return new_level
 

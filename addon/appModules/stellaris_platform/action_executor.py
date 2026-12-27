@@ -71,7 +71,12 @@ class Win32ActionExecutor:
         self._seq_lock = threading.Lock()
         self._motion_seq = 0
         self._cursor_dirty_from_hover = False
+        self._auto_park_enabled = True
         self._closed = False
+
+    def set_auto_park_enabled(self, enabled: bool) -> None:
+        """Enable or disable automatic post-click cursor parking (manual park stays active)."""
+        self._auto_park_enabled = bool(enabled)
 
     def _bump_motion_seq(self) -> int:
         with self._seq_lock:
@@ -295,7 +300,7 @@ class Win32ActionExecutor:
                 ok, reason = send_single_left_click(
                     hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
                 )
-            if ok and auto_park and self._motion_seq == my_seq:
+            if ok and auto_park and self._auto_park_enabled and self._motion_seq == my_seq:
                 time.sleep(0.03)
                 if self._park_cursor_locked(hwnd, expected_pid=expected_pid, avoid_pt=(cx, cy)):
                     self._cursor_dirty_from_hover = False
@@ -318,7 +323,7 @@ class Win32ActionExecutor:
                     ok, reason = send_single_left_click(
                         hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
                     )
-                if ok and auto_park and self._motion_seq == my_seq and not self._closed:
+                if ok and auto_park and self._auto_park_enabled and self._motion_seq == my_seq and not self._closed:
                     time.sleep(0.03)
                     if self._motion_seq == my_seq and self._park_cursor_locked(
                         hwnd, expected_pid=expected_pid, avoid_pt=(cx, cy)
@@ -344,7 +349,7 @@ class Win32ActionExecutor:
             ok, reason = send_single_right_click(
                 hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
             )
-            if ok and auto_park and self._motion_seq == my_seq:
+            if ok and auto_park and self._auto_park_enabled and self._motion_seq == my_seq:
                 time.sleep(0.03)
                 if self._park_cursor_locked(hwnd, expected_pid=expected_pid, avoid_pt=(cx, cy)):
                     self._cursor_dirty_from_hover = False
@@ -363,7 +368,7 @@ class Win32ActionExecutor:
                 ok, reason = send_single_right_click(
                     hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
                 )
-                if ok and auto_park and self._motion_seq == my_seq and not self._closed:
+                if ok and auto_park and self._auto_park_enabled and self._motion_seq == my_seq and not self._closed:
                     time.sleep(0.03)
                     if self._motion_seq == my_seq and self._park_cursor_locked(
                         hwnd, expected_pid=expected_pid, avoid_pt=(cx, cy)
@@ -423,7 +428,7 @@ class Win32ActionExecutor:
             ok, reason = send_single_left_click(
                 hwnd, cx, cy, expected_pid=expected_pid, source_viewport=src_vp
             )
-            if ok and auto_park and self._motion_seq == my_seq and not self._closed:
+            if ok and auto_park and self._auto_park_enabled and self._motion_seq == my_seq and not self._closed:
                 time.sleep(0.03)
                 if self._motion_seq == my_seq and self._park_cursor_locked(
                     hwnd, expected_pid=expected_pid, avoid_pt=(cx, cy)

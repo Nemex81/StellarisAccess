@@ -14,6 +14,7 @@ from .stellaris_platform.action_executor import Win32ActionExecutor
 from .stellaris_platform.bookmark_store import JsonBookmarkStore
 from .stellaris_platform.galaxy_reader import GalaxyMemoryProvider
 from .stellaris_platform.localisation_loader import StellarisLocalisationResolver
+from .stellaris_platform.nvda_settings import bootstrap_settings_for_app, finalize_settings_for_app, open_settings_dialog_for_app, shutdown_settings_for_app
 from .stellaris_platform.nvda_speech import NvdaSpeechSink
 from .stellaris_platform.oldgui_reader import OldGuiMemoryProvider
 from .stellaris_platform.quick_navigator_dialog import show_quick_navigator
@@ -35,29 +36,22 @@ class AppModule(appModuleHandler.AppModule):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._pid, self._fg_hwnd, self._has_app_focus, self._terminated = int(getattr(self, "processID", 0) or 0), 0, False, False
-        self._sync_focus(); self._logger = RuntimeFileLogger()
+        self._sync_focus(); cur_settings = bootstrap_settings_for_app(self)
+        self._logger = RuntimeFileLogger(default_level=cur_settings.log_level, use_config_file=False)
         self._backend = Win32MemoryBackend(process_name="stellaris.exe", pid=self._pid)
         self._loc = StellarisLocalisationResolver(exe_path_getter=self._backend.get_exe_path)
         self._provider = OldGuiMemoryProvider(reader=self._backend, include_raw=False, skip_hidden_subtrees=True, localisation=self._loc)
-        self._speech = SpeechPipeline(sink=NvdaSpeechSink())
-        self._executor = Win32ActionExecutor(
-            pid_getter=lambda: self._backend.get_process_id() or self._pid, hwnd_getter=lambda: self._fg_hwnd,
-            viewport_getter=self._provider.last_viewport_size,
-            nvda_key_sender=(lambda key: _kb_handler.KeyboardInputGesture.fromName(key).send()) if _kb_handler else None,
-            async_mode=True, notify_fn=lambda fn, call_args: wx.CallAfter(fn, *call_args), on_action_done=self._on_async_action_done,
-        )
-        self._galaxy_provider = GalaxyMemoryProvider(reader=self._backend, localisation=self._loc)
-        self._bookmark_store = JsonBookmarkStore()
-        self._controller = AccessibilityController(
-            provider=self._provider, executor=self._executor, speech=self._speech,
-            on_log=lambda msg: log.info(f"StellarisAccess: {msg}"), logger=self._logger,
-            galaxy_provider=self._galaxy_provider, bookmark_store=self._bookmark_store,
-        )
-        self._timer, self._timer_window, self._timer_interval_ms, self._fast_streak = None, None, POLL_INTERVAL_MS, 0
-        self._init_timer()
+        self._speech_sink = NvdaSpeechSink(); self._speech = SpeechPipeline(sink=self._speech_sink)
+        self._executor = Win32ActionExecutor(pid_getter=lambda: self._backend.get_process_id() or self._pid, hwnd_getter=lambda: self._fg_hwnd, viewport_getter=self._provider.last_viewport_size, nvda_key_sender=(lambda key: _kb_handler.KeyboardInputGesture.fromName(key).send()) if _kb_handler else None, async_mode=True, notify_fn=lambda fn, call_args: wx.CallAfter(fn, *call_args), on_action_done=self._on_async_action_done)
+        self._galaxy_provider = GalaxyMemoryProvider(reader=self._backend, localisation=self._loc); self._bookmark_store = JsonBookmarkStore()
+        self._controller = AccessibilityController(provider=self._provider, executor=self._executor, speech=self._speech, on_log=lambda msg: log.info(f"StellarisAccess: {msg}"), logger=self._logger, galaxy_provider=self._galaxy_provider, bookmark_store=self._bookmark_store, settings=cur_settings, on_setting_changed=self._on_setting_changed)
+        self._timer, self._timer_window, self._timer_interval_ms, self._fast_streak = None, None, self._base_poll_interval_ms, 0
+        finalize_settings_for_app(self, cur_settings); self._init_timer()
         if self._has_app_focus: wx.CallAfter(self._safe_poll)
         self._logger.log_info("lifecycle", f"StellarisAccess {ADDON_VERSION} loaded for PID {self._pid} level={self._logger.level_name}")
         log.info(f"StellarisAccess {ADDON_VERSION} loaded for PID {self._pid}")
+    def _on_setting_changed(self, key: str, value: object) -> None:
+        if not self._terminated: self._settings_mgr.update_field(key, value)
     def _on_async_action_done(self, ok: bool, reason: str) -> None:
         if not self._terminated and self._controller is not None: self._controller.on_async_action_done(ok, reason)
     def _sync_focus(self) -> bool:
@@ -81,7 +75,7 @@ class AppModule(appModuleHandler.AppModule):
         if self._terminated: return
         if not wx.IsMainThread(): wx.CallAfter(self._start_timer, reset=reset); return
         if self._timer is None: self._init_timer()
-        if reset: self._timer_interval_ms, self._fast_streak = POLL_INTERVAL_MS, 0
+        if reset: self._timer_interval_ms, self._fast_streak = self._base_poll_interval_ms, 0
         if self._timer is not None and not self._timer.IsRunning(): self._timer.Start(self._timer_interval_ms)
     def _stop_timer(self) -> None:
         if not wx.IsMainThread(): wx.CallAfter(self._stop_timer); return
@@ -93,10 +87,10 @@ class AppModule(appModuleHandler.AppModule):
         except Exception:
             self._logger.log_error("poll", "poll error", exc_info=True); log.error("StellarisAccess: poll error", exc_info=True); return
         elapsed, new_iv = (time.perf_counter() - t0) * 1000.0, self._timer_interval_ms
-        if elapsed > 150.0: self._fast_streak, new_iv = 0, min(500, max(POLL_INTERVAL_MS, int(elapsed * 2.5)))
+        if elapsed > 150.0: self._fast_streak, new_iv = 0, min(500, max(self._base_poll_interval_ms, int(elapsed * 2.5)))
         elif elapsed < 90.0:
             self._fast_streak += 1
-            if self._fast_streak >= 5: new_iv = POLL_INTERVAL_MS
+            if self._fast_streak >= 5: new_iv = self._base_poll_interval_ms
         else: self._fast_streak = 0
         if self._timer is not None and new_iv != self._timer_interval_ms:
             self._timer_interval_ms = new_iv
@@ -115,7 +109,7 @@ class AppModule(appModuleHandler.AppModule):
     def event_appLoseFocus(self) -> None: self._has_app_focus = False; self._stop_timer()
     def event_mouseMove(self, obj, nextHandler, x: int = 0, y: int = 0) -> None: return
     def terminate(self) -> None:
-        self._terminated = True; self._stop_timer()
+        self._terminated = True; self._stop_timer(); shutdown_settings_for_app(self)
         if self._timer_window is not None and self._timer is not None:
             try: self._timer_window.Unbind(wx.EVT_TIMER, source=self._timer)
             except Exception: pass
@@ -242,5 +236,7 @@ class AppModule(appModuleHandler.AppModule):
     def script_reportStatus(self, g) -> None: self._speech.say(self._controller.get_status_text(), interrupt=True)
     @script(gesture="kb:NVDA+shift+d", description="Salva segnalazione diagnostica JSON")
     def script_saveDiag(self, g) -> None: self._controller.save_diagnostic_snapshot(DIAG_DIR)
+    @script(gestures=["kb:alt+shift+s", "kb:NVDA+alt+shift+s"], description="Apre finestra impostazioni StellarisAccess")
+    def script_openSettings(self, g) -> None: open_settings_dialog_for_app(self)
     @script(gesture="kb:NVDA+shift+e", description="Attiva o sospende StellarisAccess")
     def script_toggleAddon(self, g) -> None: self._controller.toggle_enabled()

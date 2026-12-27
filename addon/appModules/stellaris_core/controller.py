@@ -16,6 +16,7 @@ from .help_catalog import format_global_help_text
 from .models import ProbeSnapshot, ProviderStatus
 from .navigation import NavigationState
 from .reason_labels import translate_reason_it
+from .settings_model import AddonSettings, DEFAULT_SETTINGS
 from .speech_pipeline import SpeechPipeline
 from .speech_priority import SpeechPriority
 from .telemetry import TelemetryLogger, TelemetryRecorder
@@ -132,6 +133,8 @@ class AccessibilityController:
         logger: TelemetryLogger | None = None,
         galaxy_provider: GalaxyProvider | None = None,
         bookmark_store: BookmarkStore | None = None,
+        settings: AddonSettings | None = None,
+        on_setting_changed: Callable[[str, object], None] | None = None,
     ) -> None:
         self._provider = provider
         self._executor = executor
@@ -141,6 +144,8 @@ class AccessibilityController:
         self._telemetry = TelemetryRecorder(logger=logger)
         self._galaxy_provider = galaxy_provider
         self._bookmark_store = bookmark_store
+        self._settings: AddonSettings = settings if isinstance(settings, AddonSettings) else DEFAULT_SETTINGS
+        self._on_setting_changed = on_setting_changed
         self._nav = NavigationState()
         self._enabled = True
         self._last_snapshot: ProbeSnapshot | None = None
@@ -151,7 +156,7 @@ class AccessibilityController:
         self._pending_before_val: str = ""
         self._last_hud_speed: str = ""
         self._last_hud_msg_ids: set[str] = set()
-        self._feed_verbosity: FeedVerbosity = FeedVerbosity.STANDARD
+        self._feed_verbosity: FeedVerbosity = self._parse_verbosity(self._settings.feed_verbosity)
         self._feed_history: AnnouncementHistory = AnnouncementHistory(max_entries=100)
         self._feed_tracker: FeedDiffTracker = FeedDiffTracker()
         self._outliner_mode: bool = False
@@ -170,6 +175,39 @@ class AccessibilityController:
         self._system_bodies_mode: bool = False
         self._system_bodies_return_view: VirtualView | None = None
         self._system_bodies_system_name: str = ""
+
+    @staticmethod
+    def _parse_verbosity(value: str) -> FeedVerbosity:
+        try:
+            return FeedVerbosity(str(value or "standard").strip().lower())
+        except ValueError:
+            return FeedVerbosity.STANDARD
+
+    @property
+    def settings(self) -> AddonSettings:
+        return self._settings
+
+    def apply_settings(self, settings: AddonSettings, *, rebuild_view: bool = False) -> None:
+        """Apply updated AddonSettings live without dropping focus."""
+        if not isinstance(settings, AddonSettings):
+            return
+        self._settings = settings
+        self._feed_verbosity = self._parse_verbosity(settings.feed_verbosity)
+        if rebuild_view and self._last_snapshot is not None and self._last_snapshot.status == ProviderStatus.READY:
+            if not self._help_mode and not self._atlas_mode and not self._empire_menu_mode and not self._system_bodies_mode:
+                view = build_virtual_view(self._last_snapshot, prefer_outliner=self._outliner_mode)
+                if view is not None:
+                    self._nav.apply_view(view)
+            elif self._empire_menu_mode:
+                self._empire_menu_mode = False
+                self.toggle_empire_menu()
+            elif self._help_mode:
+                prev_mode = self._help_mode
+                self._help_mode = ""
+                if prev_mode == "global":
+                    self.toggle_global_help()
+                else:
+                    self.toggle_context_help()
 
     @property
     def feed_verbosity(self) -> FeedVerbosity:
@@ -223,7 +261,7 @@ class AccessibilityController:
         item = self._nav.current_item()
         if item is None:
             return f"{header}. Nessun controllo disponibile."
-        desc = item.describe(self._nav.current_index + 1, len(view.items))
+        desc = item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)
         return f"{header}. {desc}"
 
     def _announce_current_item(self, priority: SpeechPriority = SpeechPriority.NAVIGATION) -> bool:
@@ -236,7 +274,7 @@ class AccessibilityController:
                 dedup_key="no_item",
             )
         return self._speech.say(
-            item.describe(self._nav.current_index + 1, len(view.items)),
+            item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position),
             priority=priority,
         )
 
@@ -317,7 +355,8 @@ class AccessibilityController:
 
         view_changed, _item_changed = self._nav.apply_view(view)
         if view_changed:
-            self._safe_park_cursor(force=False)
+            if self._settings.auto_park_enabled:
+                self._safe_park_cursor(force=False)
             if view.view_id == "maingui":
                 self._last_hud_speed = self._extract_speed_label(view)
                 self._last_hud_msg_ids = {
@@ -626,6 +665,9 @@ class AccessibilityController:
             )
             return None
         label = "Debug completo" if new_level == "debug" else "Leggero standard"
+        self._settings = self._settings.with_field("log_level", new_level)
+        if self._on_setting_changed is not None:
+            self._on_setting_changed("log_level", new_level)
         self._speech.say(
             f"Log runtime: {label}.",
             priority=SpeechPriority.USER_ACTION,
@@ -768,7 +810,7 @@ class AccessibilityController:
             return
         self._telemetry.record_command("quick_nav_jump", view_id=view.view_id, item_id=item.item_id, item_label=item.label)
         self._speech.say(
-            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items))}" if item.section else item.describe(self._nav.current_index + 1, len(view.items)),
+            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}" if item.section else item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -783,11 +825,14 @@ class AccessibilityController:
             self._speech.say(self._announce_view_header(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         sec_part = f", sezione {item.section}" if item.section else ""
-        msg = f"{view.title}{sec_part}: {item.describe(self._nav.current_index + 1, len(view.items))}"
+        msg = f"{view.title}{sec_part}: {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}"
         self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def cycle_feed_verbosity(self) -> FeedVerbosity:
         self._feed_verbosity = self._feed_verbosity.next_profile()
+        self._settings = self._settings.with_field("feed_verbosity", self._feed_verbosity.value)
+        if self._on_setting_changed is not None:
+            self._on_setting_changed("feed_verbosity", self._feed_verbosity.value)
         self._telemetry.record_command("cycle_feed_verbosity", detail=self._feed_verbosity.value)
         self._speech.say(
             f"Profilo annunci automatici: {self._feed_verbosity.label_it}.",
@@ -811,7 +856,7 @@ class AccessibilityController:
             self._announce_unavailable()
             return
         self._speech.say(
-            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items))}",
+            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}",
             priority=SpeechPriority.NAVIGATION,
         )
 
@@ -822,7 +867,7 @@ class AccessibilityController:
             self._announce_unavailable()
             return
         self._speech.say(
-            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items))}",
+            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}",
             priority=SpeechPriority.NAVIGATION,
         )
 
@@ -1327,6 +1372,8 @@ class AccessibilityController:
 
     def park_cursor_if_on_edge(self) -> bool:
         """Silently park cursor if it sits inside the client edge-scroll band."""
+        if not self._settings.auto_park_enabled:
+            return False
         fn = getattr(self._executor, "park_if_on_edge", None)
         if not callable(fn):
             return False
@@ -1353,7 +1400,8 @@ class AccessibilityController:
                 text = (tt_reader() or "").strip()
             except Exception:
                 text = ""
-            self._safe_park_cursor(force=True, avoid_pt=avoid)
+            if self._settings.auto_park_enabled:
+                self._safe_park_cursor(force=True, avoid_pt=avoid)
             if text:
                 self._feed_history.record("tooltip", text, self._clock())
                 self._telemetry.record_command("read_tooltip", item_id=item.item_id if item else "", detail=f"len={len(text)}")
@@ -1388,7 +1436,7 @@ class AccessibilityController:
         ok, reason = hover_fn(
             item.target_point.x,
             item.target_point.y,
-            wait_s=0.55,
+            wait_s=self._settings.tooltip_wait_ms / 1000.0,
             on_ready=lambda h_ok, _r: _speak_tooltip() if h_ok else self._speech.say(
                 "Impossibile leggere il tooltip: finestra Stellaris non in primo piano.",
                 priority=SpeechPriority.USER_ACTION,

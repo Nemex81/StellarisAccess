@@ -42,37 +42,37 @@ class VirtualItem:
     scroll_container_point: ScreenPoint | None = None
     scroll_direction: int = 0
 
-    def describe(self, index: int, total: int) -> str:
-        """Format a concise, linear Italian NVDA announcement."""
-        pos = f"{index} di {total}" if total > 0 else "0 di 0"
+    def describe(self, index: int, total: int, *, include_position: bool = True) -> str:
+        """Format a concise, linear NVDA announcement."""
+        pos = f", {index} di {total}" if (include_position and total > 0) else (", 0 di 0" if include_position else "")
         label = (self.label or "").strip() or "Elemento"
         disabled_note = ", disabilitato" if not self.enabled else ""
         if self.clipped:
             disabled_note += ", fuori vista"
 
         if self.kind == VirtualItemKind.BUTTON:
-            return f"{label}, pulsante{disabled_note}, {pos}"
+            return f"{label}, pulsante{disabled_note}{pos}"
         if self.kind == VirtualItemKind.TAB:
-            return f"{label}, scheda{disabled_note}, {pos}"
+            return f"{label}, scheda{disabled_note}{pos}"
         if self.kind == VirtualItemKind.SPIN_OPTION:
             val = (self.value or "").strip() or "non disponibile"
             spin_disabled = not (self.prev_enabled or self.next_enabled)
             note = ", disabilitato" if (not self.enabled or spin_disabled) else ""
-            return f"{label}: {val}, selettore{note}, {pos}"
+            return f"{label}: {val}, selettore{note}{pos}"
         if self.kind == VirtualItemKind.CHECKBOX:
             state = "selezionata" if self.checked else "non selezionata"
-            return f"{label}, casella {state}{disabled_note}, {pos}"
+            return f"{label}, casella {state}{disabled_note}{pos}"
         if self.kind == VirtualItemKind.EDITBOX:
             val = (self.value or "").strip() or "vuoto"
             edit_note = ", in modifica" if self.focused else ""
-            return f"{label}: {val}, campo di testo{edit_note}{disabled_note}, {pos}"
+            return f"{label}: {val}, campo di testo{edit_note}{disabled_note}{pos}"
         if self.kind == VirtualItemKind.SLIDER:
             val = (self.value or "").strip() or "non disponibile"
-            return f"{label}: {val}, cursore{disabled_note}, {pos}"
+            return f"{label}: {val}, cursore{disabled_note}{pos}"
         val = (self.value or "").strip()
         if val:
-            return f"{label}: {val}, {pos}"
-        return f"{label}, {pos}"
+            return f"{label}: {val}{pos}"
+        return f"{label}{pos}"
 
 
 @dataclass(frozen=True)

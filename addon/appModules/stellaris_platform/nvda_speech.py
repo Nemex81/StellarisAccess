@@ -56,8 +56,28 @@ class NvdaSpeechSink:
     def __init__(self) -> None:
         self._last_braille_ts: float = 0.0
         self._last_braille_text: str = ""
+        self._earcons_enabled: bool = True
+        self._earcon_volume: int = 25
+        self._braille_enabled: bool = True
+
+    def configure(
+        self,
+        *,
+        earcons_enabled: bool | None = None,
+        earcon_volume: int | None = None,
+        braille_enabled: bool | None = None,
+    ) -> None:
+        """Update live earcon and braille output settings safely."""
+        if earcons_enabled is not None:
+            self._earcons_enabled = bool(earcons_enabled)
+        if earcon_volume is not None:
+            self._earcon_volume = max(5, min(self.MAX_EARCON_VOLUME, int(earcon_volume)))
+        if braille_enabled is not None:
+            self._braille_enabled = bool(braille_enabled)
 
     def _emit_braille(self, msg: str, interrupt: bool) -> None:
+        if not self._braille_enabled:
+            return
         if _nvda_braille is None:
             return
         handler = getattr(_nvda_braille, "handler", None)
@@ -110,9 +130,10 @@ class NvdaSpeechSink:
                 pass
 
     def tone(self, hz: float, duration_ms: int, volume: int = 28) -> None:
-        if _nvda_tones is None:
+        if not self._earcons_enabled or _nvda_tones is None:
             return
-        safe_vol = max(5, min(int(volume), self.MAX_EARCON_VOLUME))
+        scaled = round(int(volume) * self._earcon_volume / 25.0)
+        safe_vol = max(5, min(self.MAX_EARCON_VOLUME, int(scaled)))
         try:
             _nvda_tones.beep(float(hz), int(duration_ms), left=safe_vol, right=safe_vol)
         except Exception:
