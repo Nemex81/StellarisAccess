@@ -36,8 +36,10 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
             ("Alt Shift N o NVDA Shift N", "Apre il Navigatore Rapido ricercabile sulle voci della schermata attiva."),
             ("NVDA Tab", "Annuncia dove sono: finestra, sezione, controllo e posizione corrente."),
             ("Numpad 5", "Rilegge il controllo attualmente selezionato."),
-            ("NVDA D, Alt Shift D o Numpad asterisco", "Smart Hover: legge il tooltip nativo completo del controllo selezionato."),
-            ("Alt Shift P o NVDA Alt P", "Sposta il cursore del mouse fuori dall'area attiva e chiude eventuali tooltip aperti."),
+            ("NVDA D, Alt Shift D o Numpad asterisco", "Legge il suggerimento nativo (tooltip) completo del controllo selezionato."),
+            ("Alt Shift P o NVDA Alt P", "Sposta il cursore del mouse fuori dall'area attiva e chiude eventuali suggerimenti aperti."),
+            ("Tasto Menu Contestuale o Shift F10", "Esegue un clic destro sul controllo corrente (chiude avvisi, annulla code di costruzione o apre il menu contestuale)."),
+            ("Alt Pagina Su e Alt Pagina Giù", "Scorre manualmente verso l'alto o verso il basso l'elenco attivo."),
             ("Numpad diviso", "Legge il riepilogo della finestra attiva."),
             ("Numpad punto", "Silenzio vocale immediato."),
         ),
@@ -65,7 +67,7 @@ _GLOBAL_CATEGORIES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
             ("Control Numpad da 1 a 9", "Apre direttamente nell'Atlante il sistema salvato nello slot segnalibro."),
             ("Alt M o NVDA Shift M", "Apre o chiude il Mercato Interno (acquisti, vendite e scambi mensili automatici)."),
             ("Alt I o NVDA Shift I", "Legge il Bilancio Imperiale raggruppato evidenziando subito eventuali risorse in deficit."),
-            ("Alt F o NVDA Shift F", "Apre o chiude la Ricerca Rapida Sistemi (gotobox)."),
+            ("Alt F o NVDA Shift F", "Apre o chiude la Ricerca Rapida Sistemi."),
             ("Alt K o NVDA Shift K", "Apre o chiude la finestra Ricerca Scientifica (Fisica, Sociologia, Ingegneria)."),
             ("Alt Q o NVDA Shift Q", "Legge stato e coda ordini della flotta o nave selezionata."),
             ("Alt V o NVDA Shift V", "Apre o chiude il Gestore Flotte (capacità navale, modelli, rinforzi e potenziamenti)."),
@@ -110,8 +112,8 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         "Impostazioni",
         (
             ("Tab e Shift Tab", "Passa tra le cinque schede e le sezioni delle impostazioni."),
-            ("Sinistra e Destra", "Regola selettori e cursori di uno step."),
-            ("Pagina Su e Pagina Giù o Shift Sinistra e Destra", "Regola i cursori di 5 step alla volta."),
+            ("Sinistra e Destra", "Regola selettori e cursori di un passo."),
+            ("Pagina Su e Pagina Giù o Shift Sinistra e Destra", "Regola i cursori e i selettori di 5 passi alla volta."),
             ("Invio o Spazio", "Cambia scheda, attiva o disattiva caselle, oppure entra in un campo di testo."),
             ("Escape", "Chiude le Impostazioni senza salvare e torna al menu principale."),
         ),
@@ -202,7 +204,7 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Alt U o NVDA Shift U", "Apre o chiude il Menu Rapido Impero e Diplomazia (12 schermate laterali)."),
             ("Alt J o NVDA Shift J", "Apre o chiude Governo e Consiglio (agende, editti, politiche e fazioni)."),
             ("Alt W o NVDA Shift W", "Legge contatti diplomatici conosciuti, confini chiusi e guerre attive."),
-            ("Control Shift Invio", "Esegue clic destro al centro della mappa per impartire ordini al sistema centrato."),
+            ("Alt Shift Invio (o Control Shift Invio)", "Apre il Menu Ordini sul singolo corpo celeste selezionato oppure al centro della mappa."),
             ("Alt T o NVDA Shift T", "Legge data corrente, pausa e velocità."),
             ("Alt R o NVDA Shift R", "Legge tutte le risorse con i saldi mensili."),
             ("Alt A o NVDA Shift A", "Legge avvisi e notifiche attive."),
@@ -269,14 +271,6 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Alt Shift Invio (o Control Shift Invio)", "Apre il Menu Ordini sul singolo corpo celeste selezionato (in vista Corpi Celesti) oppure al centro della mappa."),
             ("Su e Giù", "Scorri stato, ordini, integrità e azioni della flotta."),
             ("Escape", "Chiude la scheda flotta e ritorna alla riga precedente dell'Outliner."),
-        ),
-    ),
-    "context_orders": (
-        "Menu Ordini",
-        (
-            ("Su e Giù", "Scorri gli ordini disponibili per il bersaglio centrato (esempio: Vai Qui, Ispeziona Sistema)."),
-            ("Invio", "Impartisce l'ordine selezionato alla flotta corrente."),
-            ("Escape", "Chiude il Menu Ordini senza impartire comandi."),
         ),
     ),
     "event_window": (
@@ -432,7 +426,7 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         "Diplomazia e Spionaggio",
         (
             ("Invio sulle schede", "Passa tra Diplomazia (Z) e Spionaggio (X)."),
-            ("Alt W o Numpad diviso", "Legge riepilogo relazioni e intelligence."),
+            ("Alt W o Numpad diviso", "Legge riepilogo relazioni e spionaggio."),
             ("Escape", "Chiude Diplomazia."),
         ),
     ),
@@ -519,7 +513,7 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         ),
     ),
     "assign_leader_view": (
-        "Assegna Leader",
+        "Assegnazione Leader",
         (
             ("Su e Giù", "Scorri i leader disponibili per l'incarico selezionato."),
             ("Invio", "Assegna il leader scelto."),
@@ -527,7 +521,7 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         ),
     ),
     "select_leader_view": (
-        "Seleziona Leader",
+        "Selezione Leader",
         (
             ("Su e Giù", "Scorri i leader candidati."),
             ("Invio", "Conferma la scelta del leader."),
@@ -603,6 +597,70 @@ _CONTEXT_HINTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Su e Giù o Numpad 8 e 2", "Scorri le azioni disponibili per la flotta o nave sul bersaglio scelto."),
             ("Invio", "Conferma ed esegue l'ordine selezionato."),
             ("Escape", "Chiude il Menu Ordini senza annullare la selezione della flotta."),
+        ),
+    ),
+    "outliner_options": (
+        "Opzioni Outliner",
+        (
+            ("Su e Giù", "Scorri categorie, caselle di visibilità e pulsanti sposta su o giù."),
+            ("Invio", "Attiva o disattiva la categoria oppure modifica l'ordine."),
+            ("Escape", "Chiude Opzioni Outliner."),
+        ),
+    ),
+    "anomaly_view": (
+        "Anomalia",
+        (
+            ("Su e Giù", "Scorri livello, difficoltà, scienziato e opzioni di ricerca."),
+            ("Invio", "Avvia ricerca, assegna scienziato o lascia l'anomalia."),
+            ("Escape", "Chiude la schermata anomalia."),
+        ),
+    ),
+    "archaeology_view": (
+        "Sito Archeologico",
+        (
+            ("Tab e Shift Tab", "Salta tra storia, capitoli, opzioni scavo e azioni."),
+            ("Invio", "Sceglie l'opzione di scavo o assegna uno scienziato."),
+            ("Escape", "Chiude il sito archeologico."),
+        ),
+    ),
+    "astral_rift_view": (
+        "Fenditura Astrale",
+        (
+            ("Tab e Shift Tab", "Salta tra storia, fasi, opzioni e azioni."),
+            ("Invio", "Sceglie l'opzione o avanza alla fase successiva."),
+            ("Escape", "Chiude la fenditura astrale."),
+        ),
+    ),
+    "manual_resettlement_view": (
+        "Reinsediamento Manuale",
+        (
+            ("Tab e Shift Tab", "Passa tra menu a tendina pianeti, elenco popolazione e azioni."),
+            ("Invio", "Apre un menu a tendina pianeta o sposta l'unità selezionata."),
+            ("Escape", "Chiude il reinsediamento."),
+        ),
+    ),
+    "trade_view": (
+        "Scambio Diplomatico",
+        (
+            ("Tab e Shift Tab", "Salta tra offerte, richieste, saldo scambio e conferma."),
+            ("Su e Giù", "Scorri risorse, trattati e pulsanti aumenta o riduci."),
+            ("Escape", "Chiude senza inviare lo scambio."),
+        ),
+    ),
+    "category_policies_view": (
+        "Politiche",
+        (
+            ("Su e Giù", "Scorri le opzioni disponibili per la politica selezionata."),
+            ("Invio", "Applica l'opzione scelta."),
+            ("Escape", "Chiude il pannello politiche."),
+        ),
+    ),
+    "megastructure_view": (
+        "Megastruttura",
+        (
+            ("Tab e Shift Tab", "Salta tra stato, moduli, cantiere e azioni."),
+            ("Invio", "Potenzia, gestisce i moduli o apre il catalogo."),
+            ("Escape", "Chiude la scheda megastruttura."),
         ),
     ),
     "system_bodies": (

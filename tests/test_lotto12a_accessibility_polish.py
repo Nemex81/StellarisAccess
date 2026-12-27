@@ -153,7 +153,7 @@ class TestLotto12AAccessibilityPolish(unittest.TestCase):
         self.assertEqual(resolve_widget_label(_w("close_button", WidgetKind.BUTTON, "")), "Chiudi")
         self.assertEqual(
             resolve_widget_label(_w("btn_2", WidgetKind.BUTTON, "", sprite_name="GFX_button_zoom_fleet")),
-            "Zoom fleet",
+            "Centra flotta",
         )
         # Generic sprite MUST be ignored -> final fallback "Pulsante N"
         self.assertEqual(
@@ -184,13 +184,13 @@ class TestLotto12AAccessibilityPolish(unittest.TestCase):
         view = build_virtual_view(_snap(win))
         assert view is not None
         self.assertEqual(view.view_id, "savegame_view")
-        self.assertEqual(view.sections, ("Campi di Testo", "Controlli e Azioni", "Informazioni"))
+        self.assertEqual(view.sections, ("Campi di Testo", "Salvataggio ed Elenco", "Informazioni Salvataggio", "Azioni"))
         labels = [i.label for i in view.items]
         self.assertIn("Nome Salvataggio", labels)
         self.assertIn("Salvataggio Cloud", labels)
-        self.assertIn("Refresh", labels)
-        self.assertIn("Chiudi", labels)
-        self.assertIn("generic:action:close", [i.item_id for i in view.items])
+        self.assertIn("Aggiorna", labels)
+        self.assertIn("Chiudi Salva Partita", labels)
+        self.assertIn("savegame_view:action:close", [i.item_id for i in view.items])
         self.assertNotIn("background", labels)
 
         # Smart Escape clicks close_button

@@ -172,7 +172,7 @@ class TestLotto12BWindowsAndScroll(unittest.TestCase):
         )
         dview = build_virtual_view(_snap(dyn))
         assert dview is not None
-        self.assertEqual(dview.title, "Custom popup")
+        self.assertEqual(dview.title, "Finestra di Gioco")
 
     def test_clipped_item_auto_scrolls_and_never_misclicks(self) -> None:
         sp = ScreenPoint(1150, 350)

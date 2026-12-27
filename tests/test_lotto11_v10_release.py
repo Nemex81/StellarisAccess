@@ -506,7 +506,7 @@ class TestLotto11V10Release(unittest.TestCase):
             loc.resolve_alert("GFX_alert_physics_research"),
             "Ricerca Fisica: Tecnologie Fisiche pronte allo sviluppo.",
         )
-        self.assertEqual(loc.resolve_alert("GFX_alert_unknown_custom"), "Unknown custom")
+        self.assertEqual(loc.resolve_alert("GFX_alert_unknown_custom"), "Avviso attivo")
         self.assertEqual(
             loc.resolve_message_key("game_start.74.title"),
             "Seleziona un focus. Attualmente non ha costi.",

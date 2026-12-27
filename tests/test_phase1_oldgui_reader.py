@@ -158,7 +158,7 @@ class TestOldGuiReaderPhase1(unittest.TestCase):
         cleaned = clean_stellaris_text(raw)
         self.assertEqual(
             cleaned,
-            "Costo: 100 Crediti energetici e 50 Leghe (bonus custom token)",
+            "Costo: 100 Crediti energetici e 50 Leghe (bonus)",
         )
 
     def test_csprite_type_size_and_non_transparent_pairing(self) -> None:

@@ -3,6 +3,35 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.6.0] — 2026-12-27 (Copertura Totale Finestre, Widget Clausewitz e Localizzazione Italiana)
+
+### Aggiunto
+- **Localizzazione italiana completa e scoperta dinamica Steam**:
+  - `Win32MemoryBackend.get_exe_path()` (sola lettura) e scoperta dinamica in `localisation_loader.py` via percorso eseguibile, registro Steam, `libraryfolders.vdf` e `dlc_load.json` (`34.898` voci italiane caricate in `~0,7s` anche su installazioni non in `C:`, come `E:\SteamLibrary\...`).
+  - Nuovo modulo AST-pure `reason_labels.py` per tradurre tutti i `ProviderStatus` e i codici tecnici `reason` in italiano naturale.
+  - Estensione di `text_cleaner.py` (nuovi token icona `£...£` di Stellaris `4.6.2`) e di `widget_labels.py` (etichette italiane per checkbox filtro `galaxy_view`, bottoni icona di Consiglio/Leader/Tradizioni/Specie, azioni flotta e `leader_pool_close`, eliminando ogni fuoriuscita di inglese grezzo nei fallback).
+- **Nuovi comandi da tastiera** (`stellaris.py` mantenuto `<= 250` righe, `controller.py < 1420` righe tramite nuovo `interaction_flow.py`):
+  - **Clic destro sul controllo corrente** (`Tasto Menu Contestuale` / `Shift+F10`): utile per chiudere avvisi, annullare code di costruzione o aprire menu contestuali.
+  - **Scorrimento manuale elenchi** (`Alt+PagSu` / `Alt+PagGiù`).
+  - **Passo rapido (`5` voci) su `SPIN_OPTION`** (`PagSu`/`PagGiù` o `Shift+Sinistra/Destra`).
+- **Copertura estesa di finestre, dialoghi e widget Clausewitz**:
+  - Supporto `dropDownBoxType.expanded_window` (`+0x2F0`), `CIcon` mirato (`+0x40`/`+0x188`/`+0x18`), `CGridBox` (`gui_object_offset = 0x00`), `scrollbarType` generici, rilevamento `outliner_options` in Z-order e cablaggio dei 9 offset dimenticati + nuovi slot live `CInGameIdler`.
+  - Supporto `CEditBox`/`CCheckBox`/`AgreeAll`/`OptionA-C`/`RandomizeButton` in `_read_popup_dialog_window` e `popup_dialog_view.py` (sblocco `rename_dialog` e `text_input_popup_window`).
+  - Supporto alle 14 varianti di eventi diplomatici, enclavi, leader e crisi in `event_view.py` (`option_button`/`option_list`/`heading`/`alien_message`/`hire_leader_button`).
+  - Nuovo `generic_view_builder.py` (raggruppamento per riga/contenitore, `SPIN_OPTION`/`SLIDER` accoppiati, chiusura smart universale, propagazione `clipped`) applicato al fallback generico e alle 21+ viste condivise (`government`, `diplomacy`, `federation_war`, `leaders_traditions`).
+  - Completamento delle viste core (`planet_view` edifici/ostacoli/coda interagibile/checkbox, `fleet_view` barra ordini/automazione/navi, `market_view` Mercato Schiavi, `settings_view` checkbox/righe messaggi/fix falsi slider, `technology_view` tooltip in ricercate, `ingame_hud_view` `main_bottom.gui`, `discoveries_view` fallback IT puliti).
+  - 5 nuovi moduli dedicati AST-pure (`exploration_views.py`, `ship_designer_view.py`, `resettlement_economy_views.py`, `politics_extra_views.py`, `megastructure_system_views.py`) e aggiornamento completo di `help_catalog.py`.
+
+### Corretto
+- Crash `AttributeError` (`VirtualItemKind.SPINNER` -> `VirtualItemKind.SPIN_OPTION`) in `empire_creation_view.py`.
+- `advisor_window` in stato di sola icona flottante non oscura più `maingui` né le viste di gestione; corrette priorità tier per `tutorial_mission_window`, `musicplayer` e `main_bottom`.
+- Calcolo `clipped` in `oldgui_reader.py` corretto in coordinate GUI logiche e propagato in tutte le viste; `Escape` in modifica testo (`EDITBOX`) esce dall'editing senza chiudere l'intera finestra.
+- Scaling sidebar sinistra in `overlay_flow.py` corretto su `scale_x`/`scale_y` (verificato dal vivo su `1536x864`); invalidazione `_sidebar_cache` per viewport e scala; rimosso mismatch `logical`/`viewport` in `context_orders`, `discoveries_view` e `read_system_map_bodies`.
+
+### Verificato
+- Suite automatica `unittest`: `158/158` test verdi (`AST-purity`, `UTF-8 senza BOM + CRLF`, `stellaris.py <= 250`, `controller.py < 1500`, import NVDA simulato).
+- Collaudo live sicuro su Stellaris `4.6.2 (9281)` aperto a `1536x864` (in pausa): `34.898` voci italiane caricate, polling `maingui` `avg=59.07 ms`, apertura/lettura/chiusura verificata su `technology_view`, `council_view`, `traditions_view`, `leaders_view`, `species_view`, `empire_view`, `expansion_planner_view`, `fleet_manager_view`, `galaxy_view`, `discoveries_view`, `claims_view`, `market_view`.
+
 ## [1.5.2] — 2026-12-26 (Hotfix Chiusura Escape di Menu Ordini)
 
 ### Corretto

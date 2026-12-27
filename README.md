@@ -1,8 +1,12 @@
-# StellarisAccess v1.5.2 (Hotfix Chiusura Escape Menu Ordini + Clic Destro Ordini + Corpi Celesti)
+# StellarisAccess v1.6.0 (Copertura Totale Finestre, Widget Clausewitz e Localizzazione Italiana)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
 
-## Copertura v1.5.2
+## Copertura v1.6.0
+
+- **Localizzazione italiana completa e scoperta dinamica Steam**: `localisation_loader.py` rileva automaticamente la libreria Steam e la mod italiana da eseguibile/registro/`libraryfolders.vdf`/`dlc_load.json` (`34.898` voci in `~0,7s` anche fuori da `C:`), nuovo `reason_labels.py` per tutti i codici di stato/errore, estensione `text_cleaner.py` e `widget_labels.py` (zero inglese grezzo nei fallback).
+- **Copertura estesa finestre, dialoghi e widget**: `dropDownBoxType.expanded_window`, `CIcon` mirato, `CGridBox (gui_object_offset=0x00)`, `scrollbarType` generici, `outliner_options` in Z-order, popup modali con `CEditBox`/`CCheckBox`/`AgreeAll`/`OptionA-C` (`rename_dialog`, `text_input_popup_window`), 14 varianti di eventi diplomatici/enclavi/leader/crisi, `generic_view_builder.py` raggruppato per riga su fallback generico e 21+ viste condivise, completamento `planet_view`/`fleet_view`/`market_view`/`settings_view`/`technology_view`/`ingame_hud_view`, e 5 nuovi moduli dedicati (`exploration_views.py`, `ship_designer_view.py`, `resettlement_economy_views.py`, `politics_extra_views.py`, `megastructure_system_views.py`).
+- **Nuovi comandi tastiera**: clic destro sul controllo corrente (`Menu Contestuale` / `Shift+F10`), scorrimento manuale elenco (`Alt+PagSu` / `Alt+PagGiù`), passo rapido `5` su `SPIN_OPTION`, uscita sicura con `Escape` dalla modifica testo (`EDITBOX`).
 
 - Menu Principale, Impostazioni con regolazione cursori e selettori, Carica Partita, **Menu di Pausa** e **finestre modali di conferma** (`popup_dialog_view.py` con `Annulla` sicuro e supporto `Escape`).
 - **Nuova Partita / Dettagli Partita e Galassia** con righe accoppiate (`Difficolta'`, `Dimensione Galassia`, `Densita' Iperlinee`, `Imperi IA`, `IA Avanzate`, `Imperi Caduti`, caselle `Ironman` e `Casuale`, 9 forme galassia, `Scorri Impostazioni Su/Giu'`).
@@ -21,11 +25,11 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 
 ## Architettura
 
-- `addon/appModules/stellaris.py`: router NVDA sottile (`247` righe, limite `<= 250`).
+- `addon/appModules/stellaris.py`: router NVDA sottile (`246` righe, limite `<= 250`).
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.0.3`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.6.0`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer
@@ -41,7 +45,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.5.2`: **146/146 test superati**.
+Stato verificato su `v1.6.0`: **158/158 test superati**.
 
 ## Autori
 

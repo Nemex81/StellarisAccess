@@ -709,7 +709,7 @@ class TestAtlasRoutingViewsAndController(unittest.TestCase):
         )
         self.assertEqual(loc.resolve("sc_g"), "Stella di Classe G")
         self.assertEqual(loc.resolve("NAME_New_Earth"), "New Earth")
-        self.assertEqual(loc.resolve("pc_relic_world"), "relic world")
+        self.assertEqual(loc.resolve("pc_relic_world"), "Mondo reliquia")
 
     def test_procedural_loc_string_recursive_decoding(self) -> None:
         schema = load_oldgui_schema()

@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>StellarisAccess 1.5.2</title>
+<title>StellarisAccess 1.6.0</title>
 </head>
 <body>
-<h1>StellarisAccess 1.5.2</h1>
+<h1>StellarisAccess 1.6.0</h1>
 <p>NVDA add-on making Paradox Interactive's Stellaris (4.6.2 Corona Borealis, checksum 9281, Steam build 27144646) accessible via keyboard and Numpad through strictly external read-only inspection (no OCR, no game file changes).</p>
 
 <h2>Requirements</h2>
@@ -18,7 +18,7 @@
 
 <h2>Installation</h2>
 <ul>
-<li>Open stellaris-1.5.2.nvda-addon with NVDA and confirm installation.</li>
+<li>Open stellaris-1.6.0.nvda-addon with NVDA and confirm installation.</li>
 <li>Restart NVDA.</li>
 <li>Launch Stellaris: the add-on activates automatically.</li>
 </ul>
@@ -42,8 +42,11 @@
 <li>Numpad 5: reread current item. Numpad Slash: read active window summary. Numpad Dot: immediate silence.</li>
 </ul>
 
-<h2>Key v1.5.2 Features</h2>
+<h2>Key v1.6.0 Features</h2>
 <ul>
+<li>Dynamic Steam &amp; Localization Discovery: resolves Steam libraries dynamically via executable path, registry, libraryfolders.vdf, and dlc_load.json (34,898 Italian entries loaded in ~0.7s). Full Italian translation for status codes, technical error reasons, widget labels, and inline icons.</li>
+<li>Full Window, Dialog, and Widget Coverage: supports dropdown expanded menus, selective CIcon reading, CGridBox (gui_object_offset=0x00), generic scrollbars, Z-order outliner options, text-input/rename modal popups, 14 diplomatic/enclave/leader/crisis event variants, row-grouped shared/generic views, and 5 new dedicated view modules covering exploration, ship/creature designers, resettlement/sectors/synaptic lathe, extra politics/modding/trade, and megastructures/system UI.</li>
+<li>Enhanced Keyboard Interaction: Applications/Shift+F10 right-click on current control, Alt+PageUp/PageDown manual list scrolling, 5-step coarse adjustments on SPIN_OPTION, safe Escape exit from EDITBOX editing, non-blocking idle advisor_window, and fixed logical clipping coordinates.</li>
 <li>New Game / Galaxy Details: paired interactive spinners (Difficulty, Galaxy Size, Hyperlane Density, AI Empires, Advanced AI, Fallen Empires), labeled checkboxes (Ironman and Random), 9 Galaxy Shapes with selected state, and scroll list buttons.</li>
 <li>Custom Empire Creation: categories menu and single-section editors with CEditBox text fields, validation summary on Numpad Slash, Save and Apply/Close actions.</li>
 <li>Modal Confirmation Popups: automatic Z-order detection across menus and in-game screens, Cancel listed first, Escape declines safely.</li>
