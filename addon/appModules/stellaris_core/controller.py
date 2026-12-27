@@ -8,12 +8,14 @@ from typing import Callable, Protocol
 
 from . import atlas_flow as _atlas_flow
 from . import hud_readout_flow as _hud_readout_flow
+from . import interaction_flow as _interaction_flow
 from . import overlay_flow as _overlay_flow
 from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity
 from .galaxy_atlas import GalaxySnapshot
 from .help_catalog import format_global_help_text
 from .models import ProbeSnapshot, ProviderStatus
 from .navigation import NavigationState
+from .reason_labels import translate_reason_it
 from .speech_pipeline import SpeechPipeline
 from .speech_priority import SpeechPriority
 from .telemetry import TelemetryLogger, TelemetryRecorder
@@ -682,7 +684,7 @@ class AccessibilityController:
         self._pending_before_val = ""
         self._log(f"async_done kind={kind or 'unknown'} ok={ok} reason={reason}")
         if not ok:
-            self._speech.say(f"Azione non eseguita: {reason}.", priority=SpeechPriority.USER_ACTION)
+            self._speech.say(f"Azione non eseguita: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION)
             return
         self.poll_once()
         after_view_id = self._nav.current_view.view_id if self._nav.current_view is not None else ""
@@ -849,7 +851,7 @@ class AccessibilityController:
             ok, reason = self._executor.click_client(pt.x, pt.y)
         if not ok:
             self._speech.say(
-                f"Azione non eseguita: {reason}.",
+                f"Azione non eseguita: {translate_reason_it(reason) or 'operazione non riuscita'}.",
                 priority=SpeechPriority.USER_ACTION,
             )
             return
@@ -890,7 +892,7 @@ class AccessibilityController:
             self._adjust_adjustable(-1, steps=5)
             return
         if item.kind == VirtualItemKind.SPIN_OPTION:
-            self._adjust_adjustable(-1, steps=1)
+            self._adjust_adjustable(-1, steps=5)
             return
         moved, wrapped = self._nav.move(-5)
         if moved is not None:
@@ -907,7 +909,7 @@ class AccessibilityController:
             self._adjust_adjustable(1, steps=5)
             return
         if item.kind == VirtualItemKind.SPIN_OPTION:
-            self._adjust_adjustable(1, steps=1)
+            self._adjust_adjustable(1, steps=5)
             return
         moved, wrapped = self._nav.move(5)
         if moved is not None:
@@ -981,7 +983,7 @@ class AccessibilityController:
             )
             if not ok:
                 self._speech.say(
-                    f"Cambio scheda non riuscito: {reason}.",
+                    f"Cambio scheda non riuscito: {translate_reason_it(reason) or 'operazione non riuscita'}.",
                     priority=SpeechPriority.USER_ACTION,
                 )
                 return
@@ -990,6 +992,9 @@ class AccessibilityController:
                 self.poll_once()
             return
         if item.target_point is None:
+            if item.kind == VirtualItemKind.TEXT:
+                self._announce_current_item(SpeechPriority.USER_ACTION)
+                return
             self._log(f"activate skip no_target: item={item.item_id} label={item.label!r}")
             self._speech.say(
                 f"Coordinate non disponibili per {item.label}.",
@@ -1033,7 +1038,7 @@ class AccessibilityController:
         )
         if not ok:
             self._speech.say(
-                f"Attivazione rifiutata: {reason}.",
+                f"Attivazione rifiutata: {translate_reason_it(reason) or 'operazione non riuscita'}.",
                 priority=SpeechPriority.USER_ACTION,
             )
             return
@@ -1051,6 +1056,12 @@ class AccessibilityController:
                 self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
                 return
         self._emit_post_action_feedback("activate", item.item_id, item.value)
+
+    def right_click_current(self) -> None:
+        _interaction_flow.right_click_current(self)
+
+    def scroll_current_list(self, direction: int, *, notches: int = 4) -> None:
+        _interaction_flow.scroll_current_list(self, direction, notches=notches)
 
     def go_back(self) -> bool:
         if self._help_mode:
@@ -1089,8 +1100,8 @@ class AccessibilityController:
             return True
         if view.view_id == "context_orders":
             vp = self._last_snapshot.viewport if self._last_snapshot is not None else None
-            vp_w = int(vp.logical_width or vp.viewport_width) if vp is not None else 1280
-            vp_h = int(vp.logical_height or vp.viewport_height) if vp is not None else 720
+            vp_w = int(vp.viewport_width or vp.logical_width) if vp is not None else 1280
+            vp_h = int(vp.viewport_height or vp.logical_height) if vp is not None else 720
             if vp_w <= 0:
                 vp_w = 1280
             if vp_h <= 0:
@@ -1112,7 +1123,7 @@ class AccessibilityController:
             )
             if not ok:
                 self._speech.say(
-                    f"Impossibile chiudere Menu Ordini: {reason}.",
+                    f"Impossibile chiudere Menu Ordini: {translate_reason_it(reason) or 'operazione non riuscita'}.",
                     priority=SpeechPriority.USER_ACTION,
                 )
                 return True
@@ -1160,120 +1171,51 @@ class AccessibilityController:
             "ship_designer_view": ("generic:action:close",),
             "discoveries_view": ("discoveries:action:close",),
         }
+        if self.is_editing_text():
+            vp = self._last_snapshot.viewport if self._last_snapshot is not None else None
+            vp_w = int(vp.viewport_width) if vp is not None and vp.viewport_width > 0 else 1280
+            vp_h = int(vp.viewport_height) if vp is not None and vp.viewport_height > 0 else 720
+            bx, by = max(8, min(vp_w - 8, 8)), max(8, min(vp_h - 8, vp_h - 8))
+            self._executor.click_client(bx, by)
+            self._speech.say("Fine modifica testo.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            self._telemetry.record_command("exit_editbox", view_id=view.view_id)
+            return True
+        def _click_close(target_item, err_prefix: str) -> bool:
+            ok, reason = self._executor.click_client(target_item.target_point.x, target_item.target_point.y)
+            self._telemetry.record_command("go_back", view_id=view.view_id, item_id=target_item.item_id, detail=f"ok={ok} reason={reason}")
+            if not ok:
+                self._speech.say(f"{err_prefix}: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION)
+                return True
+            if reason == "dispatched_async":
+                self._pending_action_kind, self._pending_item_id, self._pending_before_val = "go_back", target_item.item_id, ""
+                return True
+            self.poll_once()
+            return True
         if view.view_id in _smart_close_map:
             for target_id in _smart_close_map[view.view_id]:
                 cbtn = next((i for i in view.items if i.item_id == target_id and i.enabled and i.target_point is not None), None)
-                if cbtn is not None and cbtn.target_point is not None:
-                    ok, reason = self._executor.click_client(cbtn.target_point.x, cbtn.target_point.y)
-                    self._telemetry.record_command("go_back", view_id=view.view_id, item_id=cbtn.item_id, detail=f"ok={ok} reason={reason}")
-                    if not ok:
-                        self._speech.say(f"Impossibile chiudere {view.title}: {reason}.", priority=SpeechPriority.USER_ACTION)
-                        return True
-                    if reason == "dispatched_async":
-                        self._pending_action_kind = "go_back"
-                        self._pending_item_id = cbtn.item_id
-                        self._pending_before_val = ""
-                        return True
-                    self.poll_once()
-                    return True
-        if view.view_id == "monthly_trade_view":
-            btn = next((i for i in view.items if i.item_id == "monthly_trade:cancel" and i.enabled and i.target_point is not None), None)
-            if btn is not None and btn.target_point is not None:
-                ok, reason = self._executor.click_client(btn.target_point.x, btn.target_point.y)
-                self._telemetry.record_command("go_back", view_id="monthly_trade_view", item_id=btn.item_id, detail=f"ok={ok} reason={reason}")
-                if not ok:
-                    self._speech.say(f"Impossibile annullare scambio mensile: {reason}.", priority=SpeechPriority.USER_ACTION)
-                    return True
-                if reason == "dispatched_async":
-                    self._pending_action_kind = "go_back"
-                    self._pending_item_id = btn.item_id
-                    self._pending_before_val = ""
-                    return True
-                self.poll_once()
-                return True
-        if view.view_id == "market_view":
-            btn = next((i for i in view.items if i.item_id == "market:close" and i.enabled and i.target_point is not None), None)
-            if btn is not None and btn.target_point is not None:
-                ok, reason = self._executor.click_client(btn.target_point.x, btn.target_point.y)
-                self._telemetry.record_command("go_back", view_id="market_view", item_id=btn.item_id, detail=f"ok={ok} reason={reason}")
-                if not ok:
-                    self._speech.say(f"Impossibile chiudere il mercato: {reason}.", priority=SpeechPriority.USER_ACTION)
-                    return True
-                if reason == "dispatched_async":
-                    self._pending_action_kind = "go_back"
-                    self._pending_item_id = btn.item_id
-                    self._pending_before_val = ""
-                    return True
-                self.poll_once()
-                return True
-        if view.view_id == "planet_view":
-            p_close = next((i for i in view.items if i.item_id == "planet:sidebar:close" and i.enabled and i.target_point is not None), None)
-            if p_close is None:
-                p_close = next((i for i in view.items if i.item_id == "planet:action:close" and i.enabled and i.target_point is not None), None)
-            if p_close is not None and p_close.target_point is not None:
-                ok, reason = self._executor.click_client(p_close.target_point.x, p_close.target_point.y)
-                self._telemetry.record_command("go_back", view_id="planet_view", item_id=p_close.item_id, detail=f"ok={ok} reason={reason}")
-                if not ok:
-                    self._speech.say(f"Impossibile chiudere la schermata pianeta: {reason}.", priority=SpeechPriority.USER_ACTION)
-                    return True
-                if reason == "dispatched_async":
-                    self._pending_action_kind = "go_back"
-                    self._pending_item_id = p_close.item_id
-                    self._pending_before_val = ""
-                    return True
-                self.poll_once()
-                return True
-        if view.view_id == "technology_view":
-            sub_close = next(
-                (
-                    i
-                    for i in view.items
-                    if i.item_id in ("tech:select:close", "tech:researched:close")
-                    and i.enabled
-                    and i.target_point is not None
-                ),
-                None,
-            )
-            if sub_close is None:
-                sub_close = next(
-                    (
-                        i
-                        for i in view.items
-                        if i.item_id == "tech:action:close"
-                        and i.enabled
-                        and i.target_point is not None
-                    ),
-                    None,
-                )
-            if sub_close is not None and sub_close.target_point is not None:
-                ok, reason = self._executor.click_client(sub_close.target_point.x, sub_close.target_point.y)
-                self._telemetry.record_command("go_back", view_id="technology_view", item_id=sub_close.item_id, detail=f"ok={ok} reason={reason}")
-                if not ok:
-                    self._speech.say(f"Impossibile chiudere il pannello tecnologia: {reason}.", priority=SpeechPriority.USER_ACTION)
-                    return True
-                if reason == "dispatched_async":
-                    self._pending_action_kind = "go_back"
-                    self._pending_item_id = sub_close.item_id
-                    self._pending_before_val = ""
-                    return True
-                self.poll_once()
-                return True
+                if cbtn is not None:
+                    return _click_close(cbtn, f"Impossibile chiudere {view.title}")
+        gen_close = next(
+            (i for i in view.items if (i.item_id == "generic:action:close" or i.item_id.endswith((":action:close", ":side:close"))) and i.enabled and i.target_point is not None),
+            None,
+        )
+        if gen_close is not None and view.view_id not in ("monthly_trade_view", "market_view", "planet_view", "technology_view", "start_screen"):
+            return _click_close(gen_close, f"Impossibile chiudere {view.title}")
+        _special_close = {
+            "monthly_trade_view": (("monthly_trade:cancel",), "Impossibile annullare scambio mensile"),
+            "market_view": (("market:close",), "Impossibile chiudere il mercato"),
+            "planet_view": (("planet:sidebar:close", "planet:action:close"), "Impossibile chiudere la schermata pianeta"),
+            "technology_view": (("tech:select:close", "tech:researched:close", "tech:action:close"), "Impossibile chiudere il pannello tecnologia"),
+            "start_screen": (("start_screen:close",), "Impossibile chiudere schermata iniziale"),
+        }
+        if view.view_id in _special_close:
+            ids, err_lbl = _special_close[view.view_id]
+            for tid in ids:
+                cbtn = next((i for i in view.items if i.item_id == tid and i.enabled and i.target_point is not None), None)
+                if cbtn is not None:
+                    return _click_close(cbtn, err_lbl)
         before_id = view.view_id
-        if view.view_id == "start_screen":
-            btn = next((i for i in view.items if i.item_id == "start_screen:close" and i.enabled and i.target_point), None)
-            if btn is not None and btn.target_point is not None:
-                ok, reason = self._executor.click_client(btn.target_point.x, btn.target_point.y)
-                self._log(f"go_back start_screen close ok={ok} reason={reason}")
-                if not ok:
-                    self._speech.say(f"Impossibile chiudere schermata iniziale: {reason}.", priority=SpeechPriority.USER_ACTION)
-                    return True
-                if reason == "dispatched_async":
-                    self._pending_action_kind = "go_back"
-                    self._pending_item_id = btn.item_id
-                    self._pending_before_val = ""
-                    return True
-                self.poll_once()
-                return True
         # Prefer explicit action:backbutton first, then Riprendi/Resume, then safe Back/Cancel (never Apply/Save/Resign).
         back_item = next(
             (
@@ -1322,7 +1264,7 @@ class AccessibilityController:
                 f"pt=({back_item.target_point.x},{back_item.target_point.y}) ok={ok} reason={reason}"
             )
             if not ok:
-                self._speech.say(f"Impossibile tornare indietro: {reason}.", priority=SpeechPriority.USER_ACTION)
+                self._speech.say(f"Impossibile tornare indietro: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION)
                 return True
             if reason == "dispatched_async":
                 self._pending_action_kind = "go_back"
@@ -1335,7 +1277,7 @@ class AccessibilityController:
         self._log(f"go_back escape view={before_id} ok={ok} reason={reason}")
         if not ok:
             self._speech.say(
-                f"Impossibile inviare Escape: {reason}.",
+                f"Impossibile inviare Escape: {translate_reason_it(reason) or 'operazione non riuscita'}.",
                 priority=SpeechPriority.USER_ACTION,
             )
             return True
@@ -1423,6 +1365,19 @@ class AccessibilityController:
             _speak_tooltip()
             return
         if item.clipped:
+            scroll_fn = getattr(self._executor, "scroll_client", None)
+            if item.scroll_container_point is not None and scroll_fn is not None:
+                notches = -3 if item.scroll_direction > 0 else 3
+                ok_s, reason_s = scroll_fn(item.scroll_container_point.x, item.scroll_container_point.y, notches)
+                if ok_s:
+                    if reason_s != "dispatched_async":
+                        self.poll_once()
+                    self._speech.say(
+                        "Controllo fuori vista: elenco fatto scorrere. Ripeti il comando per leggere il suggerimento.",
+                        priority=SpeechPriority.USER_ACTION,
+                        interrupt=True,
+                    )
+                    return
             self._speech.beep(260.0, 40, volume=26)
             self._speech.say("Controllo fuori dall'area visibile dell'elenco. Scorri prima l'elenco.", priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
@@ -1441,7 +1396,7 @@ class AccessibilityController:
             ),
         )
         if not ok:
-            self._speech.say(f"Impossibile leggere il tooltip: {reason}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            self._speech.say(f"Impossibile leggere il suggerimento: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def read_summary(self) -> None:
         _hud_readout_flow.read_summary(self)

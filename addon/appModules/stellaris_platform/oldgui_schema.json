@@ -194,8 +194,13 @@
       "node_next": "0x10",
       "max_rows": 128
     },
+    "icon": {
+      "gui_object_offset": "0x00",
+      "graphics_node": "0x188",
+      "sprite_name_offset": "0x18"
+    },
     "gridbox": {
-      "gui_object_offset": "0x08",
+      "gui_object_offset": "0x00",
       "entries_array": "0x270",
       "entry_container_offset": "0x08",
       "max_entries": 128
@@ -300,6 +305,15 @@
     "contract_accept_view_offset": "0xDD0",
     "category_policies_view_offset": "0xDD8",
     "tutorial_mission_window_offset": "0xB68",
+    "tutorial_mission_window_docked_offset": "0xB70",
+    "bottombar_help_menu_offset": "0xB90",
+    "main_bottom_offset": "0xB60",
+    "waroverview_alt_offset": "0xC30",
+    "endscreen_alt_offset": "0xCA8",
+    "traditions_alt_offset": "0xCD0",
+    "galactic_community_alt_offset": "0xD10",
+    "the_tempest_invocator_relic_view_offset": "0xD98",
+    "ship_designer_creatures_offset": "0xE50",
     "view_container_window": "0x78"
   },
   "technology": {
@@ -316,7 +330,7 @@
   "tooltip": {
     "type_file": "interface/core.gui",
     "type_file_offset": "0x78",
-    "tail_scan": 12
+    "tail_scan": 24
   },
   "outliner": {
     "controller_window_offset": "0x78",

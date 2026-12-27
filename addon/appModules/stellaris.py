@@ -35,8 +35,9 @@ class AppModule(appModuleHandler.AppModule):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._pid, self._fg_hwnd, self._has_app_focus, self._terminated = int(getattr(self, "processID", 0) or 0), 0, False, False
-        self._sync_focus(); self._logger = RuntimeFileLogger(); self._loc = StellarisLocalisationResolver()
+        self._sync_focus(); self._logger = RuntimeFileLogger()
         self._backend = Win32MemoryBackend(process_name="stellaris.exe", pid=self._pid)
+        self._loc = StellarisLocalisationResolver(exe_path_getter=self._backend.get_exe_path)
         self._provider = OldGuiMemoryProvider(reader=self._backend, include_raw=False, skip_hidden_subtrees=True, localisation=self._loc)
         self._speech = SpeechPipeline(sink=NvdaSpeechSink())
         self._executor = Win32ActionExecutor(
@@ -62,8 +63,7 @@ class AppModule(appModuleHandler.AppModule):
     def _sync_focus(self) -> bool:
         try:
             fg = api.getForegroundObject()
-            if fg is not None and int(getattr(fg, "processID", 0) or 0) == self._pid:
-                self._fg_hwnd = int(getattr(fg, "windowHandle", 0) or self._fg_hwnd or 0); self._has_app_focus = True; return True
+            if fg is not None and int(getattr(fg, "processID", 0) or 0) == self._pid: self._fg_hwnd, self._has_app_focus = int(getattr(fg, "windowHandle", 0) or self._fg_hwnd or 0), True; return True
         except Exception: pass
         return self._has_app_focus
     def _init_timer(self) -> None:
@@ -110,8 +110,7 @@ class AppModule(appModuleHandler.AppModule):
         if self._controller.enabled: self._start_timer(reset=True); wx.CallAfter(self._safe_poll); wx.CallAfter(self._controller.park_cursor_if_on_edge)
         nextHandler()
     def event_gainFocus(self, obj, nextHandler) -> None:
-        if not self._has_app_focus:
-            self._has_app_focus = True; self._fg_hwnd = int(getattr(obj, "windowHandle", 0) or self._fg_hwnd or 0); self._start_timer(reset=True)
+        if not self._has_app_focus: self._has_app_focus, self._fg_hwnd = True, int(getattr(obj, "windowHandle", 0) or self._fg_hwnd or 0); self._start_timer(reset=True)
         nextHandler()
     def event_appLoseFocus(self) -> None: self._has_app_focus = False; self._stop_timer()
     def event_mouseMove(self, obj, nextHandler, x: int = 0, y: int = 0) -> None: return
@@ -135,8 +134,7 @@ class AppModule(appModuleHandler.AppModule):
         fn()
     def _handle_slot(self, g, *, save: bool) -> None:
         key = str(getattr(g, "mainKeyName", ""))
-        if key and key[-1].isdigit() and 1 <= int(key[-1]) <= 9:
-            slot = int(key[-1]); self._handle_or_pass(g, lambda: self._controller.handle_bookmark_slot(slot, save=save), respect_edit=False)
+        if key and key[-1].isdigit() and 1 <= int(key[-1]) <= 9: self._handle_or_pass(g, lambda: self._controller.handle_bookmark_slot(int(key[-1]), save=save), respect_edit=False)
     @script(gestures=["kb:upArrow", "kb:numpad8"], description="Elemento precedente (ciclo sicuro)")
     def script_navPrev(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_prev, nav_ready=True)
     @script(gestures=["kb:downArrow", "kb:numpad2"], description="Elemento successivo (ciclo sicuro)")
@@ -185,7 +183,7 @@ class AppModule(appModuleHandler.AppModule):
     def script_openMarket(self, g) -> None: self._handle_or_pass(g, self._controller.open_market_view, respect_edit=False)
     @script(gestures=["kb:alt+i", "kb:NVDA+shift+i"], description="Legge Bilancio Imperiale")
     def script_readBudget(self, g) -> None: self._handle_or_pass(g, self._controller.read_empire_budget, respect_edit=False)
-    @script(gestures=["kb:alt+f", "kb:NVDA+shift+f"], description="Apre Ricerca Rapida Sistemi (gotobox)")
+    @script(gestures=["kb:alt+f", "kb:NVDA+shift+f"], description="Apre o chiude Ricerca Rapida Sistemi")
     def script_openGotobox(self, g) -> None: self._handle_or_pass(g, self._controller.open_gotobox, respect_edit=False)
     @script(gestures=["kb:alt+v", "kb:NVDA+shift+v"], description="Apre o chiude Gestore Flotte")
     def script_openFleetManager(self, g) -> None: self._handle_or_pass(g, self._controller.open_fleet_manager_view, respect_edit=False)
@@ -203,6 +201,10 @@ class AppModule(appModuleHandler.AppModule):
     def script_readFleetOrders(self, g) -> None: self._handle_or_pass(g, self._controller.read_fleet_orders, respect_edit=False)
     @script(gestures=["kb:alt+shift+enter", "kb:alt+shift+numpadEnter", "kb:control+shift+enter", "kb:control+shift+numpadEnter"], description="Apre Menu Ordini su corpo celeste o centro mappa")
     def script_mapCenterOrder(self, g) -> None: self._handle_or_pass(g, self._controller.issue_map_center_order, respect_edit=False)
+    @script(gestures=["kb:applications", "kb:shift+f10"], description="Clic destro sul controllo corrente")
+    def script_rightClickCurrent(self, g) -> None: self._handle_or_pass(g, self._controller.right_click_current, respect_edit=False)
+    @script(gestures=["kb:alt+pageUp", "kb:alt+pageDown"], description="Scorre elenco attivo in alto o in basso")
+    def script_scrollList(self, g) -> None: self._handle_or_pass(g, lambda: self._controller.scroll_current_list(-1 if str(getattr(g, "mainKeyName", "")).lower() == "pageup" else 1), respect_edit=False)
     @script(gesture="kb:escape", description="Chiude aiuto, Outliner o finestra secondaria con Escape")
     def script_goBack(self, g) -> None:
         if not self._controller.enabled: g.send(); return
@@ -211,7 +213,7 @@ class AppModule(appModuleHandler.AppModule):
         if not self._controller.go_back(): g.send()
     @script(gesture="kb:numpad5", description="Rilegge il controllo corrente")
     def script_readCurrent(self, g) -> None: self._handle_or_pass(g, self._controller.read_current, respect_edit=False)
-    @script(gestures=["kb:NVDA+d", "kb:alt+shift+d", "kb:numpadMultiply"], description="Smart Hover: legge il tooltip nativo del controllo corrente")
+    @script(gestures=["kb:NVDA+d", "kb:alt+shift+d", "kb:numpadMultiply"], description="Legge il suggerimento nativo (tooltip) del controllo corrente")
     def script_readTooltip(self, g) -> None: self._handle_or_pass(g, self._controller.read_current_tooltip, respect_edit=False)
     @script(gestures=["kb:alt+shift+p", "kb:NVDA+alt+p"], description="Sposta il cursore fuori area e chiude i tooltip")
     def script_parkCursor(self, g) -> None: self._handle_or_pass(g, self._controller.park_cursor, respect_edit=False)
@@ -222,22 +224,19 @@ class AppModule(appModuleHandler.AppModule):
     @script(gestures=["kb:numpadDelete", "kb:numpadDecimal"], description="Silenzio vocale immediato")
     def script_silence(self, g) -> None: self._controller.silence()
     @script(gestures=["kb:alt+shift+n", "kb:NVDA+shift+n"], description="Apre Navigatore Rapido ricercabile")
-    def script_quickNavigator(self, g) -> None:
-        self._handle_or_pass(g, lambda: self._open_quick_nav(), respect_edit=False, nav_ready=True)
+    def script_quickNavigator(self, g) -> None: self._handle_or_pass(g, lambda: self._open_quick_nav(), respect_edit=False, nav_ready=True)
     def _open_quick_nav(self) -> None:
         v, parent = self._controller.navigation.current_view, getattr(gui, "mainFrame", None)
         if v is not None and parent is not None: wx.CallAfter(show_quick_navigator, parent, v, self._controller.jump_to_item_index)
     @script(gesture="kb:alt+shift+f", description="Alterna profilo verbosità annunci automatici")
     def script_cycleVerbosity(self, g) -> None: self._handle_or_pass(g, self._controller.cycle_feed_verbosity, respect_edit=False)
     @script(gestures=["kb:control+alt+pageUp", "kb:control+alt+pageDown", "kb:control+alt+home", "kb:control+alt+end"], description="Scorre cronologia annunci")
-    def script_historyNav(self, g) -> None:
-        act = {"pageup": "prev", "pagedown": "next", "home": "first", "end": "last"}.get(str(getattr(g, "mainKeyName", "")).lower(), "last")
-        self._handle_or_pass(g, lambda: self._controller.navigate_history(act), respect_edit=False)
+    def script_historyNav(self, g) -> None: self._handle_or_pass(g, lambda: self._controller.navigate_history({"pageup": "prev", "pagedown": "next", "home": "first", "end": "last"}.get(str(getattr(g, "mainKeyName", "")).lower(), "last")), respect_edit=False)
     @script(gestures=["kb:NVDA+h", "kb:alt+h"], description="Apre o chiude Aiuto Generale StellarisAccess")
     def script_help(self, g) -> None: self._controller.toggle_global_help()
     @script(gestures=["kb:alt+shift+h", "kb:NVDA+shift+h"], description="Apre o chiude Aiuto Contestuale")
     def script_contextHelp(self, g) -> None: self._controller.toggle_context_help()
-    @script(gestures=["kb:alt+shift+l", "kb:NVDA+shift+l"], description="Alterna log runtime Leggero o Debug")
+    @script(gestures=["kb:alt+shift+l", "kb:NVDA+shift+l"], description="Alterna registro diagnostico Leggero o Dettagliato")
     def script_toggleLogLevel(self, g) -> None: self._controller.toggle_log_level()
     @script(gesture="kb:NVDA+shift+s", description="Stato StellarisAccess e finestra attiva")
     def script_reportStatus(self, g) -> None: self._speech.say(self._controller.get_status_text(), interrupt=True)

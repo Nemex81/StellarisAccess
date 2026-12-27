@@ -1,0 +1,134 @@
+"""AST-pure secondary interaction helpers (right-click current control, manual list scroll)."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from .reason_labels import translate_reason_it
+from .speech_priority import SpeechPriority
+
+if TYPE_CHECKING:
+    from .controller import AccessibilityController
+
+
+def right_click_current(ctrl: AccessibilityController) -> None:
+    """Send a right-click on the currently focused control (dismiss alerts, cancel queues, context menu)."""
+    if ctrl._help_mode:
+        ctrl._close_help_overlay(announce=False)
+    item = ctrl._nav.current_item()
+    if item is None:
+        ctrl._announce_unavailable()
+        return
+    if not item.enabled or item.target_point is None:
+        ctrl._speech.beep(260.0, 40, volume=26)
+        ctrl._speech.say(
+            f"Clic destro non disponibile per {item.label}.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    rc_fn = getattr(ctrl._executor, "right_click_client", None)
+    if rc_fn is None:
+        ctrl._speech.say(
+            "Clic destro non supportato in questa sessione.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    if item.clipped:
+        scroll_fn = getattr(ctrl._executor, "scroll_client", None)
+        if item.scroll_container_point is not None and scroll_fn is not None:
+            notches = -3 if item.scroll_direction > 0 else 3
+            ok_s, reason_s = scroll_fn(
+                item.scroll_container_point.x,
+                item.scroll_container_point.y,
+                notches,
+            )
+            if ok_s:
+                if reason_s != "dispatched_async":
+                    ctrl.poll_once()
+                ctrl._speech.say(
+                    "Voce fuori vista: elenco fatto scorrere. Ripeti clic destro.",
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+                return
+        ctrl._speech.beep(260.0, 40, volume=26)
+        ctrl._speech.say(
+            f"{item.label} è fuori dall'area visibile dell'elenco.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    pt = item.target_point
+    ok, reason = rc_fn(pt.x, pt.y)
+    ctrl._telemetry.record_command(
+        "right_click_current",
+        view_id=ctrl._nav.current_view.view_id if ctrl._nav.current_view else "",
+        item_id=item.item_id,
+        item_label=item.label,
+        detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}",
+    )
+    if not ok:
+        ctrl._speech.say(
+            f"Clic destro non eseguito: {translate_reason_it(reason) or 'operazione non riuscita'}.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    ctrl._speech.beep(660.0, 20, volume=24)
+    if reason == "dispatched_async":
+        ctrl._pending_action_kind = "right_click"
+        ctrl._pending_item_id = item.item_id
+        ctrl._pending_before_val = item.value
+        return
+    ctrl.poll_once()
+
+
+def scroll_current_list(ctrl: AccessibilityController, direction: int, *, notches: int = 4) -> None:
+    """Manually scroll the list/grid owning the focused item (Alt+PageUp / Alt+PageDown)."""
+    scroll_fn = getattr(ctrl._executor, "scroll_client", None)
+    if scroll_fn is None:
+        ctrl._speech.say(
+            "Scorrimento elenco non supportato in questa sessione.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    view = ctrl._nav.current_view
+    item = ctrl._nav.current_item()
+    pt = item.scroll_container_point if (item is not None and item.scroll_container_point is not None) else None
+    if pt is None and view is not None:
+        cand = next((i for i in view.items if i.scroll_container_point is not None), None)
+        pt = cand.scroll_container_point if cand is not None else None
+    if pt is None and item is not None and item.target_point is not None:
+        pt = item.target_point
+    if pt is None:
+        ctrl._speech.say(
+            "Nessun elenco scorrevole disponibile in questa schermata.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    delta = abs(int(notches)) if direction < 0 else -abs(int(notches))
+    ok, reason = scroll_fn(pt.x, pt.y, delta)
+    ctrl._telemetry.record_command(
+        "scroll_list",
+        view_id=view.view_id if view else "",
+        detail=f"pt=({pt.x},{pt.y}) delta={delta} ok={ok} reason={reason}",
+    )
+    if not ok:
+        ctrl._speech.say(
+            f"Scorrimento non eseguito: {translate_reason_it(reason) or 'operazione non riuscita'}.",
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+    dir_it = "su" if direction < 0 else "giù"
+    ctrl._speech.say(
+        f"Elenco scorso in {dir_it}.",
+        priority=SpeechPriority.USER_ACTION,
+        interrupt=True,
+    )
+    if reason != "dispatched_async":
+        ctrl.poll_once()

@@ -343,10 +343,18 @@ class OldGuiMemoryProvider:
             gui_obj_offset = parse_int(widgets_cfg["checkbox"]["gui_object_offset"])
         elif kind == WidgetKind.EDITBOX:
             gui_obj_offset = parse_int(widgets_cfg["edit_box"]["gui_object_offset"])
-        elif kind == WidgetKind.LIST and collection_name in ("smoothListboxType", "listboxType"):
-            cfg_key = "smooth_listbox" if collection_name == "smoothListboxType" else "listbox"
+        elif kind == WidgetKind.LIST and collection_name in ("smoothListboxType", "listboxType", "gridBoxType"):
+            cfg_key = (
+                "smooth_listbox"
+                if collection_name == "smoothListboxType"
+                else ("listbox" if collection_name == "listboxType" else "gridbox")
+            )
             slb_cfg = widgets_cfg.get(cfg_key, {})
-            gui_obj_offset = parse_int(slb_cfg.get("gui_object_offset", "0x08"))
+            default_off = "0x00" if collection_name == "gridBoxType" else "0x08"
+            gui_obj_offset = parse_int(slb_cfg.get("gui_object_offset", default_off))
+        elif kind == WidgetKind.ICON:
+            ic_cfg = widgets_cfg.get("icon", {})
+            gui_obj_offset = parse_int(ic_cfg.get("gui_object_offset", "0x00"))
 
         gui_obj_ptr = widget_ptr + gui_obj_offset
         flags = self._read_gui_object_flags(gui_obj_ptr, gui_ptr, module_base)
@@ -466,6 +474,27 @@ class OldGuiMemoryProvider:
                     centered_cartesian=True,
                 )
 
+        elif kind == WidgetKind.ICON:
+            ic_cfg = widgets_cfg.get("icon", {})
+            gfx_off = parse_int(ic_cfg.get("graphics_node", "0x188"))
+            gfx_node = read_u64(self._reader, widget_ptr + gfx_off)
+            if gfx_node is not None and is_valid_user_ptr(gfx_node):
+                sp = read_u64(self._reader, gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]))
+                if sp is not None and is_valid_user_ptr(sp):
+                    name_off = parse_int(ic_cfg.get("sprite_name_offset", "0x18"))
+                    sn = read_std_string(self._reader, sp + name_off, max_len=80) or ""
+                    if sn:
+                        sprite_name = sn
+                sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
+                rect = compute_widget_rect(
+                    self._reader,
+                    gfx_node,
+                    viewport,
+                    self._schema,
+                    override_size=sprite_size,
+                    centered_cartesian=True,
+                )
+
         elif kind == WidgetKind.SCROLLBAR:
             sb_cfg = widgets_cfg.get("scrollbar", {})
             if "value_float" in sb_cfg:
@@ -555,11 +584,50 @@ class OldGuiMemoryProvider:
                     rect=w.rect,
                     container_path=w.container_path,
                     paired_text_name=label_node.name or "text",
+                    sprite_name=w.sprite_name,
                 )
                 if w is btn
                 else w
                 for w in local_widgets
             ]
+        # Geometric proximity pairing when multiple unlabeled buttons share a container with text nodes.
+        replacements: dict[int, RawWidgetNode] = {}
+        used_texts: set[int] = set()
+        for btn in buttons:
+            if btn.rect is None or btn.rect.client_center is None:
+                continue
+            bx, by = btn.rect.client_center.x, btn.rect.client_center.y
+            best_t: tuple[float, int, RawWidgetNode] | None = None
+            for tidx, tn in enumerate(pool):
+                if tidx in used_texts or tn.rect is None or tn.rect.client_center is None:
+                    continue
+                dx = abs(tn.rect.client_center.x - bx)
+                dy = abs(tn.rect.client_center.y - by)
+                dist = (dx * dx + dy * dy) ** 0.5
+                if dist <= 40.0 and (best_t is None or dist < best_t[0]):
+                    best_t = (dist, tidx, tn)
+            if best_t is not None:
+                _, tidx, label_node = best_t
+                used_texts.add(tidx)
+                replacements[id(btn)] = RawWidgetNode(
+                    address=btn.address,
+                    name=btn.name,
+                    kind=btn.kind,
+                    text=label_node.text,
+                    visible=btn.visible,
+                    enabled=btn.enabled,
+                    transparent=btn.transparent,
+                    checked=btn.checked,
+                    focused=btn.focused,
+                    covered=btn.covered,
+                    z_index=btn.z_index,
+                    rect=btn.rect,
+                    container_path=btn.container_path,
+                    paired_text_name=label_node.name or "text",
+                    sprite_name=btn.sprite_name,
+                )
+        if replacements:
+            return [replacements.get(id(w), w) for w in local_widgets]
         return local_widgets
 
     def _traverse_smooth_listbox_rows(
@@ -655,7 +723,7 @@ class OldGuiMemoryProvider:
             node = next_node if next_node is not None else 0
             row_idx += 1
 
-        # Tag out-of-bounds row widgets as clipped with fail-closed scroll metadata.
+        # Tag out-of-bounds row widgets as clipped using matching logical GUI coordinates.
         if clip_rect is not None and clip_rect.client_center is not None:
             top_y = clip_rect.y
             bot_y = clip_rect.y + clip_rect.height
@@ -664,7 +732,7 @@ class OldGuiMemoryProvider:
                 w = out_widgets[idx_w]
                 if w.rect is None or w.rect.client_center is None:
                     continue
-                cy = float(w.rect.client_center.y)
+                cy = float(w.rect.y) + float(w.rect.height) * 0.5
                 if cy < top_y - 2.0 or cy > bot_y + 2.0:
                     direction = -1 if cy < top_y else 1
                     out_widgets[idx_w] = RawWidgetNode(
@@ -883,7 +951,13 @@ class OldGuiMemoryProvider:
             kind_str = str(col_def["kind"])
             kind = _KIND_MAP.get(kind_str, WidgetKind.UNKNOWN)
             if kind == WidgetKind.ICON:
-                continue
+                path_low = container_path.lower()
+                want_icons = any(
+                    tok in path_low
+                    for tok in ("discoveries_view", "relic", "astral", "specimen", "vivarium", "leader_view")
+                )
+                if not want_icons:
+                    continue
             ptrs = read_carray_ptrs(
                 self._reader, win_ptr + parse_int(col_def["objects"]), self._schema
             )
@@ -898,8 +972,15 @@ class OldGuiMemoryProvider:
                 child_name = names[idx]
                 if not is_valid_user_ptr(child_ptr):
                     continue
-                if kind == WidgetKind.SCROLLBAR and not child_name.lower().endswith("_slider"):
-                    continue
+                if kind == WidgetKind.ICON:
+                    nl = child_name.lower()
+                    if any(skip in nl for skip in ("hex_bg", "line", "frame", "border", "shadow", "glow", "bg", "background", "stripe")):
+                        if nl not in ("frame_unused",):
+                            continue
+                if kind == WidgetKind.SCROLLBAR:
+                    nl = child_name.lower()
+                    if nl in ("vertical_scrollbar", "horizontal_scrollbar", "extended_scrollbar"):
+                        continue
                 if col_name == "containerWindowType":
                     child_path = f"{container_path}/{child_name}" if child_name else container_path
                     child_containers.append((child_ptr, child_path))
@@ -940,6 +1021,26 @@ class OldGuiMemoryProvider:
                                     out_widgets=out_widgets,
                                     raw_nodes=raw_nodes,
                                 )
+                            exp_off = parse_int(dd_cfg.get("expanded_window", "0x2F0"))
+                            exp_ptr = read_u64(self._reader, child_ptr + exp_off)
+                            if exp_ptr is not None and is_valid_user_ptr(exp_ptr) and self._is_valid_container(exp_ptr, gui_ptr, module_base):
+                                cw_sub_dd = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
+                                vis_dd = parse_int(self._schema["cgui_object"]["visible"])
+                                if (read_u8(self._reader, exp_ptr + cw_sub_dd + vis_dd) or 0) != 0:
+                                    self._traverse_container(
+                                        win_ptr=exp_ptr,
+                                        container_path=f"{widget.container_path}/expanded",
+                                        gui_ptr=gui_ptr,
+                                        module_base=module_base,
+                                        viewport=viewport,
+                                        ancestor_visible=True,
+                                        focused_addr=focused_addr,
+                                        zmap=zmap,
+                                        visited=visited,
+                                        depth=depth + 1,
+                                        out_widgets=out_widgets,
+                                        raw_nodes=raw_nodes,
+                                    )
                         if col_name in ("smoothListboxType", "listboxType") and widget.visible:
                             self._traverse_smooth_listbox_rows(
                                 list_ptr=child_ptr,
@@ -971,7 +1072,7 @@ class OldGuiMemoryProvider:
                                 out_widgets=out_widgets,
                                 raw_nodes=raw_nodes,
                             )
-                        if kind == WidgetKind.SCROLLBAR and child_name.lower().endswith("_slider"):
+                        if kind == WidgetKind.SCROLLBAR:
                             sb_cfg = self._schema["widgets"].get("scrollbar", {})
                             for suffix, key in (("prev", "left_button"), ("next", "right_button")):
                                 if key not in sb_cfg:
@@ -1112,27 +1213,54 @@ class OldGuiMemoryProvider:
         windows: list[WindowSnapshot],
     ) -> tuple[str, tuple[WindowSnapshot, ...]]:
         """Identify the topmost active window and mark obscured underlying controls."""
-        visible_windows = [w for w in windows if w.visible]
+        # Ignore idle floating advisor_window (only 3D icon/button, no informative text).
+        def _is_idle_advisor(w: WindowSnapshot) -> bool:
+            if w.source != "advisor_window" and w.name != "advisor_window":
+                return False
+            vis_w = [it for it in w.widgets if it.visible]
+            has_txt = any(it.kind == WidgetKind.TEXT and it.text.strip() for it in vis_w)
+            btns = [it for it in vis_w if it.kind == WidgetKind.BUTTON]
+            return (not has_txt) and len(btns) <= 2
+
+        visible_windows = [w for w in windows if w.visible and not _is_idle_advisor(w)]
         if not visible_windows:
             return ("", tuple(windows))
 
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int, int]:
-            # Priority tiers: 3 events/dialogs/modals, 2 overlays, 1 entity/panel views, 0 base HUD.
-            if win.source in (
-                "event_window", "popup_dialog", "context_orders", "monthly_trade_view", "colonize_planet_view", "combat_stats_view",
+            # Priority tiers: 3 events/dialogs/modals, 2 sub-overlays/pickers, 1 entity/panel views, 0 base HUD, -1 helper bar.
+            if win.source == "main_bottom":
+                tier = -1
+            elif win.source in (
+                "event_window", "popup_dialog", "context_orders", "outliner_options",
+                "monthly_trade_view", "colonize_planet_view", "combat_stats_view",
                 "assign_trait_view", "select_leader_view", "assign_leader_view", "ascension_perks_view",
                 "war_goals_view", "agreement_negotiation_view", "espionage_operation_view",
+                "diplomacy_incoming_view", "diplomacy_voting_view", "rename_dialog",
+                "megastructure_selection", "destination_selection", "select_new_tenet_view",
+                "envoy_selection_view", "contract_accept_view", "ship_designer_role_selection",
+                "focus_completed", "popup_view",
             ):
                 tier = 3
             elif win.source in ("frontendgui", "maingui", "outliner", "zorder"):
                 tier = 0
             elif win.source in (
                 "technology_view", "planet_view", "market_view", "fleet_view", "fleet_action_view",
-                "starbase_view", "fleet_manager_view", "expansion_planner_view", "combat_view", "ship_designer_view",
+                "starbase_view", "fleet_manager_view", "expansion_planner_view", "combat_view",
+                "ship_designer_view", "ship_designer_creatures", "ship_view", "ship_design_view",
+                "army_view", "home_base_view", "leader_view",
                 "council_view", "government_view", "edicts_view", "factions_view", "situation_log", "empire_view",
-                "leaders_view", "leader_pool_view", "traditions_view", "species_view", "galaxy_view",
+                "leaders_view", "leader_pool_view", "traditions_view", "traditions_alt", "species_view", "galaxy_view",
                 "diplomacy_view", "first_contact_view", "federation_view", "galactic_community_view",
-                "waroverview", "claims_view",
+                "galactic_community_alt", "waroverview", "waroverview_alt", "claims_view",
+                "discoveries_view", "anomaly_view", "archaeology_view", "astral_rift_view",
+                "megastructure_view", "waystation_view", "waystation_network_view",
+                "manual_resettlement_view", "slave_pool_view", "sector_edit_view", "category_policies_view",
+                "diplomatic_favors_view", "synaptic_lathe_view", "cosmic_storm_visible_view",
+                "alliance_view", "proxy_war_view", "election_view", "democratic_election_view",
+                "endscreen", "endscreen_alt", "databank_window", "contract_selection_view",
+                "the_tempest_invocator_relic_view", "savegame_view", "loadgame_view",
+                "advisor_window", "tutorial_mission_window", "tutorial_mission_window_docked",
+                "musicplayer", "bottombar_help_menu",
             ):
                 tier = 1
             else:
@@ -1771,6 +1899,129 @@ class OldGuiMemoryProvider:
             widgets=tuple(items),
         )
 
+    def _read_outliner_options_window(
+        self,
+        ordered_z_owners: list[int],
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+        owner_vtables: dict[int, int] | None = None,
+    ) -> WindowSnapshot | None:
+        """Detect live Outliner Options popup in Z-order tail (Opzioni Menu Rapido / Outliner Options)."""
+        if not ordered_z_owners:
+            return None
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        vt_chk = module_base + parse_int(vts.get("CCheckBox", "0x278D420"))
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
+        chk_off = parse_int(self._schema["widgets"]["checkbox"]["gui_object_offset"])
+
+        tail = ordered_z_owners[-160:]
+        base_idx = len(ordered_z_owners) - len(tail)
+        header_pos = -1
+        for i in range(len(tail) - 1, -1, -1):
+            owner = tail[i]
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt != vt_txt:
+                continue
+            if not is_valid_user_ptr(owner):
+                continue
+            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            tn = read_std_string(self._reader, tp + type_name_off, max_len=32)
+            if tn != "header":
+                continue
+            nd = self._read_widget_entry(
+                widget_ptr=owner, widget_name="header", kind=WidgetKind.TEXT,
+                gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                container_path="outliner_options",
+            )
+            if nd is not None and nd.visible:
+                tl = nd.text.strip().lower()
+                if "opzioni menu rapido" in tl or "outliner options" in tl:
+                    header_pos = i
+                    break
+        if header_pos < 0:
+            return None
+
+        items: list[RawWidgetNode] = []
+        row_idx = 0
+        for i in range(header_pos + 1, len(tail)):
+            owner = tail[i]
+            if not is_valid_user_ptr(owner):
+                continue
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt not in (vt_btn, vt_txt, vt_chk):
+                continue
+            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            tn = read_std_string(self._reader, tp + type_name_off, max_len=64)
+            if tn in ("button_topbar_government", "topbar_shield_decoration", "tabbed_outliner_toggle"):
+                break
+            if vt == vt_btn and tn in ("close", "close_button"):
+                nd = self._read_widget_entry(
+                    widget_ptr=owner, widget_name="close", kind=WidgetKind.BUTTON,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path="outliner_options",
+                )
+                if nd is not None and nd.visible:
+                    items.append(nd)
+            elif vt == vt_txt and tn == "title":
+                row_idx += 1
+                nd = self._read_widget_entry(
+                    widget_ptr=owner, widget_name="title", kind=WidgetKind.TEXT,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path=f"outliner_options/row_{row_idx}",
+                )
+                if nd is not None and nd.visible and nd.text.strip():
+                    items.append(nd)
+            elif vt == vt_chk and tn == "disable":
+                nd = self._read_widget_entry(
+                    widget_ptr=owner - chk_off, widget_name="disable", kind=WidgetKind.CHECKBOX,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path=f"outliner_options/row_{max(1, row_idx)}",
+                )
+                if nd is not None and nd.visible:
+                    items.append(nd)
+            elif vt == vt_btn and tn in ("up", "down"):
+                nd = self._read_widget_entry(
+                    widget_ptr=owner, widget_name=tn, kind=WidgetKind.BUTTON,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path=f"outliner_options/row_{max(1, row_idx)}",
+                )
+                if nd is not None and nd.visible:
+                    items.append(nd)
+        if not items:
+            return None
+        eff_z = max([w.z_index for w in items if w.z_index >= 0] + [base_idx + header_pos])
+        return WindowSnapshot(
+            name="outliner_options",
+            template_name="outliner_options_zorder",
+            address=tail[header_pos],
+            source="outliner_options",
+            visible=True,
+            enabled=True,
+            active=False,
+            z_index=eff_z,
+            widgets=tuple(items),
+        )
+
     def _read_popup_dialog_window(
         self,
         ordered_z_owners: list[int],
@@ -1781,30 +2032,33 @@ class OldGuiMemoryProvider:
         zmap: dict[int, int],
         owner_vtables: dict[int, int] | None = None,
     ) -> WindowSnapshot | None:
-        """Detect live modal confirmation popups (AgreeButton/DeclineButton/title/description) in Z-order tail."""
+        """Detect live modal confirmation, text input, and 3-option popups in Z-order tail."""
         if not ordered_z_owners:
             return None
         vts = self._schema["vtables_rva"]
         vt_btn = module_base + parse_int(vts["CButton"])
         vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        vt_edit = module_base + parse_int(vts.get("CEditBox", "0x278D140"))
+        vt_chk = module_base + parse_int(vts.get("CCheckBox", "0x278D420"))
         go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
         go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
         type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
-        tail = ordered_z_owners[-24:]
+        tail = ordered_z_owners[-40:]
         base_idx = len(ordered_z_owners) - len(tail)
 
-        primary_btns = {"AgreeButton", "DeclineButton"}
+        primary_btns = {"AgreeButton", "DeclineButton", "AgreeAll", "OkButton", "CloseButton"}
         pair_a = {"YesButton", "NoButton"}
         pair_b = {"ConfirmButton", "CancelButton"}
-        all_target_btns = primary_btns | pair_a | pair_b
-        target_txts = {"title", "description", "text", "message"}
+        extra_btns = {"OpenButton", "focus_on", "RandomizeButton", "OptionA", "OptionB", "OptionC", "rating0", "rating1", "rating2", "rating3"}
+        all_target_btns = primary_btns | pair_a | pair_b | extra_btns
+        target_txts = {"title", "description", "text", "message", "header", "name"}
 
         matched_btns: list[tuple[int, str]] = []
         for i, owner in enumerate(tail):
-            if not is_valid_user_ptr(owner):
-                continue
             vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
             if vt != vt_btn:
+                continue
+            if not is_valid_user_ptr(owner):
                 continue
             if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
                 continue
@@ -1822,14 +2076,15 @@ class OldGuiMemoryProvider:
             bool(matched_names & primary_btns)
             or pair_a.issubset(matched_names)
             or pair_b.issubset(matched_names)
+            or {"OptionA", "OptionB"}.issubset(matched_names)
         )
         if not has_valid_popup:
             return None
 
         first_idx = matched_btns[0][0]
         last_idx = matched_btns[-1][0]
-        lo = max(0, first_idx - 4)
-        hi = min(len(tail), last_idx + 5)
+        lo = max(0, first_idx - 10)
+        hi = min(len(tail), last_idx + 10)
 
         widgets: list[RawWidgetNode] = []
         for i in range(lo, hi):
@@ -1837,7 +2092,7 @@ class OldGuiMemoryProvider:
             if not is_valid_user_ptr(owner):
                 continue
             vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
-            if vt not in (vt_btn, vt_txt):
+            if vt not in (vt_btn, vt_txt, vt_edit, vt_chk):
                 continue
             if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
                 continue
@@ -1854,7 +2109,26 @@ class OldGuiMemoryProvider:
                 )
                 if nd is not None and nd.visible:
                     widgets.append(nd)
-            elif vt == vt_txt and tn.lower() in target_txts:
+            elif vt == vt_edit:
+                nd = self._read_widget_entry(
+                    widget_ptr=owner, widget_name=tn or "edit", kind=WidgetKind.EDITBOX,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path=f"popup_dialog/{tn or 'edit'}",
+                )
+                if nd is not None and nd.visible:
+                    widgets.append(nd)
+            elif vt == vt_chk:
+                chk_off = parse_int(self._schema["widgets"]["checkbox"]["gui_object_offset"])
+                nd = self._read_widget_entry(
+                    widget_ptr=owner - chk_off, widget_name=tn or "chk", kind=WidgetKind.CHECKBOX,
+                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                    container_path=f"popup_dialog/{tn or 'chk'}",
+                )
+                if nd is not None and nd.visible:
+                    widgets.append(nd)
+            elif vt == vt_txt and (tn.lower() in target_txts or "title" in tn.lower() or "desc" in tn.lower()):
                 nd = self._read_widget_entry(
                     widget_ptr=owner, widget_name=tn, kind=WidgetKind.TEXT,
                     gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
@@ -2238,6 +2512,24 @@ class OldGuiMemoryProvider:
                     ("musicplayer_offset", "musicplayer", False),
                     ("advisor_window_offset", "advisor_window", False),
                     ("tutorial_mission_window_offset", "tutorial_mission_window", False),
+                    ("tutorial_mission_window_docked_offset", "tutorial_mission_window_docked", False),
+                    ("bottombar_help_menu_offset", "bottombar_help_menu", False),
+                    ("main_bottom_offset", "main_bottom", False),
+                    ("waystation_view_offset", "waystation_view", False),
+                    ("waystation_network_view_offset", "waystation_network_view", False),
+                    ("ambient_object_view_offset", "ambient_object_view", False),
+                    ("destination_selection_offset", "destination_selection", False),
+                    ("select_new_tenet_view_offset", "select_new_tenet_view", False),
+                    ("ideology_editor_view_offset", "ideology_editor_view", False),
+                    ("country_select_view_offset", "country_select_view", False),
+                    ("ship_designer_role_selection_offset", "ship_designer_role_selection", False),
+                    ("popup_view_offset", "popup_view", False),
+                    ("waroverview_alt_offset", "waroverview_alt", False),
+                    ("endscreen_alt_offset", "endscreen_alt", False),
+                    ("traditions_alt_offset", "traditions_alt", False),
+                    ("galactic_community_alt_offset", "galactic_community_alt", False),
+                    ("the_tempest_invocator_relic_view_offset", "the_tempest_invocator_relic_view", False),
+                    ("ship_designer_creatures_offset", "ship_designer_creatures", False),
                 )
                 for cfg_key, win_name, attach_alerts in ig_specs:
                     off_str = ingame_cfg.get(cfg_key)
@@ -2273,7 +2565,15 @@ class OldGuiMemoryProvider:
                                 zmap=zmap,
                                 owner_vtables=owner_vtables,
                             )
-                            cache_key = (pid, module_base, win_ptr)
+                            cache_key = (
+                                pid,
+                                module_base,
+                                win_ptr,
+                                int(viewport.viewport_width) if viewport else 0,
+                                int(viewport.viewport_height) if viewport else 0,
+                                round(float(viewport.scale_x), 3) if viewport else 1.0,
+                                round(float(viewport.scale_y), 3) if viewport else 1.0,
+                            )
                             if self._sidebar_cache is not None and self._sidebar_cache[0] == cache_key:
                                 sb_btns = list(self._sidebar_cache[1])
                             else:
@@ -2355,6 +2655,18 @@ class OldGuiMemoryProvider:
                 if ctx_snap is not None and ctx_snap.visible:
                     seen_windows.add(ctx_snap.address)
                     windows.append(ctx_snap)
+                ol_opt_snap = self._read_outliner_options_window(
+                    ordered_z_owners=ordered_z_owners,
+                    gui_ptr=gui_ptr,
+                    module_base=module_base,
+                    viewport=viewport,
+                    focused_addr=focused_addr,
+                    zmap=zmap,
+                    owner_vtables=owner_vtables,
+                )
+                if ol_opt_snap is not None and ol_opt_snap.visible:
+                    seen_windows.add(ol_opt_snap.address)
+                    windows.append(ol_opt_snap)
 
         # Detect live modal confirmation popups in Z-order tail (both frontend and in-game).
         popup_snap = self._read_popup_dialog_window(
@@ -2402,7 +2714,7 @@ class OldGuiMemoryProvider:
             )
             roots = read_carray_ptrs(
                 self._reader, gui_ptr + parse_int(self._schema["cgui"]["root_objects_array"]),
-                self._schema, max_count=64,
+                self._schema, max_count=256,
             ) or []
             for rp in roots:
                 cand = rp if self._is_valid_container(rp, gui_ptr, module_base) else (
@@ -2422,7 +2734,7 @@ class OldGuiMemoryProvider:
                 )
                 if snap is not None and snap.visible and snap.z_index > base_z:
                     has_new = any(
-                        it.visible and it.kind in (WidgetKind.BUTTON, WidgetKind.EDITBOX, WidgetKind.CHECKBOX)
+                        it.visible and it.kind in (WidgetKind.BUTTON, WidgetKind.EDITBOX, WidgetKind.CHECKBOX, WidgetKind.SPINNER, WidgetKind.SCROLLBAR)
                         and it.address not in known_widget_addrs
                         for it in snap.widgets
                     )
@@ -2513,9 +2825,9 @@ class OldGuiMemoryProvider:
         "GFX_resource_alloys": "Leghe",
         "GFX_resource_consumer_goods": "Beni di Consumo",
         "GFX_resource_trade": "Commercio",
-        "GFX_resource_unity": "Unita'",
+        "GFX_resource_unity": "Unità",
         "GFX_resource_influence": "Influenza",
-        "GFX_resource_volatile_motes": "Particelle Volatili",
+        "GFX_resource_volatile_motes": "Particelle volatili",
         "GFX_resource_exotic_gases": "Gas Esotici",
         "GFX_resource_rare_crystals": "Cristalli Rari",
         "GFX_resource_sr_living_metal": "Metallo Vivente",
@@ -2524,6 +2836,11 @@ class OldGuiMemoryProvider:
         "GFX_resource_nanites": "Naniti",
         "GFX_resource_minor_artifacts": "Manufatti Minori",
         "GFX_resource_astral_threads": "Fili Astrali",
+        "GFX_resource_biomass": "Biomassa",
+        "GFX_resource_physics": "Ricerca Fisica",
+        "GFX_resource_society": "Ricerca Sociologica",
+        "GFX_resource_engineering": "Ricerca Ingegneristica",
+        "GFX_resource_trade_value": "Valore Commerciale",
     }
 
     def _read_mapicon_sprite(self, obj_ptr: int) -> str:
@@ -2543,13 +2860,7 @@ class OldGuiMemoryProvider:
     def _humanize_resource_sprite(self, sprite_name: str) -> tuple[str, str]:
         if sprite_name in self._RESOURCE_SPRITE_LABELS_IT:
             return (sprite_name, self._RESOURCE_SPRITE_LABELS_IT[sprite_name])
-        cleaned = sprite_name
-        if cleaned.startswith("GFX_resource_"):
-            cleaned = cleaned[len("GFX_resource_"):]
-        elif cleaned.startswith("GFX_"):
-            cleaned = cleaned[4:]
-        label = cleaned.replace("_", " ").strip().capitalize() or "Risorsa"
-        return (sprite_name, label)
+        return (sprite_name, "Risorsa")
 
     def read_system_map_bodies(self) -> tuple[bool, str, tuple[SystemBodyMapIcon, ...]]:
         """Read live celestial body map icons inside the active Stellaris system view (read-only)."""
@@ -2571,8 +2882,8 @@ class OldGuiMemoryProvider:
         viewport = read_viewport(self._reader, gfx_ptr, self._schema)
         if viewport is None:
             return (False, "", ())
-        vp_w = int(viewport.logical_width) or int(viewport.viewport_width)
-        vp_h = int(viewport.logical_height) or int(viewport.viewport_height)
+        vp_w = int(viewport.viewport_width) or int(viewport.logical_width)
+        vp_h = int(viewport.viewport_height) or int(viewport.logical_height)
         scale_x = float(viewport.scale_x) if viewport.scale_x > 0 else 1.0
         scale_y = float(viewport.scale_y) if viewport.scale_y > 0 else 1.0
         if vp_w <= 0 or vp_h <= 0:

@@ -41,9 +41,9 @@ def build_event_view(
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
 
-    title_txt = _find_text(vis, ("title",))
-    chain_txt = _find_text(vis, ("event_chain", "situation_title"))
-    desc_txt = _find_text(vis, ("description",))
+    title_txt = _find_text(vis, ("title", "heading", "event_window_heading", "name"))
+    chain_txt = _find_text(vis, ("event_chain", "situation_title", "empire_name", "leader_name"))
+    desc_txt = _find_text(vis, ("description", "alien_message", "message", "text"))
 
     if title_txt:
         items.append(
@@ -92,10 +92,25 @@ def build_event_view(
         w
         for w in vis
         if w.kind == WidgetKind.BUTTON
-        and ("event_option_button" in w.name.lower() or "/options/" in w.container_path.lower())
+        and (
+            "event_option_button" in w.name.lower()
+            or w.name.lower() in ("option_button", "hire_leader_button", "dismiss_leader_button", "confirm_button", "accept", "agree", "decline")
+            or "/options/" in w.container_path.lower()
+            or "/option_list/" in w.container_path.lower()
+            or "/options_box/" in w.container_path.lower()
+        )
     ]
     for idx, opt in enumerate(opt_nodes):
-        label = _clean(opt.text) or f"Opzione {idx + 1}"
+        nl = opt.name.lower()
+        fb_lbl = {
+            "hire_leader_button": "Ingaggia leader",
+            "dismiss_leader_button": "Congeda leader",
+            "confirm_button": "Conferma",
+            "accept": "Accetta",
+            "agree": "Accetta",
+            "decline": "Rifiuta",
+        }.get(nl, f"Opzione {idx + 1}")
+        label = _clean(opt.text) or fb_lbl
         items.append(
             VirtualItem(
                 item_id=f"event:opt:{idx}",
@@ -114,12 +129,18 @@ def build_event_view(
     has_enabled_close = False
     for btn_name, label in (
         ("focus_button", "Centra sull'evento"),
-        ("tts_button", "Lettura nativa"),
+        ("tts_button", "Lettura vocale nativa"),
+        ("speech_replay_button", "Riascolta dialogo"),
+        ("message_settings_button", "Impostazioni messaggio"),
+        ("event_chain_goto_button", "Vai alla catena eventi"),
+        ("situation_goto_button", "Vai alla situazione"),
+        ("cancel_button", "Annulla"),
         ("close", "Chiudi evento"),
+        ("close_button", "Chiudi evento"),
     ):
         btn = next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() == btn_name), None)
         if btn is not None and btn.rect is not None and btn.rect.client_center is not None:
-            if btn_name == "close" and btn.enabled:
+            if btn_name in ("close", "close_button", "cancel_button") and btn.enabled:
                 has_enabled_close = True
             items.append(
                 VirtualItem(
@@ -133,6 +154,22 @@ def build_event_view(
                     section="Azioni",
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
+                )
+            )
+    for w in vis:
+        if w.kind == WidgetKind.CHECKBOX and w.name.lower() == "speech_mute_checkbox":
+            items.append(
+                VirtualItem(
+                    item_id="event:chk:speech_mute",
+                    label="Silenzia voce dialogo",
+                    value="",
+                    kind=VirtualItemKind.CHECKBOX,
+                    enabled=bool(w.enabled),
+                    checked=w.checked,
+                    focused=bool(w.focused),
+                    section="Azioni",
+                    target_point=w.rect.client_center if w.rect is not None else None,
+                    raw_path=w.container_path,
                 )
             )
 
