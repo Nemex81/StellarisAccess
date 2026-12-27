@@ -34,6 +34,7 @@ from .views.federation_war_view import format_federation_war_summary
 from .views.fleet_manager_view import format_fleet_manager_summary
 from .views.fleet_view import build_fleet_view, format_fleet_orders_summary
 from .views.game_setup_view import format_game_setup_summary
+from .views.edicts_policies_view import format_edicts_policies_summary
 from .views.government_view import format_government_summary
 from .views.ingame_hud_view import (
     format_alerts_summary,
@@ -330,7 +331,7 @@ def read_summary(ctrl: AccessibilityController) -> None:
         "combat_stats_view": format_combat_summary,
         "council_view": format_government_summary,
         "government_view": format_government_summary,
-        "edicts_view": format_government_summary,
+        "edicts_view": format_edicts_policies_summary,
         "factions_view": format_government_summary,
         "situation_log": format_government_summary,
         "empire_view": format_government_summary,

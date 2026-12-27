@@ -450,6 +450,34 @@ def read_sprite_size(
     return (scaled_w, scaled_h)
 
 
+def read_cornered_tile_size(
+    reader: MemoryReader,
+    gfx_node_ptr: int,
+    module_base: int,
+    schema: dict[str, Any],
+) -> tuple[int, int] | None:
+    """Decode (width, height) from a CCorneredTileSprite with fail-closed vtable verification."""
+    if not is_valid_user_ptr(gfx_node_ptr) or module_base <= 0:
+        return None
+    vt_cfg = schema.get("vtables_rva")
+    go = schema.get("cgraphics_object")
+    if not isinstance(vt_cfg, dict) or not isinstance(go, dict):
+        return None
+    ct_rva = vt_cfg.get("CCorneredTileSprite")
+    w_off = go.get("cornered_tile_width")
+    h_off = go.get("cornered_tile_height")
+    if not ct_rva or not w_off or not h_off:
+        return None
+    vt = read_u64(reader, gfx_node_ptr)
+    if vt != module_base + parse_int(ct_rva):
+        return None
+    w = read_i32(reader, gfx_node_ptr + parse_int(w_off))
+    h = read_i32(reader, gfx_node_ptr + parse_int(h_off))
+    if w is None or h is None or not (0 < w <= 4096 and 0 < h <= 4096):
+        return None
+    return (int(w), int(h))
+
+
 def compute_widget_rect(
     reader: MemoryReader,
     gfx_node_ptr: int,
@@ -457,6 +485,7 @@ def compute_widget_rect(
     schema: dict[str, Any],
     override_size: tuple[int, int] | None = None,
     centered_cartesian: bool = True,
+    cartesian_top_anchored: bool = False,
 ) -> GuiRect | None:
     """Convert CGraphicsObject coordinates into top-left GUI rect and client center."""
     raw = read_graphics_node_raw(reader, gfx_node_ptr, schema)
@@ -479,8 +508,12 @@ def compute_widget_rect(
         # Verified on CSprite (FUN_141e06990):
         # top_left_x = raw_x + 0.5 * ref_width
         # top_left_y = -((raw_y - 0.5 * ref_height) + height)
+        # On CCorneredTileSprite (cartesian_top_anchored=True), raw_y already marks top edge.
         top_left_x = raw_x + 0.5 * ref_w
-        top_left_y = -((raw_y - 0.5 * ref_h) + max(0.0, height))
+        if cartesian_top_anchored:
+            top_left_y = -(raw_y - 0.5 * ref_h)
+        else:
+            top_left_y = -((raw_y - 0.5 * ref_h) + max(0.0, height))
     else:
         # Verified on CBitmapText / CContainerWindow live nodes: top-left GUI origin with Y-up.
         top_left_x = raw_x

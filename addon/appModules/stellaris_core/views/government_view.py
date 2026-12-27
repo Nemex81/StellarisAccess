@@ -6,6 +6,7 @@ import re
 
 from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from .edicts_policies_view import build_edicts_policies_view
 from .generic_view_builder import build_structured_items
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -184,7 +185,7 @@ def build_government_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None
 
 
 def build_edicts_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_gov_family_view(snapshot, window, view_id="edicts_view", title=tr("Editti e Politiche", "Edicts and Policies"), tab_specs=_council_tabs(), main_section=tr("Editti e Politiche", "Edicts and Policies"))
+    return build_edicts_policies_view(snapshot, window)
 
 
 def build_factions_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:

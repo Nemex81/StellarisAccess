@@ -29,7 +29,8 @@
     "CInstantTextBox": "0x2788DE8",
     "CCheckBox_primary": "0x278D6A0",
     "CCheckBox_gui_object": "0x278D420",
-    "CEditBox": "0x278D140"
+    "CEditBox": "0x278D140",
+    "CCorneredTileSprite": "0x27925E8"
   },
   "clausewitz": {
     "carray_size": "0x18",
@@ -71,7 +72,9 @@
     "size_height": "0x110",
     "sprite_type_ptr": "0x160",
     "bitmap_text_width": "0x1C0",
-    "bitmap_text_height": "0x1C4"
+    "bitmap_text_height": "0x1C4",
+    "cornered_tile_width": "0x15C",
+    "cornered_tile_height": "0x160"
   },
   "csprite_type": {
     "num_frames": "0xE0",

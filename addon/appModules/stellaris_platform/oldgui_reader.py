@@ -44,6 +44,7 @@ from .oldgui_structures import (
     parse_int,
     read_carray_cstrings,
     read_carray_ptrs,
+    read_cornered_tile_size,
     read_cstring,
     read_f32,
     read_graphics_node_raw,
@@ -407,22 +408,40 @@ class OldGuiMemoryProvider:
             text = clean_stellaris_text(raw_text) if raw_text else ""
             gfx_node = read_u64(self._reader, widget_ptr + parse_int(bcfg["graphics_node"]))
             if gfx_node is not None:
-                if not text:
-                    sp_ptr = read_u64(
-                        self._reader,
-                        gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]),
-                    )
-                    if sp_ptr is not None and is_valid_user_ptr(sp_ptr):
-                        sprite_name = read_std_string(self._reader, sp_ptr + 0x18, max_len=80) or ""
-                sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
-                rect = compute_widget_rect(
+                tile_size = read_cornered_tile_size(
                     self._reader,
                     gfx_node,
-                    viewport,
+                    module_base,
                     self._schema,
-                    override_size=sprite_size,
-                    centered_cartesian=True,
                 )
+                if tile_size is not None:
+                    # On CCorneredTileSprite, +0x160 stores int32 height, NOT CSpriteType*.
+                    rect = compute_widget_rect(
+                        self._reader,
+                        gfx_node,
+                        viewport,
+                        self._schema,
+                        override_size=tile_size,
+                        centered_cartesian=True,
+                        cartesian_top_anchored=True,
+                    )
+                else:
+                    if not text:
+                        sp_ptr = read_u64(
+                            self._reader,
+                            gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]),
+                        )
+                        if sp_ptr is not None and is_valid_user_ptr(sp_ptr):
+                            sprite_name = read_std_string(self._reader, sp_ptr + 0x18, max_len=80) or ""
+                    sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
+                    rect = compute_widget_rect(
+                        self._reader,
+                        gfx_node,
+                        viewport,
+                        self._schema,
+                        override_size=sprite_size,
+                        centered_cartesian=True,
+                    )
 
         elif kind == WidgetKind.TEXT:
             tcfg = widgets_cfg["instant_text_box"]
