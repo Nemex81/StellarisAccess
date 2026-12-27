@@ -271,6 +271,9 @@ _WIDGET_NAME_LABELS_IT: dict[str, str] = {
     "government_reform": "Riforma governo",
     "emergency_election_button": "Elezione straordinaria",
     "collapse_all_button": "Comprimi tutto",
+    "notification_checkbox": "Notifiche messaggi",
+    "custom_tab_checkbox": "Scheda personalizzata Outliner",
+    "planet_display_mode_spinner": "Modalità visualizzazione pianeti",
 }
 
 _SPRITE_LABELS_IT: dict[str, str] = {
@@ -558,6 +561,9 @@ _WIDGET_NAME_LABELS_EN: dict[str, str] = {
     "species_entry_expand": "Expand subspecies", "unlock_slot_button": "Unlock slot",
     "government_reform": "Reform government", "emergency_election_button": "Emergency election",
     "collapse_all_button": "Collapse all",
+    "notification_checkbox": "Message notifications",
+    "custom_tab_checkbox": "Custom Outliner tab",
+    "planet_display_mode_spinner": "Planet display mode",
 }
 
 _SPRITE_LABELS_EN: dict[str, str] = {

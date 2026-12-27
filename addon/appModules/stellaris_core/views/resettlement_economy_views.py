@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import re
+
 from ..i18n import is_english, tr
-from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
-from .generic_view_builder import build_structured_items, clean_inline
+from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from .generic_view_builder import build_structured_items, clean_inline, clip_kwargs
 from .models import VirtualItem, VirtualItemKind, VirtualView
+
+_OPT_ROW_RE = re.compile(r"/row_(\d+)(?:/|$)", re.IGNORECASE)
 
 _ECON_META: dict[str, tuple[str, str, str]] = {
     "manual_resettlement_view": ("Reinsediamento Manuale", "Riepilogo Pianeti", "Selezione e Spostamento"),
@@ -29,6 +33,192 @@ _ECON_META_EN: dict[str, tuple[str, str, str]] = {
 }
 
 
+def _build_outliner_options_view(vis: list[RawWidgetNode]) -> VirtualView:
+    """Dedicated bilingual view for outliner_options_window (categories + spinner + checkboxes)."""
+    title = tr("Opzioni Outliner", "Outliner Options")
+    sec_cat = tr("Categorie Outliner", "Outliner Categories")
+    sec_extra = tr("Opzioni Aggiuntive", "Additional Options")
+    sec_act = tr("Azioni", "Actions")
+    items: list[VirtualItem] = []
+
+    rows: dict[int, list[RawWidgetNode]] = {}
+    for w in vis:
+        m = _OPT_ROW_RE.search(w.container_path)
+        if m:
+            rows.setdefault(int(m.group(1)), []).append(w)
+
+    for ridx in sorted(rows):
+        rnodes = rows[ridx]
+        title_nd = next((w for w in rnodes if w.kind == WidgetKind.TEXT and w.name.lower() == "title" and clean_inline(w.text)), None)
+        chk_nd = next((w for w in rnodes if w.kind == WidgetKind.CHECKBOX and w.name.lower() == "disable"), None)
+        up_nd = next((w for w in rnodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "up"), None)
+        dn_nd = next((w for w in rnodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "down"), None)
+        row_title = clean_inline(title_nd.text) if title_nd is not None else tr(f"Categoria {ridx + 1}", f"Category {ridx + 1}")
+        clip_ref = chk_nd or title_nd or up_nd or dn_nd
+        if chk_nd is not None:
+            items.append(
+                VirtualItem(
+                    item_id=f"outliner_options:cat:{ridx}:toggle",
+                    label=row_title,
+                    value="",
+                    kind=VirtualItemKind.CHECKBOX,
+                    enabled=bool(chk_nd.enabled),
+                    checked=chk_nd.checked,
+                    focused=bool(chk_nd.focused),
+                    section=sec_cat,
+                    target_point=chk_nd.rect.client_center if chk_nd.rect else None,
+                    raw_path=chk_nd.container_path,
+                    **clip_kwargs(clip_ref),
+                )
+            )
+        elif title_nd is not None:
+            items.append(
+                VirtualItem(
+                    item_id=f"outliner_options:cat:{ridx}:title",
+                    label=row_title,
+                    value="",
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section=sec_cat,
+                    target_point=None,
+                    raw_path=title_nd.container_path,
+                    **clip_kwargs(clip_ref),
+                )
+            )
+        if up_nd is not None:
+            items.append(
+                VirtualItem(
+                    item_id=f"outliner_options:cat:{ridx}:up",
+                    label=tr(f"{row_title}: Sposta su", f"{row_title}: Move up"),
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(up_nd.enabled),
+                    checked=None,
+                    focused=bool(up_nd.focused),
+                    section=sec_cat,
+                    target_point=up_nd.rect.client_center if up_nd.rect else None,
+                    raw_path=up_nd.container_path,
+                    **clip_kwargs(up_nd),
+                )
+            )
+        if dn_nd is not None:
+            items.append(
+                VirtualItem(
+                    item_id=f"outliner_options:cat:{ridx}:down",
+                    label=tr(f"{row_title}: Sposta giù", f"{row_title}: Move down"),
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(dn_nd.enabled),
+                    checked=None,
+                    focused=bool(dn_nd.focused),
+                    section=sec_cat,
+                    target_point=dn_nd.rect.client_center if dn_nd.rect else None,
+                    raw_path=dn_nd.container_path,
+                    **clip_kwargs(dn_nd),
+                )
+            )
+
+    # Spinner: supports both container traversal (SPINNER + _prev/_next) and Z-order fallback (spinner_upButton/spinner_downButton).
+    sp_title_nd = next((w for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "planet_display_mode_spinner_title" and clean_inline(w.text)), None)
+    sp_val_nd = next((w for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "planet_display_mode_spinner_value" and clean_inline(w.text)), None)
+    sp_nd = next((w for w in vis if w.kind == WidgetKind.SPINNER and "planet_display_mode_spinner" in w.name.lower()), None)
+    prev_nd = next(
+        (w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in ("planet_display_mode_spinner_prev", "spinner_upbutton")),
+        None,
+    )
+    next_nd = next(
+        (w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in ("planet_display_mode_spinner_next", "spinner_downbutton")),
+        None,
+    )
+    if any(x is not None for x in (sp_nd, prev_nd, next_nd, sp_val_nd)):
+        sp_lbl = clean_inline(sp_title_nd.text) if sp_title_nd is not None else tr("Modalità visualizzazione pianeti", "Planet display mode")
+        sp_val = clean_inline(sp_val_nd.text) if sp_val_nd is not None else ""
+        prev_pt = prev_nd.rect.client_center if (prev_nd is not None and prev_nd.rect is not None) else None
+        next_pt = next_nd.rect.client_center if (next_nd is not None and next_nd.rect is not None) else None
+        tgt_pt = next_pt or prev_pt or (sp_nd.rect.client_center if (sp_nd is not None and sp_nd.rect is not None) else None)
+        items.append(
+            VirtualItem(
+                item_id="outliner_options:opt:planet_display_mode",
+                label=sp_lbl,
+                value=sp_val,
+                kind=VirtualItemKind.SPIN_OPTION,
+                enabled=bool((sp_nd.enabled if sp_nd is not None else True) and (prev_nd is not None or next_nd is not None)),
+                checked=None,
+                focused=bool(sp_nd.focused if sp_nd is not None else False),
+                section=sec_extra,
+                target_point=tgt_pt,
+                prev_point=prev_pt,
+                next_point=next_pt,
+                prev_enabled=bool(prev_nd is not None and prev_nd.enabled and prev_pt is not None),
+                next_enabled=bool(next_nd is not None and next_nd.enabled and next_pt is not None),
+                raw_path=(sp_nd or prev_nd or next_nd or sp_val_nd).container_path,
+            )
+        )
+
+    extra_checkboxes = (
+        ("notification_checkbox", "notification_checkbox_text", tr("Notifiche messaggi", "Message notifications")),
+        ("custom_tab_checkbox", "custom_tab_checkbox_text", tr("Scheda personalizzata Outliner", "Custom Outliner tab")),
+    )
+    for chk_name, txt_name, fb_lbl in extra_checkboxes:
+        chk_nd = next((w for w in vis if w.kind == WidgetKind.CHECKBOX and w.name.lower() == chk_name), None)
+        if chk_nd is None:
+            continue
+        txt_nd = next((w for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == txt_name and clean_inline(w.text)), None)
+        lbl = clean_inline(txt_nd.text) if txt_nd is not None else fb_lbl
+        items.append(
+            VirtualItem(
+                item_id=f"outliner_options:opt:{chk_name}",
+                label=lbl,
+                value="",
+                kind=VirtualItemKind.CHECKBOX,
+                enabled=bool(chk_nd.enabled),
+                checked=chk_nd.checked,
+                focused=bool(chk_nd.focused),
+                section=sec_extra,
+                target_point=chk_nd.rect.client_center if chk_nd.rect else None,
+                raw_path=chk_nd.container_path,
+                **clip_kwargs(chk_nd),
+            )
+        )
+
+    close_btn = next(
+        (w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in ("close", "close_button") and w.rect and w.rect.client_center),
+        None,
+    )
+    if close_btn is not None:
+        items.append(
+            VirtualItem(
+                item_id="outliner_options:action:close",
+                label=clean_inline(close_btn.text) or tr("Chiudi Opzioni Outliner", "Close Outliner Options"),
+                value="",
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(close_btn.enabled),
+                checked=None,
+                focused=bool(close_btn.focused),
+                section=sec_act,
+                target_point=close_btn.rect.client_center,
+                raw_path=close_btn.container_path,
+            )
+        )
+
+    sections: list[str] = []
+    for it in items:
+        if it.section not in sections:
+            sections.append(it.section)
+    cat_count = len(rows)
+    sub = tr(f"{cat_count} categorie", f"{cat_count} categories") if cat_count else ""
+    return VirtualView(
+        view_id="outliner_options",
+        title=title,
+        subtitle=sub,
+        sections=tuple(sections),
+        items=tuple(items),
+        escape_closes=True,
+    )
+
+
 def build_resettlement_economy_view(
     snapshot: ProbeSnapshot,
     window: WindowSnapshot | None = None,
@@ -38,10 +228,13 @@ def build_resettlement_economy_view(
     if win is None:
         return VirtualView("savegame_view", tr("Gestione", "Management"), "", (), (), escape_closes=True)
     vid = win.name or win.source or "savegame_view"
+    vis = [w for w in win.widgets if w.visible and not w.covered]
+    if vid == "outliner_options" or win.source == "outliner_options":
+        return _build_outliner_options_view(vis)
+
     meta = _ECON_META_EN if is_english() else _ECON_META
     default_meta = ("Management", "Information", "Controls") if is_english() else ("Gestione", "Informazioni", "Controlli")
     title, sec_info, sec_ctrl = meta.get(vid, meta.get(win.source, default_meta))
-    vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
 
     close_names = {"close", "close_button", "hide", "cancel", "cancel_button"}

@@ -10,7 +10,7 @@ from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
 _ICON_TOKEN_RE = re.compile(r"\b(?:job_[a-z_]+(?:\|\d+)?|energy|unity|physics|society|engineering|military_power)\b\s*", re.IGNORECASE)
-_AREA_RE = re.compile(r"/area_(\d+)/", re.IGNORECASE)
+_AREA_RE = re.compile(r"/(?:area_|areas_window/grid/row_)(\d+)/", re.IGNORECASE)
 _SELECT_ROW_RE = re.compile(r"/select_window/list/row_(\d+)/", re.IGNORECASE)
 _RES_ROW_RE = re.compile(r"/researched_window/list/row_(\d+)/", re.IGNORECASE)
 
@@ -39,10 +39,27 @@ def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
         (
             _clean(w.text)
             for w in vis
-            if w.kind == WidgetKind.TEXT and w.name.lower() == "header" and "/select_window/" in w.container_path.lower()
+            if w.kind == WidgetKind.TEXT
+            and w.name.lower() == "header"
+            and w.container_path.lower().endswith("/select_window/header")
+            and _clean(w.text)
         ),
         "",
     )
+    if not header:
+        header = next(
+            (
+                _clean(w.text)
+                for w in vis
+                if w.kind == WidgetKind.TEXT
+                and w.name.lower() == "header"
+                and "/select_window/" in w.container_path.lower()
+                and "/list/" not in w.container_path.lower()
+                and "/unlocks/" not in w.container_path.lower()
+                and _clean(w.text)
+            ),
+            "",
+        )
     rows: dict[int, dict[str, list[RawWidgetNode]]] = {}
     for w in vis:
         m = _SELECT_ROW_RE.search(w.container_path)
