@@ -12,6 +12,7 @@ from .galaxy_atlas import (
     build_system_detail_view,
 )
 from .models import ProviderStatus
+from .reason_labels import translate_reason_it, translate_status_it
 from .speech_priority import SpeechPriority
 from .views.builder import build_virtual_view
 from .views.models import VirtualView
@@ -70,7 +71,7 @@ def refresh_galaxy_snapshot(
         GalaxyStatus.SCHEMA_MISMATCH: "Versione di Stellaris non compatibile con l'Atlante Galattico.",
         GalaxyStatus.DETACHED: "Processo Stellaris non agganciato.",
     }
-    msg = msgs.get(snap.status, f"Lettura galassia non riuscita: {snap.reason or snap.status.value}.")
+    msg = msgs.get(snap.status, f"Lettura galassia non riuscita: {translate_reason_it(snap.reason) or translate_status_it(snap.status)}.")
     ctrl._telemetry.record_event("atlas", f"snapshot failed status={snap.status.value} reason={snap.reason}")
     ctrl._speech.beep(260.0, 40, volume=26)
     ctrl._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
@@ -445,7 +446,7 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
                                 ctrl.poll_once()
                         else:
                             ctrl._speech.say(
-                                f"Impossibile selezionare {body.name}: {reason}.",
+                                f"Impossibile selezionare {body.name}: {translate_reason_it(reason) or 'operazione non riuscita'}.",
                                 priority=SpeechPriority.USER_ACTION,
                                 interrupt=True,
                             )
@@ -468,7 +469,7 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
                 )
             else:
                 ctrl._speech.say(
-                    f"Impossibile centrare {node.name}: {reason}.",
+                    f"Impossibile centrare {node.name}: {translate_reason_it(reason) or 'operazione non riuscita'}.",
                     priority=SpeechPriority.USER_ACTION,
                     interrupt=True,
                 )
@@ -496,7 +497,7 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
             )
         else:
             ctrl._speech.say(
-                f"Impossibile aprire ricerca rapida per {node.name}: {reason}.",
+                f"Impossibile aprire ricerca rapida per {node.name}: {translate_reason_it(reason) or 'operazione non riuscita'}.",
                 priority=SpeechPriority.USER_ACTION,
                 interrupt=True,
             )

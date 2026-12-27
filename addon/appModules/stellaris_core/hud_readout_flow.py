@@ -16,6 +16,8 @@ from .galaxy_atlas import (
     format_fleet_combat_status,
 )
 from .models import ProbeSnapshot, ProviderStatus
+from .overlay_flow import is_in_game_snapshot
+from .reason_labels import translate_reason_it, translate_status_it
 from .speech_priority import SpeechPriority
 from .version import ADDON_VERSION
 from .views.combat_view import format_combat_summary
@@ -172,12 +174,7 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
     if snap is None or snap.status != ProviderStatus.READY or snap.viewport is None:
         ctrl._announce_unavailable()
         return
-    in_game = any(
-        w.name in ("maingui", "outliner", "fleet_view")
-        or w.source in ("maingui", "outliner", "fleet_view")
-        for w in snap.windows
-    )
-    if not in_game:
+    if not is_in_game_snapshot(snap):
         ctrl._speech.say(
             "Gli ordini su mappa sono disponibili solo in partita.",
             priority=SpeechPriority.USER_ACTION,
@@ -205,7 +202,7 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
             ok, reason = rc_fn(pt.x, pt.y)
             ctrl._telemetry.record_command("sysbody_order", item_id=cur_item.item_id, item_label=lbl, detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}")
             if not ok:
-                ctrl._speech.say(f"Ordine su {lbl} non inviato: {reason}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                ctrl._speech.say(f"Ordine su {lbl} non inviato: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
                 return
             ctrl._speech.beep(660.0, 20, volume=24)
             if reason == "dispatched_async":
@@ -242,7 +239,7 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
     )
     if not ok:
         ctrl._speech.say(
-            f"Ordine non inviato: {reason}.",
+            f"Ordine non inviato: {translate_reason_it(reason) or 'operazione non riuscita'}.",
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -266,7 +263,9 @@ def get_status_text(ctrl: AccessibilityController) -> str:
     snap = ctrl._last_snapshot
     if snap is None:
         return f"StellarisAccess {ADDON_VERSION}, {state}, log {log_lbl}. Nessuna lettura ancora eseguita."
-    status_txt = f"{snap.status.value} ({snap.reason})" if snap.reason else snap.status.value
+    st_it = translate_status_it(snap.status)
+    rs_it = translate_reason_it(snap.reason)
+    status_txt = f"{st_it} ({rs_it})" if rs_it else st_it
     view = ctrl._nav.current_view
     if view is not None:
         return (

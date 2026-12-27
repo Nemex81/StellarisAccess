@@ -8,6 +8,7 @@ from enum import Enum
 import math
 from typing import Mapping
 
+from .reason_labels import translate_reason_it, translate_status_it
 from .views.models import VirtualItem, VirtualItemKind, VirtualView
 
 
@@ -116,7 +117,7 @@ def format_fleet_combat_status(snapshot: FleetStatusSnapshot) -> str:
     if snapshot.status != GalaxyStatus.READY:
         if snapshot.status == GalaxyStatus.NOT_IN_GAME:
             return "Lo stato flotte e combattimenti è disponibile solo in partita."
-        return f"Stato flotte non disponibile: {snapshot.reason or snapshot.status.value}."
+        return f"Stato flotte non disponibile: {translate_reason_it(snapshot.reason) or translate_status_it(snapshot.status)}."
     total = len(snapshot.fleets)
     if total == 0:
         return "Nessuna flotta del tuo impero rilevata."
@@ -166,7 +167,7 @@ def format_diplomacy_war_status(snapshot: DiplomacyStatusSnapshot) -> str:
     if snapshot.status != GalaxyStatus.READY:
         if snapshot.status == GalaxyStatus.NOT_IN_GAME:
             return "Lo stato diplomazia e guerre è disponibile solo in partita."
-        return f"Stato diplomazia non disponibile: {snapshot.reason or snapshot.status.value}."
+        return f"Stato diplomazia non disponibile: {translate_reason_it(snapshot.reason) or translate_status_it(snapshot.status)}."
     if not snapshot.contacts:
         return "Nessun contatto diplomatico stabilito e nessuna guerra attiva."
     wars = snapshot.wars
@@ -411,7 +412,7 @@ def build_galaxy_atlas_view(
         r = routes.get(node.system_id)
         parts = [
             _format_route_prose(r),
-            f"intel {intel_level_label(node.intel_level)}",
+            f"informazioni {intel_level_label(node.intel_level)}",
             transit_status_label(node.transit_status, node.owner_name),
             f"{len(node.hyperlanes)} iperlinee",
         ]
@@ -565,7 +566,7 @@ def build_system_detail_view(
             ),
             VirtualItem(
                 item_id="atlas:info:intel",
-                label="Livello intel",
+                label="Livello informazioni",
                 value=intel_level_label(node.intel_level),
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
@@ -644,7 +645,7 @@ def build_system_detail_view(
             VirtualItem(
                 item_id="atlas:body:hidden",
                 label="Corpi celesti nascosti",
-                value="Livello intel insufficiente per rilevare pianeti e corpi del sistema.",
+                value="Livello informazioni insufficiente per rilevare pianeti e corpi del sistema.",
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
@@ -726,7 +727,7 @@ def build_system_detail_view(
             VirtualItem(
                 item_id=f"atlas:action:center:{node.system_id}",
                 label="Centra sulla mappa tramite Ricerca Rapida",
-                value="Apre gotobox cercando il nome del sistema senza scrivere in memoria.",
+                value="Apre la Ricerca Rapida Sistemi cercando il nome del sistema senza scrivere in memoria.",
                 kind=VirtualItemKind.BUTTON,
                 enabled=True,
                 checked=None,
@@ -903,7 +904,7 @@ def format_atlas_summary(
         return (
             f"Sistema {node.name}, {node.star_class or 'classe sconosciuta'}. "
             f"{transit_status_label(node.transit_status, node.owner_name)}. "
-            f"Intel {intel_level_label(node.intel_level)}. "
+            f"Informazioni {intel_level_label(node.intel_level)}. "
             f"{_format_route_prose(r)}. "
             f"{known_lbl}, {unk_lbl}. {bodies_txt}."
         )

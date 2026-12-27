@@ -658,6 +658,15 @@ class Win32MemoryBackend:
     def exe_path(self) -> str:
         return self._exe_path
 
+    def get_exe_path(self) -> str:
+        """Return the resolved executable path of the attached Stellaris process."""
+        if not self._exe_path and self._hproc:
+            q_buf = ctypes.create_unicode_buffer(520)
+            q_len = wt.DWORD(520)
+            if _K32.QueryFullProcessImageNameW(self._hproc, 0, q_buf, ctypes.byref(q_len)):
+                self._exe_path = q_buf.value
+        return self._exe_path
+
     def get_process_id(self) -> int:
         return self._pid
 

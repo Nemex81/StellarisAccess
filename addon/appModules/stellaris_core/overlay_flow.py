@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .help_catalog import build_context_help_view, build_global_help_view
-from .models import ProviderStatus
+from .models import ProbeSnapshot, ProviderStatus
+from .reason_labels import translate_reason_it
 from .speech_priority import SpeechPriority
 from .views.builder import build_virtual_view
 from .views.government_view import build_empire_launcher_view
@@ -121,6 +122,33 @@ def toggle_outliner_mode(ctrl: AccessibilityController) -> None:
         ctrl.poll_once()
 
 
+_FRONTEND_ONLY_SOURCES = frozenset(
+    {
+        "frontendgui",
+        "game_setup",
+        "settings_view",
+        "credits",
+        "additional_content",
+        "customize_species_view",
+        "gamesetup_customization",
+    }
+)
+
+
+def is_in_game_snapshot(snap: ProbeSnapshot | None) -> bool:
+    """Return True when the snapshot represents an active in-game session (any non-frontend window)."""
+    if snap is None or snap.status != ProviderStatus.READY:
+        return False
+    for w in snap.windows:
+        if w.name in ("maingui", "outliner") or w.source in ("maingui", "outliner"):
+            return True
+    for w in snap.windows:
+        if w.visible and w.source not in _FRONTEND_ONLY_SOURCES and not w.source.startswith("frontend_view_"):
+            if w.name != "loadgame_view" and w.source != "loadgame_view":
+                return True
+    return False
+
+
 def open_sidebar_panel(
     ctrl: AccessibilityController,
     *,
@@ -130,7 +158,7 @@ def open_sidebar_panel(
     label_it: str,
     cmd_name: str,
 ) -> None:
-    """Open or toggle an in-game left-sidebar panel via hover-and-click."""
+    """Open or toggle an in-game left-sidebar panel via viewport-scaled hover-and-click."""
     if ctrl._help_mode:
         close_help_overlay(ctrl, announce=False)
     snap = ctrl._last_snapshot
@@ -143,25 +171,20 @@ def open_sidebar_panel(
     if cur is not None and cur.view_id in toggle_view_ids:
         ctrl.go_back()
         return
-    in_game_wins = (
-        "maingui", "outliner", "planet_view", "fleet_view", "starbase_view",
-        "technology_view", "market_view", "monthly_trade_view",
-        "fleet_manager_view", "expansion_planner_view", "colonize_planet_view",
-        "combat_view", "combat_stats_view",
-        "council_view", "government_view", "edicts_view", "factions_view", "situation_log", "empire_view",
-        "leaders_view", "leader_pool_view", "traditions_view", "ascension_perks_view", "species_view",
-        "galaxy_view", "diplomacy_view", "first_contact_view", "espionage_operation_view", "agreement_negotiation_view",
-        "federation_view", "galactic_community_view", "waroverview", "war_goals_view", "claims_view",
-        "discoveries_view",
-    )
-    in_game = any(w.name in in_game_wins or w.source in in_game_wins for w in snap.windows)
-    if not in_game:
+    if not is_in_game_snapshot(snap):
         ctrl._speech.say(
             f"{label_it} è disponibile solo in partita.",
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
         return
+    vp = snap.viewport
+    vp_w = int(vp.viewport_width) if vp is not None and vp.viewport_width > 0 else 1280
+    vp_h = int(vp.viewport_height) if vp is not None and vp.viewport_height > 0 else 720
+    # Left sidebar in pdx_oldgui scales with gui_scale (scale_x/scale_y), NOT viewport aspect ratio.
+    sx = float(vp.scale_x) if vp is not None and vp.scale_x > 0 else 1.0
+    sy = float(vp.scale_y) if vp is not None and vp.scale_y > 0 else 1.0
+    scaled_fb_y = max(24, min(vp_h - 24, int(round(fallback_y * sy))))
     mg_win = next((w for w in snap.windows if w.name == "maingui" or w.source == "maingui"), None)
     sb_btn = next(
         (w for w in mg_win.widgets if w.container_path == sidebar_path),
@@ -170,24 +193,29 @@ def open_sidebar_panel(
     if sb_btn is not None and sb_btn.rect is not None and sb_btn.rect.client_center is not None:
         bx, by = int(sb_btn.rect.client_center.x), int(sb_btn.rect.client_center.y)
     else:
-        bx, by = -96, fallback_y
-    if bx >= 0:
+        bx, by = -int(round(96 * sx)), scaled_fb_y
+    if bx >= 0 and bx < vp_w and by >= 0 and by < vp_h:
         ok, reason = ctrl._executor.click_client(bx, by)
     else:
         hover_fn = getattr(ctrl._executor, "hover_and_click_client", None)
-        target_x = bx + 220 if bx + 220 > 10 else 124
+        hover_x = max(4, min(vp_w - 4, int(round(10 * sx))))
+        hover_y = max(24, min(vp_h - 24, int(round(200 * sy))))
+        # Sidebar expands ~220 scaled px; use real button offset when cached.
+        target_x = bx + int(round(220 * sx)) if (bx < 0 and bx + int(round(220 * sx)) > hover_x) else int(round(124 * sx))
+        target_x = max(hover_x + 8, min(vp_w - 8, target_x))
+        target_y = max(24, min(vp_h - 24, by if 0 <= by < vp_h else scaled_fb_y))
         if hover_fn is not None:
-            ok, reason = hover_fn(10, 200, target_x, by)
+            ok, reason = hover_fn(hover_x, hover_y, target_x, target_y)
         else:
-            ok, reason = ctrl._executor.click_client(target_x, by)
+            ok, reason = ctrl._executor.click_client(target_x, target_y)
     ctrl._telemetry.record_command(
         cmd_name,
         view_id=cur.view_id if cur else "",
-        detail=f"btn=({bx},{by}) ok={ok} reason={reason}",
+        detail=f"btn=({bx},{by}) vp=({vp_w},{vp_h}) ok={ok} reason={reason}",
     )
     if not ok:
         ctrl._speech.say(
-            f"Impossibile aprire {label_it}: {reason}.",
+            f"Impossibile aprire {label_it}: {translate_reason_it(reason) or 'operazione non riuscita'}.",
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -251,12 +279,7 @@ def open_technology_view(ctrl: AccessibilityController) -> None:
     if snap is None or snap.status != ProviderStatus.READY:
         ctrl._announce_unavailable()
         return
-    in_game = any(
-        w.name in ("maingui", "outliner", "technology_view", "fleet_view", "planet_view")
-        or w.source in ("maingui", "outliner", "technology_view", "fleet_view", "planet_view")
-        for w in snap.windows
-    )
-    if not in_game:
+    if not is_in_game_snapshot(snap):
         ctrl._speech.say(
             "La finestra Ricerca Scientifica è disponibile solo in partita.",
             priority=SpeechPriority.USER_ACTION,
@@ -271,7 +294,7 @@ def open_technology_view(ctrl: AccessibilityController) -> None:
     )
     if not ok:
         ctrl._speech.say(
-            f"Impossibile aprire la Ricerca Scientifica: {reason}.",
+            f"Impossibile aprire la Ricerca Scientifica: {translate_reason_it(reason) or 'operazione non riuscita'}.",
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -290,12 +313,7 @@ def open_gotobox(ctrl: AccessibilityController) -> None:
     if snap is None or snap.status != ProviderStatus.READY:
         ctrl._announce_unavailable()
         return
-    in_game = any(
-        w.name in ("maingui", "outliner", "fleet_view", "gotobox")
-        or w.source in ("maingui", "outliner", "fleet_view", "gotobox")
-        for w in snap.windows
-    )
-    if not in_game:
+    if not is_in_game_snapshot(snap):
         ctrl._speech.say(
             "La ricerca rapida sistemi è disponibile solo in partita.",
             priority=SpeechPriority.USER_ACTION,
@@ -310,7 +328,7 @@ def open_gotobox(ctrl: AccessibilityController) -> None:
     )
     if not ok:
         ctrl._speech.say(
-            f"Impossibile aprire la ricerca rapida: {reason}.",
+            f"Impossibile aprire la ricerca rapida: {translate_reason_it(reason) or 'operazione non riuscita'}.",
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -455,7 +473,7 @@ def activate_system_bodies_item(ctrl: AccessibilityController, item_id: str) -> 
         detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}",
     )
     if not ok:
-        ctrl._speech.say(f"Selezione di {label} non riuscita: {reason}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        ctrl._speech.say(f"Selezione di {label} non riuscita: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     ctrl._speech.beep(660.0, 20, volume=24)
     ctrl._speech.say(f"Selezione di {label}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
