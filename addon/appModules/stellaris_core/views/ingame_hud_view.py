@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from ..widget_labels import is_decorative_widget, resolve_widget_label
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _RESOURCE_LABELS: tuple[tuple[str, str], ...] = (
@@ -167,6 +168,35 @@ def build_ingame_hud_view(
             )
         )
 
+    # Compact bottom bar support (main_bottom.gui) when present in snapshot.
+    mb_win = next((w for w in snapshot.windows if (w.name == "main_bottom" or w.source == "main_bottom") and w.visible), None)
+    if mb_win is not None:
+        mb_seen: set[str] = set()
+        for idx_mb, mb in enumerate(mb_win.widgets):
+            if not mb.visible or is_decorative_widget(mb):
+                continue
+            if mb.kind == WidgetKind.BUTTON and mb.rect and mb.rect.client_center:
+                lbl_mb = resolve_widget_label(mb, fallback_index=idx_mb + 1)
+                if lbl_mb.startswith("Pulsante "):
+                    continue
+                if lbl_mb in mb_seen:
+                    continue
+                mb_seen.add(lbl_mb)
+                items.append(
+                    VirtualItem(
+                        item_id=f"hud:bottom:{mb.name.lower()}:{idx_mb}",
+                        label=lbl_mb,
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(mb.enabled and not mb.covered),
+                        checked=None,
+                        focused=bool(mb.focused),
+                        section="Barra Inferiore",
+                        target_point=mb.rect.client_center,
+                        raw_path=mb.container_path,
+                    )
+                )
+
     sections: list[str] = []
     for item in items:
         if item.section not in sections:
@@ -226,6 +256,35 @@ def build_start_screen_view(
                     raw_path=w.container_path,
                 )
             )
+
+    # Compact bottom bar support (main_bottom.gui) when present in snapshot.
+    mb_win = next((w for w in snapshot.windows if (w.name == "main_bottom" or w.source == "main_bottom") and w.visible), None)
+    if mb_win is not None:
+        mb_seen: set[str] = set()
+        for idx_mb, mb in enumerate(mb_win.widgets):
+            if not mb.visible or is_decorative_widget(mb):
+                continue
+            if mb.kind == WidgetKind.BUTTON and mb.rect and mb.rect.client_center:
+                lbl_mb = resolve_widget_label(mb, fallback_index=idx_mb + 1)
+                if lbl_mb.startswith("Pulsante "):
+                    continue
+                if lbl_mb in mb_seen:
+                    continue
+                mb_seen.add(lbl_mb)
+                items.append(
+                    VirtualItem(
+                        item_id=f"hud:bottom:{mb.name.lower()}:{idx_mb}",
+                        label=lbl_mb,
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(mb.enabled and not mb.covered),
+                        checked=None,
+                        focused=bool(mb.focused),
+                        section="Barra Inferiore",
+                        target_point=mb.rect.client_center,
+                        raw_path=mb.container_path,
+                    )
+                )
 
     sections: list[str] = []
     for item in items:

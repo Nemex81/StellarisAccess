@@ -135,7 +135,7 @@ def _format_member_label(node_map: dict[str, RawWidgetNode]) -> tuple[str, str]:
 
     for key, prefix in (
         ("colony_count", "colonie"),
-        ("num_pops", "pop"),
+        ("num_pops", "popolazione"),
         ("approval_label", "approvazione"),
         ("influence_label", "influenza"),
         ("monthly_change", "mensile"),

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from ..widget_labels import resolve_widget_label
+from .generic_view_builder import build_structured_items, clip_kwargs
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _TAB_ORDER = (
@@ -101,7 +103,7 @@ def _build_option_tab_items(
             items.append(
                 VirtualItem(
                     item_id=f"{sub_name}:{stem}",
-                    label=label_node.text or stem,
+                    label=label_node.text or "Opzione",
                     value=sb.text if sb is not None else "",
                     kind=VirtualItemKind.SLIDER,
                     enabled=(prev_en or next_en or (bool(sb.enabled) if sb is not None else True)),
@@ -132,7 +134,7 @@ def _build_option_tab_items(
             items.append(
                 VirtualItem(
                     item_id=f"{sub_name}:{stem}",
-                    label=label_node.text or stem,
+                    label=label_node.text or "Opzione",
                     value=val_node.text if val_node is not None else "",
                     kind=VirtualItemKind.SPIN_OPTION,
                     enabled=(prev_en or next_en),
@@ -165,13 +167,13 @@ def _build_option_tab_items(
         if any(e.name.lower().startswith(stem) for e in editboxes):
             continue
 
-        # 4. Standalone label (e.g. Hyperlane Opacity / Mouse Wheel Speed sliders)
+        # 4. Standalone label (no real slider/spinner buttons attached -> TEXT, never a broken SLIDER)
         items.append(
             VirtualItem(
                 item_id=f"{sub_name}:{stem}",
-                label=label_node.text or stem,
+                label=label_node.text or "Opzione",
                 value=val_node.text if val_node is not None else "",
-                kind=VirtualItemKind.SLIDER if sub_name in ("settings_video", "settings_gameplay") else VirtualItemKind.TEXT,
+                kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
@@ -180,6 +182,33 @@ def _build_option_tab_items(
                     label_node.rect.client_center if label_node.rect is not None else None
                 ),
                 raw_path=label_node.container_path,
+                **clip_kwargs(label_node),
+            )
+        )
+
+    # 5. Checkboxes inside option tabs (video, audio, gameplay, accessibility)
+    seen_chk_paths: set[str] = set()
+    for idx_c, w in enumerate(widgets):
+        if w.kind != WidgetKind.CHECKBOX or not w.visible:
+            continue
+        if w.container_path in seen_chk_paths:
+            continue
+        seen_chk_paths.add(w.container_path)
+        stem = _stem(w.name.lower(), "_value")
+        lbl = label_map.get(stem)
+        items.append(
+            VirtualItem(
+                item_id=f"{sub_name}:chk:{w.name.lower()}:{idx_c}",
+                label=(lbl.text if lbl is not None and lbl.text else resolve_widget_label(w, fallback_index=idx_c + 1)),
+                value="",
+                kind=VirtualItemKind.CHECKBOX,
+                enabled=bool(w.enabled and not w.covered),
+                checked=w.checked,
+                focused=bool(w.focused),
+                section="Opzioni",
+                target_point=w.rect.client_center if w.rect is not None else None,
+                raw_path=w.container_path,
+                **clip_kwargs(w),
             )
         )
 
@@ -189,7 +218,7 @@ def _build_option_tab_items(
         items.append(
             VirtualItem(
                 item_id=f"{sub_name}:{edit.name.lower()}",
-                label=(lbl.text if lbl is not None and lbl.text else edit.name),
+                label=(lbl.text if lbl is not None and lbl.text else "Campo di testo"),
                 value=edit.text,
                 kind=VirtualItemKind.EDITBOX,
                 enabled=bool(edit.enabled and not edit.covered),
@@ -208,13 +237,18 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
     items: list[VirtualItem] = []
     by_name = {w.name.lower(): w for w in widgets}
 
+    msg_fb = {
+        "messages_sub_tab": "Messaggi",
+        "alerts_sub_tab": "Avvisi",
+        "reset_message_settings_button": "Ripristina impostazioni messaggi",
+    }
     for key in ("messages_sub_tab", "alerts_sub_tab", "reset_message_settings_button"):
         w = by_name.get(key)
         if w is not None:
             items.append(
                 VirtualItem(
                     item_id=f"settings_messages:{key}",
-                    label=w.text or key,
+                    label=w.text or msg_fb.get(key, "Opzione"),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(w.enabled and not w.covered),
@@ -232,7 +266,7 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
         items.append(
             VirtualItem(
                 item_id="settings_messages:auto_unpause_value",
-                label=(chk_lbl.text if chk_lbl is not None and chk_lbl.text else "Auto-Unpause"),
+                label=(chk_lbl.text if chk_lbl is not None and chk_lbl.text else "Riprendi automaticamente"),
                 value="",
                 kind=VirtualItemKind.CHECKBOX,
                 enabled=bool(chk.enabled and not chk.covered),
@@ -261,13 +295,21 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
             )
         )
 
+    filter_fb = {
+        "filter_all_button": "Tutti",
+        "filter_popup_button": "Avvisi a finestra",
+        "filter_toast_button": "Avvisi rapidi",
+        "filter_notification_button": "Notifiche",
+        "filter_pause_button": "Con pausa",
+        "filter_hidden_button": "Nascosti",
+    }
     for w in widgets:
         low = w.name.lower()
         if w.kind == WidgetKind.BUTTON and low.startswith("filter_") and low.endswith("_button"):
             items.append(
                 VirtualItem(
                     item_id=f"settings_messages:{low}",
-                    label=w.text or low,
+                    label=w.text or filter_fb.get(low, "Filtro"),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(w.enabled and not w.covered),
@@ -278,6 +320,25 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
                     raw_path=w.container_path,
                 )
             )
+    # Message and alert list rows inside settings_messages.
+    msg_rows = [
+        w
+        for w in widgets
+        if w.visible and not w.covered and "/row_" in w.container_path.lower()
+    ]
+    if msg_rows:
+        items.extend(
+            build_structured_items(
+                msg_rows,
+                prefix="settings_messages:row",
+                section_edit="Tipi di Messaggio e Avviso",
+                section_ctrl="Tipi di Messaggio e Avviso",
+                section_rows="Tipi di Messaggio e Avviso",
+                section_text="Tipi di Messaggio e Avviso",
+                assign_generic_close=False,
+                max_items=200,
+            )
+        )
     return items
 
 
@@ -304,6 +365,13 @@ def build_settings_view(
 
     # 1. Tabs section (stable container button names, language-independent)
     tab_nodes: list[tuple[int, VirtualItem]] = []
+    tab_fb = {
+        "video_button": "Grafica",
+        "audio_button": "Audio",
+        "gameplay_button": "Gioco",
+        "message_tab_button": "Messaggi e Avvisi",
+        "accessibility_button": "Accessibilità",
+    }
     for idx, tab_name in enumerate(_TAB_ORDER):
         w = by_name.get(tab_name)
         if w is None:
@@ -315,7 +383,7 @@ def build_settings_view(
                 sort_x,
                 VirtualItem(
                     item_id=f"tab:{tab_name}",
-                    label=w.text or tab_name,
+                    label=w.text or tab_fb.get(tab_name, "Scheda"),
                     value="",
                     kind=VirtualItemKind.TAB,
                     enabled=bool(w.enabled and not w.covered),

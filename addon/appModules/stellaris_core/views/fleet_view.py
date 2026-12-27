@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from ..widget_labels import is_decorative_widget, resolve_widget_label
+from .generic_view_builder import clip_kwargs
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _STAT_PREFIX_RE = re.compile(
@@ -110,6 +112,10 @@ def build_fleet_view(
         ("investigate", ""),
         ("cancel_fleet_automation", ""),
         ("assign_character_button", ""),
+        ("rename_button", ""),
+        ("inspect", ""),
+        ("open_diplomacy", ""),
+        ("open_espionage", ""),
         ("focus_on", "/top/"),
         ("deselect", "/top/"),
         ("disband", "/top/"),
@@ -120,7 +126,7 @@ def build_fleet_view(
             items.append(
                 VirtualItem(
                     item_id=f"fleet:btn:{btn_name}",
-                    label=_clean(btn.text) or _BTN_LABELS_IT.get(btn_name, btn_name),
+                    label=_clean(btn.text) or _BTN_LABELS_IT.get(btn_name, resolve_widget_label(btn)),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(btn.enabled),
@@ -129,8 +135,52 @@ def build_fleet_view(
                     section="Azioni Flotta",
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
+                    **clip_kwargs(btn),
                 )
             )
+
+    # Fleet orders/actions bar, automation checkboxes, and ship rows.
+    seen_paths = {i.raw_path for i in items if i.raw_path}
+    for idx, w in enumerate(vis):
+        if w.container_path in seen_paths or is_decorative_widget(w):
+            continue
+        pl = w.container_path.lower()
+        if w.kind == WidgetKind.CHECKBOX and w.rect and w.rect.client_center:
+            items.append(
+                VirtualItem(
+                    item_id=f"fleet:chk:{idx}:{w.name.lower()}",
+                    label=resolve_widget_label(w, fallback_index=idx + 1),
+                    value="",
+                    kind=VirtualItemKind.CHECKBOX,
+                    enabled=bool(w.enabled),
+                    checked=w.checked,
+                    focused=bool(w.focused),
+                    section="Automazione Flotta",
+                    target_point=w.rect.client_center,
+                    raw_path=w.container_path,
+                    **clip_kwargs(w),
+                )
+            )
+            seen_paths.add(w.container_path)
+        elif w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center:
+            if any(tok in pl for tok in ("/orders/", "/actions/", "/bottom/", "/ships/", "/fleets/")):
+                sec = "Navi della Flotta" if "/ships/" in pl else "Ordini Rapidi"
+                items.append(
+                    VirtualItem(
+                        item_id=f"fleet:order:{idx}:{w.name.lower()}",
+                        label=resolve_widget_label(w, fallback_index=idx + 1),
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(w.enabled),
+                        checked=None,
+                        focused=bool(w.focused),
+                        section=sec,
+                        target_point=w.rect.client_center,
+                        raw_path=w.container_path,
+                        **clip_kwargs(w),
+                    )
+                )
+                seen_paths.add(w.container_path)
 
     sections: list[str] = []
     for item in items:

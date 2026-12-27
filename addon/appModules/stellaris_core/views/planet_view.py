@@ -5,10 +5,13 @@ from __future__ import annotations
 import re
 
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from ..widget_labels import resolve_widget_label
+from .generic_view_builder import clip_kwargs
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
 _GRID_ROW_RE = re.compile(r"/(main_districts_grid_box|districts_grid_box)/row_(\d+)/", re.IGNORECASE)
+_BLDG_ROW_RE = re.compile(r"/(buildings_grid_box|zone_buildings_grid_box|buildings_grid|blockers_grid)/row_(\d+)/", re.IGNORECASE)
 _SLB_ROW_RE = re.compile(r"/row_(\d+)/", re.IGNORECASE)
 
 _RESOURCE_NAMES_IT: dict[str, str] = {
@@ -24,7 +27,7 @@ _RESOURCE_NAMES_IT: dict[str, str] = {
     "society_research": "Sociologia",
     "engineering_research": "Ingegneria",
     "minor_artifacts": "Manufatti Minori",
-    "volatile_motes": "Granuli Volatili",
+    "volatile_motes": "Particelle volatili",
     "exotic_gases": "Gas Esotici",
     "rare_crystals": "Cristalli Rari",
     "sr_living_metal": "Metallo Vivente",
@@ -142,7 +145,7 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
             if w.name.lower() == "close" and w.container_path.lower() == "planet_view/side_bar_window/close":
                 continue
             if w.kind == WidgetKind.BUTTON:
-                lbl = _clean(w.text) or w.name.replace("_", " ").title()
+                lbl = _clean(w.text) or resolve_widget_label(w, fallback_index=idx + 1)
                 items.append(
                     VirtualItem(
                         item_id=f"planet:sb:{idx}:{w.name.lower()}",
@@ -155,6 +158,41 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
                         section=header,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
+                        **clip_kwargs(w),
+                    )
+                )
+            elif w.kind == WidgetKind.CHECKBOX:
+                lbl = _clean(w.text) or resolve_widget_label(w, fallback_index=idx + 1)
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:sb_chk:{idx}:{w.name.lower()}",
+                        label=lbl,
+                        value="",
+                        kind=VirtualItemKind.CHECKBOX,
+                        enabled=bool(w.enabled and w.rect and w.rect.client_center),
+                        checked=w.checked,
+                        focused=bool(w.focused),
+                        section=header,
+                        target_point=w.rect.client_center if w.rect is not None else None,
+                        raw_path=w.container_path,
+                        **clip_kwargs(w),
+                    )
+                )
+            elif w.kind == WidgetKind.EDITBOX:
+                lbl = resolve_widget_label(w, fallback_index=idx + 1)
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:sb_edit:{idx}:{w.name.lower()}",
+                        label=lbl,
+                        value=_clean(w.text),
+                        kind=VirtualItemKind.EDITBOX,
+                        enabled=bool(w.enabled),
+                        checked=None,
+                        focused=bool(w.focused),
+                        section=header,
+                        target_point=w.rect.client_center if w.rect is not None else None,
+                        raw_path=w.container_path,
+                        **clip_kwargs(w),
                     )
                 )
             elif w.kind == WidgetKind.TEXT and _clean(w.text) and w.name.lower() != "header":
@@ -278,7 +316,7 @@ def build_planet_view(
         ("management", ("management_tab", "management_tab_active"), "Gestione"),
         ("population", ("population_tab", "population_tab_active"), "Economia"),
         ("armies", ("armies_tab", "armies_tab_active"), "Armate"),
-        ("corporate", ("corporate_tab", "corporate_tab_active"), "Holding"),
+        ("corporate", ("corporate_tab", "corporate_tab_active"), "Filiali"),
     ):
         btn = next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in names), None)
         if btn is not None:
@@ -407,8 +445,66 @@ def build_planet_view(
 
     # 3. Distretti ed Edifici (summary tab)
     items.extend(_build_district_items(vis))
+    bldg_groups: dict[tuple[str, int], list[RawWidgetNode]] = {}
+    for w in vis:
+        bm = _BLDG_ROW_RE.search(w.container_path)
+        if bm:
+            bldg_groups.setdefault((bm.group(1).lower(), int(bm.group(2))), []).append(w)
+    for bkey in sorted(bldg_groups):
+        bnodes = bldg_groups[bkey]
+        bname = _find_text(bnodes, "name") or _find_text(bnodes, "triggered_name")
+        b_btn = next((w for w in bnodes if w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center), None)
+        is_blocker = "blocker" in bkey[0]
+        if bname:
+            b_lbl = f"Ostacolo: {bname}" if is_blocker else f"Edificio: {bname}"
+            if b_btn is not None:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:{'blocker' if is_blocker else 'bldg'}:{bkey[0]}:{bkey[1]}",
+                        label=b_lbl,
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(b_btn.enabled),
+                        checked=None,
+                        focused=bool(b_btn.focused),
+                        section="Distretti ed Edifici",
+                        target_point=b_btn.rect.client_center if b_btn.rect else None,
+                        raw_path=b_btn.container_path,
+                        **clip_kwargs(b_btn),
+                    )
+                )
+            else:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:{'blocker' if is_blocker else 'bldg'}_txt:{bkey[0]}:{bkey[1]}",
+                        label=b_lbl,
+                        value="",
+                        kind=VirtualItemKind.TEXT,
+                        enabled=True,
+                        checked=None,
+                        focused=False,
+                        section="Distretti ed Edifici",
+                        target_point=None,
+                    )
+                )
+        elif b_btn is not None:
+            items.append(
+                VirtualItem(
+                    item_id=f"planet:{'blocker' if is_blocker else 'bldg'}:{bkey[0]}:{bkey[1]}",
+                    label=resolve_widget_label(b_btn, fallback_index=bkey[1] + 1),
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(b_btn.enabled),
+                    checked=None,
+                    focused=bool(b_btn.focused),
+                    section="Distretti ed Edifici",
+                    target_point=b_btn.rect.client_center if b_btn.rect else None,
+                    raw_path=b_btn.container_path,
+                    **clip_kwargs(b_btn),
+                )
+            )
 
-    # 4. Coda di Costruzione
+    # 4. Coda di Costruzione (interagibile: clic destro o pulsanti annulla/priorità)
     bq_rows: dict[int, list[RawWidgetNode]] = {}
     for w in vis:
         if "/build_queue/" not in w.container_path.lower():
@@ -419,28 +515,65 @@ def build_planet_view(
     for ridx in sorted(bq_rows):
         rnodes = bq_rows[ridx]
         lbl = " ".join(_clean(w.text) for w in rnodes if w.kind == WidgetKind.TEXT and _clean(w.text))
+        row_btn = next((w for w in rnodes if w.kind == WidgetKind.BUTTON and w.name.lower() in ("cancel_button", "bg", "background", "item_button") and w.rect and w.rect.client_center), None)
+        if row_btn is None:
+            row_btn = next((w for w in rnodes if w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center), None)
         if lbl:
-            items.append(
-                VirtualItem(
-                    item_id=f"planet:queue:{ridx}",
-                    label=lbl,
-                    value="",
-                    kind=VirtualItemKind.TEXT,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section="Coda di Costruzione",
-                    target_point=None,
+            if row_btn is not None and row_btn.rect and row_btn.rect.client_center:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:queue:{ridx}",
+                        label=lbl,
+                        value="Clic destro o Invio per gestire",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(row_btn.enabled),
+                        checked=None,
+                        focused=bool(row_btn.focused),
+                        section="Coda di Costruzione",
+                        target_point=row_btn.rect.client_center,
+                        raw_path=row_btn.container_path,
+                        **clip_kwargs(row_btn),
+                    )
                 )
-            )
+            else:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:queue:{ridx}",
+                        label=lbl,
+                        value="",
+                        kind=VirtualItemKind.TEXT,
+                        enabled=True,
+                        checked=None,
+                        focused=False,
+                        section="Coda di Costruzione",
+                        target_point=None,
+                    )
+                )
+        for qbtn in rnodes:
+            if qbtn.kind == WidgetKind.BUTTON and qbtn.name.lower() in ("cancel_button", "priority_upwards", "priority_downwards") and qbtn is not row_btn and qbtn.rect and qbtn.rect.client_center:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:queue_act:{ridx}:{qbtn.name.lower()}",
+                        label=f"{resolve_widget_label(qbtn)} ({lbl or ridx + 1})",
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(qbtn.enabled),
+                        checked=None,
+                        focused=bool(qbtn.focused),
+                        section="Coda di Costruzione",
+                        target_point=qbtn.rect.client_center,
+                        raw_path=qbtn.container_path,
+                        **clip_kwargs(qbtn),
+                    )
+                )
 
-    # 5. Altre schede visibili (Gestione / Popolazione / Armate)
-    for w in vis:
+    # 5. Altre schede visibili (Gestione / Popolazione / Armate / Filiali)
+    for idx_t, w in enumerate(vis):
         path_low = w.container_path.lower()
         if not any(t in path_low for t in ("/management_window/", "/population_window/", "/armies_window/", "/corporate_window/")):
             continue
         if w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center:
-            lbl = _clean(w.text) or w.name.replace("_", " ").title()
+            lbl = _clean(w.text) or resolve_widget_label(w, fallback_index=idx_t + 1)
             items.append(
                 VirtualItem(
                     item_id=f"planet:tabitem:{_slug(w.name)}:{w.address & 0xFFFF:x}",
@@ -453,6 +586,40 @@ def build_planet_view(
                     section="Contenuto Scheda",
                     target_point=w.rect.client_center,
                     raw_path=w.container_path,
+                    **clip_kwargs(w),
+                )
+            )
+        elif w.kind == WidgetKind.CHECKBOX and w.rect and w.rect.client_center:
+            lbl = _clean(w.text) or resolve_widget_label(w, fallback_index=idx_t + 1)
+            items.append(
+                VirtualItem(
+                    item_id=f"planet:tabchk:{_slug(w.name)}:{w.address & 0xFFFF:x}",
+                    label=lbl,
+                    value="",
+                    kind=VirtualItemKind.CHECKBOX,
+                    enabled=bool(w.enabled),
+                    checked=w.checked,
+                    focused=bool(w.focused),
+                    section="Contenuto Scheda",
+                    target_point=w.rect.client_center,
+                    raw_path=w.container_path,
+                    **clip_kwargs(w),
+                )
+            )
+        elif w.kind == WidgetKind.EDITBOX:
+            items.append(
+                VirtualItem(
+                    item_id=f"planet:tabedit:{_slug(w.name)}:{w.address & 0xFFFF:x}",
+                    label=resolve_widget_label(w, fallback_index=idx_t + 1),
+                    value=_clean(w.text),
+                    kind=VirtualItemKind.EDITBOX,
+                    enabled=bool(w.enabled),
+                    checked=None,
+                    focused=bool(w.focused),
+                    section="Contenuto Scheda",
+                    target_point=w.rect.client_center if w.rect else None,
+                    raw_path=w.container_path,
+                    **clip_kwargs(w),
                 )
             )
         elif w.kind == WidgetKind.TEXT and _clean(w.text):
@@ -468,8 +635,35 @@ def build_planet_view(
                     section="Contenuto Scheda",
                     target_point=None,
                     raw_path=w.container_path,
+                    **clip_kwargs(w),
                 )
             )
+
+    # 6. Azioni Rapide pianeta (rinomina, sposta capitale, anello orbitale, colonizza)
+    for act_name, act_lbl in (
+        ("colony_rename_button", "Rinomina colonia"),
+        ("move_capital", "Sposta capitale"),
+        ("open_orbital_ring", "Apri anello orbitale"),
+        ("go_to_observation_post", "Apri stazione di osservazione"),
+        ("colonize_button", "Colonizza"),
+    ):
+        abtn = _find_btn(vis, act_name)
+        if abtn is not None and abtn.rect and abtn.rect.client_center:
+            if not any(i.raw_path == abtn.container_path for i in items):
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:action:{act_name}",
+                        label=act_lbl,
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(abtn.enabled),
+                        checked=None,
+                        focused=bool(abtn.focused),
+                        section="Azioni Pianeta",
+                        target_point=abtn.rect.client_center,
+                        raw_path=abtn.container_path,
+                    )
+                )
 
     # 6. Azioni Pianeta
     for item_id, wname, tok, label in (

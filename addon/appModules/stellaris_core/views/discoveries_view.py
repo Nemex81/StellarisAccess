@@ -17,12 +17,8 @@ _TAB_DEFS: tuple[tuple[str, str, str, str], ...] = (
 
 
 def _humanize_sprite(sprite: str, fallback: str) -> str:
-    raw = (sprite or "").strip()
-    if not raw:
-        return fallback
-    cleaned = re.sub(r"^GFX_(?:relic_|specimen_|astral_action_)?", "", raw, flags=re.IGNORECASE)
-    cleaned = cleaned.replace("_", " ").strip()
-    return cleaned.capitalize() if cleaned else fallback
+    # Keep Italian fallback rather than emitting raw English sprite slugs.
+    return fallback
 
 
 def _safe_point(node: RawWidgetNode | None, vp: tuple[int, int] | None = None):
@@ -477,8 +473,13 @@ def build_discoveries_view(
 
     # 8. Actions — ALWAYS label close as "Chiudi" (Stellaris puts "Reliquie" in close.text!)
     vp = (
-        (int(snapshot.viewport.logical_width), int(snapshot.viewport.logical_height))
-        if snapshot.viewport is not None and snapshot.viewport.logical_width > 0 and snapshot.viewport.logical_height > 0
+        (
+            int(snapshot.viewport.viewport_width or snapshot.viewport.logical_width),
+            int(snapshot.viewport.viewport_height or snapshot.viewport.logical_height),
+        )
+        if snapshot.viewport is not None
+        and (snapshot.viewport.viewport_width > 0 or snapshot.viewport.logical_width > 0)
+        and (snapshot.viewport.viewport_height > 0 or snapshot.viewport.logical_height > 0)
         else None
     )
     close_btn = (

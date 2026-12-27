@@ -135,6 +135,18 @@ def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
     )
 
 
+_RES_TAB_LABELS_IT: dict[str, str] = {
+    "tab_physics": "Fisica",
+    "tab_physics_active": "Fisica",
+    "tab_society": "Sociologia",
+    "tab_society_active": "Sociologia",
+    "tab_engineering": "Ingegneria",
+    "tab_engineering_active": "Ingegneria",
+    "tab_all": "Tutte",
+    "tab_all_active": "Tutte",
+}
+
+
 def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
     items: list[VirtualItem] = []
     for w in vis:
@@ -144,7 +156,7 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
                 items.append(
                     VirtualItem(
                         item_id=f"tech:res_tab:{low}",
-                        label=_clean(w.text) or low,
+                        label=_clean(w.text) or _RES_TAB_LABELS_IT.get(low, "Scheda"),
                         value="",
                         kind=VirtualItemKind.TAB,
                         enabled=bool(w.enabled),
@@ -162,8 +174,10 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
             rows.setdefault(int(m.group(1)), {}).setdefault(w.name.lower(), []).append(w)
     for ridx in sorted(rows):
         rmap = rows[ridx]
-        nm = next((_clean(n.text) for n in rmap.get("name", []) if n.kind == WidgetKind.TEXT and _clean(n.text)), "")
+        nm_node = next((n for n in rmap.get("name", []) if n.kind == WidgetKind.TEXT and _clean(n.text)), None)
+        nm = _clean(nm_node.text) if nm_node is not None else ""
         cost = next((_clean(n.text) for n in rmap.get("cost", []) if n.kind == WidgetKind.TEXT and _clean(n.text)), "")
+        tp_node = next((n for n in rmap.get("background", []) + rmap.get("name", []) if n.rect and n.rect.client_center), None)
         if nm:
             items.append(
                 VirtualItem(
@@ -175,7 +189,11 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
                     checked=None,
                     focused=False,
                     section="Tecnologie Ricercate",
-                    target_point=None,
+                    target_point=tp_node.rect.client_center if (tp_node is not None and tp_node.rect is not None) else None,
+                    raw_path=tp_node.container_path if tp_node is not None else "",
+                    clipped=bool(tp_node.clipped) if tp_node is not None else False,
+                    scroll_container_point=tp_node.scroll_container_point if tp_node is not None else None,
+                    scroll_direction=int(tp_node.scroll_direction) if tp_node is not None else 0,
                 )
             )
     close_btn = next(

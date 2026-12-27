@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from .generic_view_builder import build_structured_items
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -69,52 +70,19 @@ def _build_fw_view(
                 )
             )
 
-    seen_txt: set[str] = set()
-    added = 0
-    for idx, w in enumerate(vis):
-        if added >= 85:
-            break
-        if w.name.lower() in exclude:
-            continue
-        if w.kind == WidgetKind.TEXT:
-            txt = _clean(w.text)
-            if not txt or txt in seen_txt:
-                continue
-            seen_txt.add(txt)
-            items.append(
-                VirtualItem(
-                    item_id=f"fw:txt:{idx}",
-                    label=txt,
-                    value="",
-                    kind=VirtualItemKind.TEXT,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section=main_section,
-                    target_point=None,
-                    raw_path=w.container_path,
-                )
-            )
-            added += 1
-        elif w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center:
-            lbl = _clean(w.text)
-            if not lbl:
-                continue
-            items.append(
-                VirtualItem(
-                    item_id=f"fw:btn:{idx}",
-                    label=lbl,
-                    value="",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=bool(w.enabled),
-                    checked=None,
-                    focused=bool(w.focused),
-                    section=action_section,
-                    target_point=w.rect.client_center,
-                    raw_path=w.container_path,
-                )
-            )
-            added += 1
+    items.extend(
+        build_structured_items(
+            vis,
+            prefix="fw",
+            exclude_names=exclude,
+            section_edit="Campi di Testo",
+            section_ctrl=action_section,
+            section_rows=action_section,
+            section_text=main_section,
+            assign_generic_close=False,
+            max_items=240,
+        )
+    )
 
     close_btn = _find_btn(vis, ("close", "close_button"))
     if close_btn is not None and close_btn.rect and close_btn.rect.client_center:

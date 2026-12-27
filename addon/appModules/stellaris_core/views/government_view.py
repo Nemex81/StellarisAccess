@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from .generic_view_builder import build_structured_items
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -76,55 +77,20 @@ def _add_text_and_buttons(
     exclude_names: set[str],
     section_text: str,
     section_btn: str,
-    max_items: int = 80,
+    max_items: int = 240,
 ) -> None:
-    seen_txt: set[str] = set()
-    added = 0
-    for idx, w in enumerate(vis):
-        if added >= max_items:
-            break
-        nl = w.name.lower()
-        if nl in exclude_names:
-            continue
-        if w.kind == WidgetKind.TEXT:
-            txt = _clean(w.text)
-            if not txt or txt in seen_txt:
-                continue
-            seen_txt.add(txt)
-            items.append(
-                VirtualItem(
-                    item_id=f"{prefix}:txt:{idx}",
-                    label=txt,
-                    value="",
-                    kind=VirtualItemKind.TEXT,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section=section_text,
-                    target_point=None,
-                    raw_path=w.container_path,
-                )
-            )
-            added += 1
-        elif w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center:
-            lbl = _clean(w.text)
-            if not lbl:
-                continue
-            items.append(
-                VirtualItem(
-                    item_id=f"{prefix}:btn:{idx}",
-                    label=lbl,
-                    value="",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=bool(w.enabled),
-                    checked=None,
-                    focused=bool(w.focused),
-                    section=section_btn,
-                    target_point=w.rect.client_center,
-                    raw_path=w.container_path,
-                )
-            )
-            added += 1
+    built = build_structured_items(
+        vis,
+        prefix=prefix,
+        exclude_names=exclude_names,
+        section_edit="Campi di Testo",
+        section_ctrl=section_btn,
+        section_rows=section_btn,
+        section_text=section_text,
+        assign_generic_close=False,
+        max_items=max_items,
+    )
+    items.extend(built)
 
 
 def _add_close(items: list[VirtualItem], vis: list[RawWidgetNode], close_id: str, label: str, names: tuple[str, ...]) -> None:

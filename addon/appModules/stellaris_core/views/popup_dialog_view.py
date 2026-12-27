@@ -5,12 +5,13 @@ from __future__ import annotations
 import re
 
 from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
+from ..widget_labels import resolve_widget_label
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _INLINE_TOKEN_RE = re.compile(r"(?:£[A-Za-z0-9_]+£|\|\d+\s+)")
 
-_DECLINE_NAMES: frozenset[str] = frozenset({"declinebutton", "nobutton", "cancelbutton"})
-_AGREE_NAMES: frozenset[str] = frozenset({"agreebutton", "yesbutton", "confirmbutton"})
+_DECLINE_NAMES: frozenset[str] = frozenset({"declinebutton", "nobutton", "cancelbutton", "closebutton"})
+_AGREE_NAMES: frozenset[str] = frozenset({"agreebutton", "yesbutton", "confirmbutton", "okbutton", "agreeall"})
 
 
 def _clean_text(raw: str) -> str:
@@ -35,6 +36,8 @@ def build_popup_dialog_view(
 
     title = "Finestra di Conferma"
     desc_parts: list[str] = []
+    edit_items: list[VirtualItem] = []
+    chk_items: list[VirtualItem] = []
     decline_btns: list[VirtualItem] = []
     agree_btns: list[VirtualItem] = []
     other_btns: list[VirtualItem] = []
@@ -44,7 +47,38 @@ def build_popup_dialog_view(
             continue
         wname_low = w.name.strip().lower()
         cleaned = _clean_text(w.text)
-        if w.kind == WidgetKind.TEXT:
+        tp = w.rect.client_center if w.rect is not None else None
+        if w.kind == WidgetKind.EDITBOX:
+            edit_items.append(
+                VirtualItem(
+                    item_id=f"popup:edit:{wname_low or idx}:{idx}",
+                    label=resolve_widget_label(w, fallback_index=len(edit_items) + 1),
+                    value=cleaned,
+                    kind=VirtualItemKind.EDITBOX,
+                    enabled=w.enabled,
+                    checked=None,
+                    focused=w.focused,
+                    section="Testo",
+                    target_point=tp,
+                    raw_path=w.container_path,
+                )
+            )
+        elif w.kind == WidgetKind.CHECKBOX:
+            chk_items.append(
+                VirtualItem(
+                    item_id=f"popup:chk:{wname_low or idx}:{idx}",
+                    label=resolve_widget_label(w, fallback_index=len(chk_items) + 1),
+                    value="",
+                    kind=VirtualItemKind.CHECKBOX,
+                    enabled=w.enabled,
+                    checked=w.checked,
+                    focused=w.focused,
+                    section="Opzioni",
+                    target_point=tp,
+                    raw_path=w.container_path,
+                )
+            )
+        elif w.kind == WidgetKind.TEXT:
             if not cleaned:
                 continue
             if wname_low == "title":
@@ -55,11 +89,12 @@ def build_popup_dialog_view(
             if not cleaned:
                 if wname_low in _DECLINE_NAMES:
                     cleaned = "Annulla"
+                elif wname_low == "agreeall":
+                    cleaned = "Accetta tutto"
                 elif wname_low in _AGREE_NAMES:
                     cleaned = "Conferma"
                 else:
-                    continue
-            tp = w.rect.client_center if w.rect is not None else None
+                    cleaned = resolve_widget_label(w, fallback_index=len(other_btns) + 1)
             if wname_low in _DECLINE_NAMES:
                 decline_btns.append(
                     VirtualItem(
@@ -75,7 +110,7 @@ def build_popup_dialog_view(
                         raw_path=w.container_path,
                     )
                 )
-            elif wname_low in _AGREE_NAMES:
+            elif wname_low in _AGREE_NAMES and wname_low != "agreeall":
                 agree_btns.append(
                     VirtualItem(
                         item_id="popup:agree",
@@ -123,6 +158,8 @@ def build_popup_dialog_view(
                 raw_path="popup_dialog/description",
             )
         )
+    items.extend(edit_items)
+    items.extend(chk_items)
     # Place Decline/Cancel first so Enter never triggers destructive confirmation by accident.
     items.extend(decline_btns)
     items.extend(agree_btns)

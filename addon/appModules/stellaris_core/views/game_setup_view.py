@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from ..widget_labels import resolve_widget_label
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _IGNORED_TEXTS = {
@@ -72,9 +73,13 @@ def _build_galaxy_details_view(
     vis: list[RawWidgetNode],
 ) -> VirtualView:
     vp_w = snapshot.viewport.viewport_width if (snapshot.viewport and snapshot.viewport.viewport_width > 0) else 1280
+    vp_h = snapshot.viewport.viewport_height if (snapshot.viewport and snapshot.viewport.viewport_height > 0) else 720
     sx = vp_w / 1280.0
+    sy = vp_h / 720.0
     if sx <= 0.1:
         sx = 1.0
+    if sy <= 0.1:
+        sy = 1.0
 
     in_bounds = [w for w in vis if not _is_offscreen(w, vp_w - int(5 * sx))]
 
@@ -115,7 +120,7 @@ def _build_galaxy_details_view(
         if p is None:
             consumed.add(id(w))
             continue
-        if abs(p[0] - int(640 * sx)) <= int(20 * sx) and abs(p[1] - int(360 * sx)) <= int(20 * sx):
+        if abs(p[0] - int(640 * sx)) <= int(20 * sx) and abs(p[1] - int(360 * sy)) <= int(20 * sy):
             consumed.add(id(w))
         # Ignore background right-edge DLC toggle buttons (x=1193 and x=1243 in 1280x720)
         elif abs(p[0] - int(1193 * sx)) <= int(5 * sx) or abs(p[0] - int(1243 * sx)) <= int(5 * sx):
@@ -131,10 +136,10 @@ def _build_galaxy_details_view(
         p = _pt(w)
         if p is None or p[0] < int(1245 * sx):
             continue
-        if p[1] < int(200 * sx):
+        if p[1] < int(200 * sy):
             scroll_up = w
             consumed.add(id(w))
-        elif p[1] > int(500 * sx):
+        elif p[1] > int(500 * sy):
             scroll_dn = w
             consumed.add(id(w))
     if scroll_up is not None:
@@ -499,7 +504,7 @@ def build_game_setup_view(
         items.append(
             VirtualItem(
                 item_id=f"edit:{edit.name}:{idx}",
-                label=edit.name,
+                label=resolve_widget_label(edit, fallback_index=idx + 1),
                 value=edit.text,
                 kind=VirtualItemKind.EDITBOX,
                 enabled=edit.enabled,

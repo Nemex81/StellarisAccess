@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from .generic_view_builder import build_structured_items, clip_kwargs
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -20,13 +21,16 @@ _RESOURCE_NAMES_IT: dict[str, str] = {
     "trade": "Commercio",
     "influence": "Influenza",
     "unity": "Unità",
-    "volatile_motes": "Granuli Volatili",
+    "volatile_motes": "Particelle volatili",
     "exotic_gases": "Gas Esotici",
     "rare_crystals": "Cristalli Rari",
     "sr_living_metal": "Metallo Vivente",
     "sr_zro": "Zro",
     "sr_dark_matter": "Materia Oscura",
     "nanites": "Naniti",
+    "minor_artifacts": "Manufatti minori",
+    "astral_threads": "Fili astrali",
+    "biomass": "Biomassa",
 }
 
 _DEFAULT_TRADABLE_ORDER: tuple[str, ...] = (
@@ -331,6 +335,26 @@ def build_market_view(
                 section="Scambi Mensili Automatici",
                 target_point=entry_btn.rect.client_center if (entry_btn and entry_btn.rect) else None,
                 raw_path=entry_btn.container_path if entry_btn else "",
+            )
+        )
+
+    # 5b. Mercato degli Schiavi (se la scheda è attiva o ci sono widget slave_market visibili)
+    slave_nodes = [
+        w
+        for w in vis
+        if any(tok in w.container_path.lower() for tok in ("slave_market", "slaves_list", "slave_entry", "planets_list"))
+    ]
+    if slave_nodes:
+        items.extend(
+            build_structured_items(
+                slave_nodes,
+                prefix="market:slave",
+                section_edit="Mercato degli Schiavi",
+                section_ctrl="Mercato degli Schiavi",
+                section_rows="Mercato degli Schiavi",
+                section_text="Mercato degli Schiavi",
+                assign_generic_close=False,
+                max_items=120,
             )
         )
 
