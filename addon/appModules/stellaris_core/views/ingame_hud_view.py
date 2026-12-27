@@ -256,7 +256,6 @@ def build_start_screen_view(
 
     sec_actions = tr("Azioni", "Actions")
     sec_summary = tr("Riepilogo Impero", "Empire Summary")
-    sec_bottom = tr("Barra Inferiore", "Bottom Bar")
 
     close_btn = _find_widget(vis, "close")
     if close_btn is not None:
@@ -275,13 +274,44 @@ def build_start_screen_view(
             )
         )
 
+    ethics_vals: list[str] = []
+    civics_vals: list[str] = []
+    traits_vals: list[str] = []
+    ov_nodes: set[int] = set()
     for w in vis:
+        if w.kind != WidgetKind.TEXT or not w.text.strip():
+            continue
+        pl = w.container_path.lower()
+        if "/ethics/" in pl:
+            ethics_vals.append(w.text.strip())
+            ov_nodes.add(id(w))
+        elif "/civics/" in pl:
+            civics_vals.append(w.text.strip())
+            ov_nodes.add(id(w))
+        elif "/traits/" in pl:
+            traits_vals.append(w.text.strip())
+            ov_nodes.add(id(w))
+
+    for w in vis:
+        if id(w) in ov_nodes:
+            continue
         if w.kind == WidgetKind.TEXT and w.text.strip():
+            nl = w.name.lower()
+            lbl = w.text.strip()
+            val = ""
+            if nl == "ethics_label" and ethics_vals:
+                lbl = lbl.rstrip(":")
+                val = ", ".join(ethics_vals)
+                ethics_vals = []
+            elif nl == "civics_label" and civics_vals:
+                lbl = lbl.rstrip(":")
+                val = ", ".join(civics_vals)
+                civics_vals = []
             items.append(
                 VirtualItem(
                     item_id=f"start_screen:txt:{w.name}",
-                    label=w.text.strip(),
-                    value="",
+                    label=lbl,
+                    value=val,
                     kind=VirtualItemKind.TEXT,
                     enabled=True,
                     checked=None,
@@ -292,34 +322,51 @@ def build_start_screen_view(
                 )
             )
 
-    # Compact bottom bar support (main_bottom.gui) when present in snapshot.
-    mb_win = next((w for w in snapshot.windows if (w.name == "main_bottom" or w.source == "main_bottom") and w.visible), None)
-    if mb_win is not None:
-        mb_seen: set[str] = set()
-        for idx_mb, mb in enumerate(mb_win.widgets):
-            if not mb.visible or is_decorative_widget(mb):
-                continue
-            if mb.kind == WidgetKind.BUTTON and mb.rect and mb.rect.client_center:
-                lbl_mb = resolve_widget_label(mb, fallback_index=idx_mb + 1)
-                if lbl_mb.startswith(("Pulsante ", "Button ")):
-                    continue
-                if lbl_mb in mb_seen:
-                    continue
-                mb_seen.add(lbl_mb)
-                items.append(
-                    VirtualItem(
-                        item_id=f"hud:bottom:{mb.name.lower()}:{idx_mb}",
-                        label=lbl_mb,
-                        value="",
-                        kind=VirtualItemKind.BUTTON,
-                        enabled=bool(mb.enabled and not mb.covered),
-                        checked=None,
-                        focused=bool(mb.focused),
-                        section=sec_bottom,
-                        target_point=mb.rect.client_center,
-                        raw_path=mb.container_path,
-                    )
-                )
+    if ethics_vals:
+        items.append(
+            VirtualItem(
+                item_id="start_screen:ov:ethics",
+                label=tr("Etica", "Ethics"),
+                value=", ".join(ethics_vals),
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_summary,
+                target_point=None,
+                raw_path="start_screen/ethics",
+            )
+        )
+    if civics_vals:
+        items.append(
+            VirtualItem(
+                item_id="start_screen:ov:civics",
+                label=tr("Scelte Civiche", "Civics"),
+                value=", ".join(civics_vals),
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_summary,
+                target_point=None,
+                raw_path="start_screen/civics",
+            )
+        )
+    if traits_vals:
+        items.append(
+            VirtualItem(
+                item_id="start_screen:ov:traits",
+                label=tr("Tratti Specie", "Species Traits"),
+                value=", ".join(traits_vals),
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_summary,
+                target_point=None,
+                raw_path="start_screen/traits",
+            )
+        )
 
     sections: list[str] = []
     for item in items:

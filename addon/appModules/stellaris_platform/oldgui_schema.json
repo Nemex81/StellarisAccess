@@ -30,7 +30,8 @@
     "CCheckBox_primary": "0x278D6A0",
     "CCheckBox_gui_object": "0x278D420",
     "CEditBox": "0x278D140",
-    "CCorneredTileSprite": "0x27925E8"
+    "CCorneredTileSprite": "0x27925E8",
+    "COverlappingElementsBox": "0x2792228"
   },
   "clausewitz": {
     "carray_size": "0x18",
@@ -208,6 +209,18 @@
       "entries_array": "0x270",
       "entry_container_offset": "0x08",
       "max_entries": 128
+    },
+    "overlapping_box": {
+      "gui_object_offset": "0x00",
+      "list_head": "0x120",
+      "list_tail": "0x128",
+      "list_count": "0x130",
+      "node_item": "0x00",
+      "node_next": "0x10",
+      "item_container_offset": "0x50",
+      "item_data_offset": "0x80",
+      "data_key_std_string": "0x20",
+      "max_items": 32
     }
   },
   "cfrontend": {

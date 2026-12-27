@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import re
 
 from ..i18n import is_english
 from ..models import ScreenPoint
+
+_TAB_ACTIVE_SUFFIX_RE = re.compile(r"(?:,\s*(?:attiva|active)|\((?:attiva|active)\))$")
 
 
 class VirtualItemKind(str, Enum):
@@ -62,11 +65,17 @@ class VirtualItem:
             return f"{label}, {role}{disabled_note}{pos}"
         if self.kind == VirtualItemKind.TAB:
             role = "tab" if en else "scheda"
-            return f"{label}, {role}{disabled_note}{pos}"
+            is_active = self.checked is True or (self.value or "").strip().lower() in ("attiva", "active")
+            active_note = ""
+            if is_active and not _TAB_ACTIVE_SUFFIX_RE.search(label.lower()):
+                active_note = ", active" if en else ", attiva"
+            return f"{label}, {role}{active_note}{disabled_note}{pos}"
         if self.kind == VirtualItemKind.SPIN_OPTION:
             val = (self.value or "").strip() or ("unavailable" if en else "non disponibile")
             spin_disabled = not (self.prev_enabled or self.next_enabled)
             note = (", disabled" if en else ", disabilitato") if (not self.enabled or spin_disabled) else ""
+            if self.clipped:
+                note += ", off screen" if en else ", fuori vista"
             role = "selector" if en else "selettore"
             return f"{label}: {val}, {role}{note}{pos}"
         if self.kind == VirtualItemKind.CHECKBOX:

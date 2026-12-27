@@ -98,6 +98,7 @@ class OldGuiMemoryProvider:
         self._last_viewport_size: tuple[int, int] = (0, 0)
         self._sidebar_cache: tuple[tuple[int, int, int], tuple[RawWidgetNode, ...]] | None = None
         self._console_focus_cache: tuple[int, int, bool] | None = None
+        self._last_frontend_widget_addrs: set[int] = set()
 
     def _get_loc(self) -> StellarisLocalisationResolver:
         if self._loc is None:
@@ -163,6 +164,7 @@ class OldGuiMemoryProvider:
         self._last_viewport_size = (0, 0)
         self._sidebar_cache = None
         self._console_focus_cache = None
+        self._last_frontend_widget_addrs = set()
 
     def _is_console_focused(self, focused_addr: int) -> bool:
         """Return True when Stellaris g_pGui->focus_object points to the debug console input."""
@@ -381,6 +383,9 @@ class OldGuiMemoryProvider:
         elif kind == WidgetKind.ICON:
             ic_cfg = widgets_cfg.get("icon", {})
             gui_obj_offset = parse_int(ic_cfg.get("gui_object_offset", "0x00"))
+        elif collection_name == "overlappingElementsBoxType":
+            ov_cfg = widgets_cfg.get("overlapping_box", {})
+            gui_obj_offset = parse_int(ov_cfg.get("gui_object_offset", "0x00"))
 
         gui_obj_ptr = widget_ptr + gui_obj_offset
         flags = self._read_gui_object_flags(gui_obj_ptr, gui_ptr, module_base)
@@ -1136,6 +1141,19 @@ class OldGuiMemoryProvider:
                                 raw_nodes=raw_nodes,
                                 list_cfg_key=("smooth_listbox" if col_name == "smoothListboxType" else "listbox"),
                             )
+                        if col_name == "overlappingElementsBoxType" and widget.visible:
+                            ov_entries = self._read_overlapping_box_entries(
+                                box_ptr=child_ptr,
+                                box_path=widget.container_path,
+                                gui_ptr=gui_ptr,
+                                module_base=module_base,
+                                viewport=viewport,
+                                ancestor_visible=effective_visible,
+                                focused_addr=focused_addr,
+                                zmap=zmap,
+                                remaining_budget=max(0, max_widgets - (len(out_widgets) + len(local_widgets))),
+                            )
+                            local_widgets.extend(ov_entries)
                         if col_name == "gridBoxType" and widget.visible:
                             self._traverse_gridbox_entries(
                                 grid_ptr=child_ptr,
@@ -1221,6 +1239,118 @@ class OldGuiMemoryProvider:
                 out_widgets=out_widgets,
                 raw_nodes=raw_nodes,
             )
+
+    def _read_overlapping_box_entries(
+        self,
+        box_ptr: int,
+        box_path: str,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        ancestor_visible: bool,
+        focused_addr: int,
+        zmap: dict[int, int],
+        remaining_budget: int,
+    ) -> list[RawWidgetNode]:
+        """Fail-closed traversal for Clausewitz COverlappingElementsBox entries."""
+        if remaining_budget <= 0 or not is_valid_user_ptr(box_ptr):
+            return []
+        ov_cfg = self._schema.get("widgets", {}).get("overlapping_box")
+        vt_rva_s = self._schema.get("vtables_rva", {}).get("COverlappingElementsBox")
+        if not isinstance(ov_cfg, dict) or not vt_rva_s:
+            return []
+        vtable = read_u64(self._reader, box_ptr)
+        expected_vt = module_base + parse_int(vt_rva_s)
+        if vtable is None or not is_in_rdata(vtable, module_base, self._schema) or vtable != expected_vt:
+            return []
+
+        list_count = read_i32(self._reader, box_ptr + parse_int(ov_cfg.get("list_count", "0x130")))
+        if list_count is None or list_count <= 0 or list_count > 1024:
+            return []
+        list_head = read_u64(self._reader, box_ptr + parse_int(ov_cfg.get("list_head", "0x120")))
+        if list_head is None or not is_valid_user_ptr(list_head):
+            return []
+        list_tail = read_u64(self._reader, box_ptr + parse_int(ov_cfg.get("list_tail", "0x128")))
+        if list_tail is None or not is_valid_user_ptr(list_tail):
+            return []
+
+        node_item_off = parse_int(ov_cfg.get("node_item", "0x00"))
+        node_next_off = parse_int(ov_cfg.get("node_next", "0x10"))
+        item_cwin_off = parse_int(ov_cfg.get("item_container_offset", "0x50"))
+        item_data_off = parse_int(ov_cfg.get("item_data_offset", "0x80"))
+        data_key_off = parse_int(ov_cfg.get("data_key_std_string", "0x20"))
+        max_items = min(int(ov_cfg.get("max_items", 32)), list_count, remaining_budget)
+        max_steps = min(list_count, max(max_items * 2, 1), 128)
+        cw_gfx_off = parse_int(self._schema["ccontainer_window"]["graphics_node"])
+
+        results: list[RawWidgetNode] = []
+        seen_nodes: set[int] = set()
+        cur = list_head
+        idx = 0
+        steps = 0
+        while cur is not None and is_valid_user_ptr(cur) and cur not in seen_nodes and idx < max_items and steps < max_steps:
+            seen_nodes.add(cur)
+            steps += 1
+            item_ptr = read_u64(self._reader, cur + node_item_off)
+            if item_ptr is not None and is_valid_user_ptr(item_ptr):
+                data_ptr = read_u64(self._reader, item_ptr + item_data_off)
+                raw_key = ""
+                if data_ptr is not None and is_valid_user_ptr(data_ptr):
+                    cand_key = read_std_string(self._reader, data_ptr + data_key_off, max_len=64) or ""
+                    if re.match(r"^[a-z][a-z0-9_]{2,63}$", cand_key):
+                        raw_key = cand_key
+                if raw_key:
+                    body = raw_key
+                    for pfx in ("ethic_", "civic_", "trait_"):
+                        if body.startswith(pfx):
+                            body = body[len(pfx) :]
+                            break
+                    raw_human = body.replace("_", " ").strip().lower()
+                    label = ""
+                    if self._loc is not None:
+                        try:
+                            resolved = self._loc.resolve(raw_key)
+                        except Exception:
+                            resolved = ""
+                        if resolved and resolved.lower() != raw_key and resolved.lower() != raw_human:
+                            label = clean_stellaris_text(resolved)
+                    if not label:
+                        label = raw_human.capitalize()
+
+                    rect: GuiRect | None = None
+                    cwin_ptr = read_u64(self._reader, item_ptr + item_cwin_off)
+                    if cwin_ptr is not None and is_valid_user_ptr(cwin_ptr) and self._is_valid_container(cwin_ptr, gui_ptr, module_base):
+                        gfx_node = read_u64(self._reader, cwin_ptr + cw_gfx_off)
+                        if gfx_node is not None and is_valid_user_ptr(gfx_node):
+                            rect = compute_widget_rect(
+                                self._reader,
+                                gfx_node,
+                                viewport,
+                                self._schema,
+                                override_size=None,
+                                centered_cartesian=False,
+                            )
+
+                    results.append(
+                        RawWidgetNode(
+                            address=item_ptr,
+                            name=f"ov_{idx}",
+                            kind=WidgetKind.TEXT,
+                            text=label,
+                            visible=ancestor_visible,
+                            enabled=True,
+                            transparent=True,
+                            checked=None,
+                            focused=False,
+                            covered=False,
+                            z_index=zmap.get(item_ptr, -1),
+                            rect=rect,
+                            container_path=f"{box_path}/{raw_key}",
+                        )
+                    )
+                    idx += 1
+            cur = read_u64(self._reader, cur + node_next_off)
+        return results
 
     def _build_window_snapshot(
         self,
@@ -1337,7 +1467,7 @@ class OldGuiMemoryProvider:
                 "diplomatic_favors_view", "synaptic_lathe_view", "cosmic_storm_visible_view",
                 "alliance_view", "proxy_war_view", "election_view", "democratic_election_view",
                 "endscreen", "endscreen_alt", "databank_window", "contract_selection_view",
-                "the_tempest_invocator_relic_view", "savegame_view", "loadgame_view",
+                "the_tempest_invocator_relic_view",
                 "advisor_window", "tutorial_mission_window", "tutorial_mission_window_docked",
                 "musicplayer", "bottombar_help_menu",
                 "gotobox", "ambient_object_view",
@@ -3022,10 +3152,21 @@ class OldGuiMemoryProvider:
 
         # Populate empty active overlay views (e.g. game_setup/main.gui, loadgame_view) from Z-order.
         base_addrs: set[int] = set()
+        fe_visible = False
+        maingui_visible = False
         for win in windows:
-            if win.source == "frontendgui":
+            if win.source == "maingui" and win.visible:
+                maingui_visible = True
+            if win.source == "frontendgui" and win.visible:
+                fe_visible = True
                 for item in win.widgets:
                     base_addrs.add(item.address)
+        if maingui_visible:
+            self._last_frontend_widget_addrs.clear()
+        elif fe_visible and base_addrs:
+            self._last_frontend_widget_addrs = set(base_addrs)
+        else:
+            base_addrs.update(self._last_frontend_widget_addrs)
         for i, win in enumerate(windows):
             if win.visible and not win.widgets and win.source not in ("frontendgui", "zorder"):
                 z_widgets = self._collect_zorder_widgets(
