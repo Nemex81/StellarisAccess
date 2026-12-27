@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -39,17 +40,17 @@ def build_combat_view(
     """Build a high-clarity linear NVDA view for an active space battle (combat_view.gui)."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("combat_view", "Combattimento Spaziale", "", (), (), escape_closes=True)
+        return VirtualView("combat_view", tr("Combattimento Spaziale", "Space Combat"), "", (), (), escape_closes=True)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
 
-    for side_tok, side_lbl in (("left", "Alleati"), ("right", "Nemici")):
+    for side_tok, side_lbl in (("left", tr("Alleati", "Allies")), ("right", tr("Nemici", "Enemies"))):
         for stat_tok, stat_lbl in (
-            ("outgoing_damage_hitpoints", "Danni scafo"),
-            ("outgoing_damage_armor", "Danni corazza"),
-            ("outgoing_damage_shields", "Danni scudi"),
-            ("outgoing_hit_ratio", "Precisione"),
+            ("outgoing_damage_hitpoints", tr("Danni scafo", "Hull damage")),
+            ("outgoing_damage_armor", tr("Danni corazza", "Armor damage")),
+            ("outgoing_damage_shields", tr("Danni scudi", "Shield damage")),
+            ("outgoing_hit_ratio", tr("Precisione", "Hit ratio")),
         ):
             nd = _find(vis, "stat_value", f"{side_tok}_stats/{stat_tok}", WidgetKind.TEXT)
             if nd is None:
@@ -65,7 +66,7 @@ def build_combat_view(
                         enabled=True,
                         checked=None,
                         focused=False,
-                        section=f"Statistiche {side_lbl}",
+                        section=tr(f"Statistiche {side_lbl}", f"{side_lbl} Stats"),
                         target_point=None,
                         raw_path=nd.container_path if nd else "",
                     )
@@ -73,43 +74,18 @@ def build_combat_view(
 
     for idx, w in enumerate(vis):
         if w.kind == WidgetKind.TEXT and w.name.lower() == "name" and _clean(w.text):
-            sec = "Flotte Nemiche" if "/right/" in w.container_path.lower() else "Flotte Alleate"
-            items.append(
-                VirtualItem(
-                    item_id=f"combat:fleet:{idx}",
-                    label=_clean(w.text),
-                    value="",
-                    kind=VirtualItemKind.TEXT,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section=sec,
-                    target_point=None,
-                    raw_path=w.container_path,
-                )
-            )
+            sec = tr("Flotte Nemiche", "Enemy Fleets") if "/right/" in w.container_path.lower() else tr("Flotte Alleate", "Allied Fleets")
+            items.append(VirtualItem(item_id=f"combat:fleet:{idx}", label=_clean(w.text), value="", kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec, target_point=None, raw_path=w.container_path))
 
+    sec_actions = tr("Azioni Battaglia", "Battle Actions")
     for bname, iid, lbl_fb in (
-        ("emergency_ftl", "combat:action:retreat", "Ritirata FTL di Emergenza"),
-        ("focus_on", "combat:action:focus", "Centra sulla Battaglia"),
-        ("close", "combat:action:close", "Chiudi Finestra Combattimento"),
+        ("emergency_ftl", "combat:action:retreat", tr("Ritirata FTL di Emergenza", "Emergency FTL Retreat")),
+        ("focus_on", "combat:action:focus", tr("Centra sulla Battaglia", "Center on Battle")),
+        ("close", "combat:action:close", tr("Chiudi Finestra Combattimento", "Close Combat Window")),
     ):
         btn = _find(vis, bname, "", WidgetKind.BUTTON)
         if btn is not None and btn.rect and btn.rect.client_center:
-            items.append(
-                VirtualItem(
-                    item_id=iid,
-                    label=_clean(btn.text) or lbl_fb,
-                    value="",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=bool(btn.enabled),
-                    checked=None,
-                    focused=bool(btn.focused),
-                    section="Azioni Battaglia",
-                    target_point=btn.rect.client_center,
-                    raw_path=btn.container_path,
-                )
-            )
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or lbl_fb, value="", kind=VirtualItemKind.BUTTON, enabled=bool(btn.enabled), checked=None, focused=bool(btn.focused), section=sec_actions, target_point=btn.rect.client_center, raw_path=btn.container_path))
 
     sections: list[str] = []
     for item in items:
@@ -117,8 +93,8 @@ def build_combat_view(
             sections.append(item.section)
     return VirtualView(
         view_id="combat_view",
-        title="Combattimento Spaziale",
-        subtitle="Battaglia in corso",
+        title=tr("Combattimento Spaziale", "Space Combat"),
+        subtitle=tr("Battaglia in corso", "Battle in progress"),
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
@@ -131,85 +107,35 @@ def build_combat_stats_view(
 ) -> VirtualView:
     """Build a linear NVDA view for the post-battle report (combat_stats_view.gui)."""
     win = window if window is not None else snapshot.active_window()
+    default_title = tr("Rapporto Battaglia", "Battle Report")
     if win is None:
-        return VirtualView("combat_stats_view", "Rapporto Battaglia", "", (), (), escape_closes=True)
+        return VirtualView("combat_stats_view", default_title, "", (), (), escape_closes=True)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
 
     title_nd = _find(vis, "title", "", WidgetKind.TEXT)
     loc_nd = _find(vis, "combat_location", "", WidgetKind.TEXT)
-    title_txt = _clean(title_nd.text) if title_nd else "Rapporto Battaglia"
+    title_txt = _clean(title_nd.text) if title_nd else default_title
     loc_txt = _clean(loc_nd.text) if loc_nd else ""
 
     if loc_txt:
-        items.append(
-            VirtualItem(
-                item_id="combat_stats:location",
-                label="Luogo",
-                value=loc_txt,
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Esito Battaglia",
-                target_point=None,
-                raw_path=loc_nd.container_path if loc_nd else "",
-            )
-        )
+        items.append(VirtualItem(item_id="combat_stats:location", label=tr("Luogo", "Location"), value=loc_txt, kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=tr("Esito Battaglia", "Battle Outcome"), target_point=None, raw_path=loc_nd.container_path if loc_nd else ""))
 
     for idx, w in enumerate(vis):
         if w.kind == WidgetKind.TEXT and w.name.lower() == "fleet_name" and _clean(w.text):
-            items.append(
-                VirtualItem(
-                    item_id=f"combat_stats:fleet:{idx}",
-                    label=_clean(w.text),
-                    value="",
-                    kind=VirtualItemKind.TEXT,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section="Flotte Coinvolte",
-                    target_point=None,
-                    raw_path=w.container_path,
-                )
-            )
+            items.append(VirtualItem(item_id=f"combat_stats:fleet:{idx}", label=_clean(w.text), value="", kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=tr("Flotte Coinvolte", "Fleets Involved"), target_point=None, raw_path=w.container_path))
         elif w.kind == WidgetKind.TEXT and w.name.lower() == "ship_count_lost" and _clean(w.text):
-            items.append(
-                VirtualItem(
-                    item_id=f"combat_stats:lost:{idx}",
-                    label="Navi perse",
-                    value=_clean(w.text),
-                    kind=VirtualItemKind.TEXT,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section="Perdite",
-                    target_point=None,
-                    raw_path=w.container_path,
-                )
-            )
+            items.append(VirtualItem(item_id=f"combat_stats:lost:{idx}", label=tr("Navi perse", "Ships lost"), value=_clean(w.text), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=tr("Perdite", "Losses"), target_point=None, raw_path=w.container_path))
 
+    sec_rep = tr("Azioni Rapporto", "Report Actions")
     for bname, iid, lbl_fb in (
-        ("focus", "combat_stats:action:focus", "Centra sul luogo della battaglia"),
-        ("close", "combat_stats:action:close", "Chiudi Rapporto Battaglia"),
+        ("focus", "combat_stats:action:focus", tr("Centra sul luogo della battaglia", "Center on battle location")),
+        ("close", "combat_stats:action:close", tr("Chiudi Rapporto Battaglia", "Close Battle Report")),
     ):
         btn = _find(vis, bname, "", WidgetKind.BUTTON)
         if btn is not None and btn.rect and btn.rect.client_center:
-            items.append(
-                VirtualItem(
-                    item_id=iid,
-                    label=_clean(btn.text) or lbl_fb,
-                    value="",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=bool(btn.enabled),
-                    checked=None,
-                    focused=bool(btn.focused),
-                    section="Azioni Rapporto",
-                    target_point=btn.rect.client_center,
-                    raw_path=btn.container_path,
-                )
-            )
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or lbl_fb, value="", kind=VirtualItemKind.BUTTON, enabled=bool(btn.enabled), checked=None, focused=bool(btn.focused), section=sec_rep, target_point=btn.rect.client_center, raw_path=btn.container_path))
 
     sections: list[str] = []
     for item in items:
@@ -217,7 +143,7 @@ def build_combat_stats_view(
             sections.append(item.section)
     return VirtualView(
         view_id="combat_stats_view",
-        title="Rapporto Battaglia",
+        title=default_title,
         subtitle=f"{title_txt}, {loc_txt}".strip(", "),
         sections=tuple(sections),
         items=tuple(items),
@@ -226,20 +152,20 @@ def build_combat_stats_view(
 
 
 def format_combat_summary(view: VirtualView) -> str:
-    """Return concise linear Italian readout for Numpad Divide or Alt+C on combat views."""
+    """Return concise linear bilingual (IT/EN) readout for Numpad Divide or Alt+C on combat views."""
     vals = {i.item_id: i.value for i in view.items if i.value}
     if view.view_id == "combat_stats_view":
         lost = [i.value for i in view.items if i.item_id.startswith("combat_stats:lost:") and i.value]
-        parts = [f"Rapporto Battaglia: {view.subtitle}."]
+        parts = [tr(f"Rapporto Battaglia: {view.subtitle}.", f"Battle Report: {view.subtitle}.")]
         if lost:
-            parts.append("Perdite: " + ", ".join(lost) + ".")
+            parts.append(tr("Perdite: ", "Losses: ") + ", ".join(lost) + ".")
         return " ".join(parts)
     fleets = [i.label for i in view.items if i.item_id.startswith("combat:fleet:")]
-    parts = ["Combattimento spaziale in corso."]
+    parts = [tr("Combattimento spaziale in corso.", "Space combat in progress.")]
     if fleets:
-        parts.append("Flotte: " + ", ".join(fleets[:4]) + ".")
+        parts.append(tr("Flotte: ", "Fleets: ") + ", ".join(fleets[:4]) + ".")
     if vals.get("combat:left:outgoing_damage_hitpoints"):
-        parts.append(f"Danni scafo alleati: {vals['combat:left:outgoing_damage_hitpoints']}.")
+        parts.append(tr(f"Danni scafo alleati: {vals['combat:left:outgoing_damage_hitpoints']}.", f"Allied hull damage: {vals['combat:left:outgoing_damage_hitpoints']}."))
     if vals.get("combat:right:outgoing_damage_hitpoints"):
-        parts.append(f"Danni scafo nemici: {vals['combat:right:outgoing_damage_hitpoints']}.")
+        parts.append(tr(f"Danni scafo nemici: {vals['combat:right:outgoing_damage_hitpoints']}.", f"Enemy hull damage: {vals['combat:right:outgoing_damage_hitpoints']}."))
     return " ".join(parts)

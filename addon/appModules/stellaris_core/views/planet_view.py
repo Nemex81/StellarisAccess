@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from ..widget_labels import resolve_widget_label
 from .generic_view_builder import clip_kwargs
@@ -36,6 +37,28 @@ _RESOURCE_NAMES_IT: dict[str, str] = {
     "nanites": "Naniti",
 }
 
+_RESOURCE_NAMES_EN: dict[str, str] = {
+    "energy": "Energy Credits",
+    "minerals": "Minerals",
+    "food": "Food",
+    "consumer_goods": "Consumer Goods",
+    "alloys": "Alloys",
+    "trade": "Trade",
+    "influence": "Influence",
+    "unity": "Unity",
+    "physics_research": "Physics",
+    "society_research": "Society",
+    "engineering_research": "Engineering",
+    "minor_artifacts": "Minor Artifacts",
+    "volatile_motes": "Volatile Motes",
+    "exotic_gases": "Exotic Gases",
+    "rare_crystals": "Rare Crystals",
+    "sr_living_metal": "Living Metal",
+    "sr_zro": "Zro",
+    "sr_dark_matter": "Dark Matter",
+    "nanites": "Nanites",
+}
+
 _SIDEBAR_TITLES_IT: tuple[tuple[str, str], ...] = (
     ("decisions_window", "Decisioni Pianeta"),
     ("district_details_window", "Dettagli Distretto"),
@@ -48,16 +71,36 @@ _SIDEBAR_TITLES_IT: tuple[tuple[str, str], ...] = (
     ("job_summary_window", "Riepilogo Lavori"),
 )
 
+_SIDEBAR_TITLES_EN: tuple[tuple[str, str], ...] = (
+    ("decisions_window", "Planet Decisions"),
+    ("district_details_window", "District Details"),
+    ("construction_window", "Build Building"),
+    ("district_construction_window", "Build District"),
+    ("zone_construction_window", "Build Specialized District"),
+    ("designation_selection_window", "Colony Designation"),
+    ("terraform_window", "Terraforming"),
+    ("automation_settings_window", "Colony Automation"),
+    ("job_summary_window", "Job Summary"),
+)
+
+
+def _resource_names() -> dict[str, str]:
+    return _RESOURCE_NAMES_EN if is_english() else _RESOURCE_NAMES_IT
+
+
+def _sidebar_titles() -> tuple[tuple[str, str], ...]:
+    return _SIDEBAR_TITLES_EN if is_english() else _SIDEBAR_TITLES_IT
+
 
 def _clean(value: str) -> str:
     txt = (value or "").replace("\xa0", " ").strip()
     txt = re.sub(r"\bjob_[a-z_]+(?:\|\d+)?\b\s*", "", txt, flags=re.IGNORECASE)
-    txt = re.sub(r"\bmod_planet_max_districts_add\|\d+\s*", "Distretti massimi ", txt, flags=re.IGNORECASE)
-    txt = re.sub(r"\bresource_time\s*", "Tempo: ", txt, flags=re.IGNORECASE)
-    txt = re.sub(r"\bblocker\s+(?=[A-ZÀ-ÖØ-Ý])", "Ostacolo: ", txt)
+    txt = re.sub(r"\bmod_planet_max_districts_add\|\d+\s*", tr("Distretti massimi ", "Max districts "), txt, flags=re.IGNORECASE)
+    txt = re.sub(r"\bresource_time\s*", tr("Tempo: ", "Time: "), txt, flags=re.IGNORECASE)
+    txt = re.sub(r"\bblocker\s+(?=[A-ZÀ-ÖØ-Ý])", tr("Ostacolo: ", "Blocker: "), txt)
     txt = re.sub(r"\b(?:planetsize|districtadd)\b\s*", "", txt, flags=re.IGNORECASE)
     txt = re.sub(r"\bpop\s+(?=[A-ZÀ-ÖØ-Ý])", "", txt)
-    for key, label in _RESOURCE_NAMES_IT.items():
+    for key, label in _resource_names().items():
         txt = re.sub(rf"\b{re.escape(key)}\|\d+\s*", f"{label}: ", txt, flags=re.IGNORECASE)
     return _WS_RE.sub(" ", txt).strip()
 
@@ -92,8 +135,8 @@ def _find_btn(vis: list[RawWidgetNode], name_low: str, token: str = "") -> RawWi
 def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> VirtualView:
     sb_nodes = [w for w in vis if "/side_bar_window/" in w.container_path.lower()]
     panel_key = ""
-    panel_title = "Pannello Laterale Pianeta"
-    for key, title in _SIDEBAR_TITLES_IT:
+    panel_title = tr("Pannello Laterale Pianeta", "Planet Side Panel")
+    for key, title in _sidebar_titles():
         if any(f"/side_bar_window/{key}/" in w.container_path.lower() for w in sb_nodes):
             panel_key = key
             panel_title = title
@@ -115,10 +158,10 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
             cost_txt = _find_text(rnodes, "decision_cost")
             eff_txt = _find_text(rnodes, "decision_effects")
             btn = next((w for w in rnodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "button_decision"), None)
-            dname = _clean(name_node.text) if name_node else f"Decisione {ridx + 1}"
+            dname = _clean(name_node.text) if name_node else tr(f"Decisione {ridx + 1}", f"Decision {ridx + 1}")
             parts = [dname]
             if cost_txt:
-                parts.append(f"costo {cost_txt}")
+                parts.append(tr(f"costo {cost_txt}", f"cost {cost_txt}"))
             if eff_txt:
                 parts.append(eff_txt)
             pt = (
@@ -135,7 +178,7 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
                     enabled=bool(pt is not None and (btn.enabled if btn is not None else True)),
                     checked=None,
                     focused=bool(btn.focused if btn is not None else False),
-                    section="Decisioni",
+                    section=tr("Decisioni", "Decisions"),
                     target_point=pt,
                     raw_path=(btn or name_node).container_path if (btn or name_node) else "",
                 )
@@ -216,13 +259,13 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
         items.append(
             VirtualItem(
                 item_id="planet:sidebar:close",
-                label="Chiudi pannello laterale",
+                label=tr("Chiudi pannello laterale", "Close side panel"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled),
                 checked=None,
                 focused=bool(close_btn.focused),
-                section="Azioni",
+                section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
             )
@@ -232,7 +275,8 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
     for item in items:
         if item.section not in sections:
             sections.append(item.section)
-    sub = f"{planet_name}, {len(items)} voci" if planet_name else f"{len(items)} voci"
+    cnt_txt = tr(f"{len(items)} voci", f"{len(items)} entries")
+    sub = f"{planet_name}, {cnt_txt}" if planet_name else cnt_txt
     return VirtualView(
         view_id="planet_view",
         title=header,
@@ -250,6 +294,7 @@ def _build_district_items(vis: list[RawWidgetNode]) -> list[VirtualItem]:
         if m:
             groups.setdefault((m.group(1).lower(), int(m.group(2))), []).append(w)
     items: list[VirtualItem] = []
+    sec_dist = tr("Distretti ed Edifici", "Districts and Buildings")
     for key in sorted(groups, key=lambda t: (0 if t[0] == "main_districts_grid_box" else 1, t[1])):
         nodes = groups[key]
         dname = _find_text(nodes, "name")
@@ -270,7 +315,7 @@ def _build_district_items(vis: list[RawWidgetNode]) -> list[VirtualItem]:
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Distretti ed Edifici",
+                section=sec_dist,
                 target_point=None,
             )
         )
@@ -278,13 +323,13 @@ def _build_district_items(vis: list[RawWidgetNode]) -> list[VirtualItem]:
             items.append(
                 VirtualItem(
                     item_id=f"planet:build_district:{slug}",
-                    label=f"Costruisci {label}",
+                    label=tr(f"Costruisci {label}", f"Build {label}"),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(build_btn.enabled and build_btn.rect and build_btn.rect.client_center),
                     checked=None,
                     focused=bool(build_btn.focused),
-                    section="Distretti ed Edifici",
+                    section=sec_dist,
                     target_point=build_btn.rect.client_center if build_btn.rect is not None else None,
                     raw_path=build_btn.container_path,
                 )
@@ -299,24 +344,31 @@ def build_planet_view(
     """Build a linear NVDA view for Stellaris planet_view and its sidebar subpanels."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("planet_view", "Scheda Pianeta", "", (), (), escape_closes=True)
+        return VirtualView("planet_view", tr("Scheda Pianeta", "Planet View"), "", (), (), escape_closes=True)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
     planet_name = _find_text(vis, "planet_name")
-    display_name = planet_name or "Pianeta"
+    display_name = planet_name or tr("Pianeta", "Planet")
 
     if any("/side_bar_window/" in w.container_path.lower() for w in vis):
         return _build_sidebar_subview(vis, planet_name)
 
     items: list[VirtualItem] = []
 
-    # 1. Schede Pianeta (activated via native Z/X/C/V/B shortcuts in controller)
+    sec_tabs = tr("Schede Pianeta", "Planet Tabs")
+    sec_status = tr("Stato Pianeta", "Planet Status")
+    sec_dist = tr("Distretti ed Edifici", "Districts and Buildings")
+    sec_queue = tr("Coda di Costruzione", "Build Queue")
+    sec_tab_content = tr("Contenuto Scheda", "Tab Content")
+    sec_actions = tr("Azioni Pianeta", "Planet Actions")
+
+    # 1. Planet tabs (activated via native Z/X/C/V/B shortcuts in controller)
     for tab_key, names, fallback in (
-        ("summary", ("summary_tab", "summary_tab_active"), "Infrastrutture"),
-        ("management", ("management_tab", "management_tab_active"), "Gestione"),
-        ("population", ("population_tab", "population_tab_active"), "Economia"),
-        ("armies", ("armies_tab", "armies_tab_active"), "Armate"),
-        ("corporate", ("corporate_tab", "corporate_tab_active"), "Filiali"),
+        ("summary", ("summary_tab", "summary_tab_active"), tr("Infrastrutture", "Summary")),
+        ("management", ("management_tab", "management_tab_active"), tr("Gestione", "Management")),
+        ("population", ("population_tab", "population_tab_active"), tr("Economia", "Economy")),
+        ("armies", ("armies_tab", "armies_tab_active"), tr("Armate", "Armies")),
+        ("corporate", ("corporate_tab", "corporate_tab_active"), tr("Filiali", "Corporate")),
     ):
         btn = next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in names), None)
         if btn is not None:
@@ -325,19 +377,19 @@ def build_planet_view(
             items.append(
                 VirtualItem(
                     item_id=f"planet:tab:{tab_key}",
-                    label=f"{lbl}, attiva" if is_active else lbl,
+                    label=tr(f"{lbl}, attiva", f"{lbl}, active") if is_active else lbl,
                     value="",
                     kind=VirtualItemKind.TAB,
                     enabled=bool(btn.enabled),
                     checked=is_active,
                     focused=bool(btn.focused or is_active),
-                    section="Schede Pianeta",
+                    section=sec_tabs,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
                 )
             )
 
-    # 2. Stato Pianeta
+    # 2. Planet status
     colony_type = _find_text(vis, "colony_type_text")
     gov_name = _find_text(vis, "name_without_title_text", "/governor_window/")
     planet_class = _find_text(vis, "management_planet_class_text")
@@ -345,7 +397,8 @@ def build_planet_view(
     size = _find_text(vis, "planet_size")
     col_date = _find_text(vis, "colonization_date")
     desig = _find_text(vis, "designation_name")
-    id_parts = [p for p in (colony_type, planet_class, hab, f"Dimensioni {size.replace('Dimensioni:', '').strip()}" if size else "", col_date) if p]
+    size_clean = size.replace("Dimensioni:", "").replace("Size:", "").strip() if size else ""
+    id_parts = [p for p in (colony_type, planet_class, hab, tr(f"Dimensioni {size_clean}", f"Size {size_clean}") if size_clean else "", col_date) if p]
     if id_parts:
         items.append(
             VirtualItem(
@@ -356,7 +409,7 @@ def build_planet_view(
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Stato Pianeta",
+                section=sec_status,
                 target_point=None,
             )
         )
@@ -364,24 +417,24 @@ def build_planet_view(
         items.append(
             VirtualItem(
                 item_id="planet:stat:governor",
-                label="Governatore",
+                label=tr("Governatore", "Governor"),
                 value=gov_name,
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Stato Pianeta",
+                section=sec_status,
                 target_point=None,
             )
         )
     for item_id, label, widget_name in (
-        ("planet:stat:stability", "Stabilità", "planet_stability_amount"),
-        ("planet:stat:pops", "Popolazione", "planet_pops_amount"),
-        ("planet:stat:crime", "Criminalità", "planet_crime_amount"),
-        ("planet:stat:housing", "Abitazioni", "planet_housing_amount"),
-        ("planet:stat:amenities", "Servizi", "planet_amenities_amount"),
-        ("planet:stat:jobs", "Lavori disponibili", "planet_jobs_amount"),
-        ("planet:stat:unemployed", "Disoccupati", "planet_unemployed_amount"),
+        ("planet:stat:stability", tr("Stabilità", "Stability"), "planet_stability_amount"),
+        ("planet:stat:pops", tr("Popolazione", "Pops"), "planet_pops_amount"),
+        ("planet:stat:crime", tr("Criminalità", "Crime"), "planet_crime_amount"),
+        ("planet:stat:housing", tr("Abitazioni", "Housing"), "planet_housing_amount"),
+        ("planet:stat:amenities", tr("Servizi", "Amenities"), "planet_amenities_amount"),
+        ("planet:stat:jobs", tr("Lavori disponibili", "Available jobs"), "planet_jobs_amount"),
+        ("planet:stat:unemployed", tr("Disoccupati", "Unemployed"), "planet_unemployed_amount"),
     ):
         val = _find_text(vis, widget_name)
         if val:
@@ -394,7 +447,7 @@ def build_planet_view(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Stato Pianeta",
+                    section=sec_status,
                     target_point=None,
                 )
             )
@@ -402,13 +455,13 @@ def build_planet_view(
         items.append(
             VirtualItem(
                 item_id="planet:stat:designation",
-                label="Designazione",
+                label=tr("Designazione", "Designation"),
                 value=desig,
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Stato Pianeta",
+                section=sec_status,
                 target_point=None,
             )
         )
@@ -417,13 +470,13 @@ def build_planet_view(
         items.append(
             VirtualItem(
                 item_id="planet:stat:production",
-                label="Produzione coloniale",
+                label=tr("Produzione coloniale", "Colony output"),
                 value=prod,
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Stato Pianeta",
+                section=sec_status,
                 target_point=None,
             )
         )
@@ -432,18 +485,18 @@ def build_planet_view(
         items.append(
             VirtualItem(
                 item_id="planet:stat:deficit",
-                label="Deficit coloniale",
+                label=tr("Deficit coloniale", "Colony deficit"),
                 value=deficit,
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Stato Pianeta",
+                section=sec_status,
                 target_point=None,
             )
         )
 
-    # 3. Distretti ed Edifici (summary tab)
+    # 3. Districts and buildings (summary tab)
     items.extend(_build_district_items(vis))
     bldg_groups: dict[tuple[str, int], list[RawWidgetNode]] = {}
     for w in vis:
@@ -456,7 +509,7 @@ def build_planet_view(
         b_btn = next((w for w in bnodes if w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center), None)
         is_blocker = "blocker" in bkey[0]
         if bname:
-            b_lbl = f"Ostacolo: {bname}" if is_blocker else f"Edificio: {bname}"
+            b_lbl = tr(f"Ostacolo: {bname}", f"Blocker: {bname}") if is_blocker else tr(f"Edificio: {bname}", f"Building: {bname}")
             if b_btn is not None:
                 items.append(
                     VirtualItem(
@@ -467,7 +520,7 @@ def build_planet_view(
                         enabled=bool(b_btn.enabled),
                         checked=None,
                         focused=bool(b_btn.focused),
-                        section="Distretti ed Edifici",
+                        section=sec_dist,
                         target_point=b_btn.rect.client_center if b_btn.rect else None,
                         raw_path=b_btn.container_path,
                         **clip_kwargs(b_btn),
@@ -483,7 +536,7 @@ def build_planet_view(
                         enabled=True,
                         checked=None,
                         focused=False,
-                        section="Distretti ed Edifici",
+                        section=sec_dist,
                         target_point=None,
                     )
                 )
@@ -497,14 +550,14 @@ def build_planet_view(
                     enabled=bool(b_btn.enabled),
                     checked=None,
                     focused=bool(b_btn.focused),
-                    section="Distretti ed Edifici",
+                    section=sec_dist,
                     target_point=b_btn.rect.client_center if b_btn.rect else None,
                     raw_path=b_btn.container_path,
                     **clip_kwargs(b_btn),
                 )
             )
 
-    # 4. Coda di Costruzione (interagibile: clic destro o pulsanti annulla/priorità)
+    # 4. Build queue
     bq_rows: dict[int, list[RawWidgetNode]] = {}
     for w in vis:
         if "/build_queue/" not in w.container_path.lower():
@@ -524,12 +577,12 @@ def build_planet_view(
                     VirtualItem(
                         item_id=f"planet:queue:{ridx}",
                         label=lbl,
-                        value="Clic destro o Invio per gestire",
+                        value=tr("Clic destro o Invio per gestire", "Right-click or Enter to manage"),
                         kind=VirtualItemKind.BUTTON,
                         enabled=bool(row_btn.enabled),
                         checked=None,
                         focused=bool(row_btn.focused),
-                        section="Coda di Costruzione",
+                        section=sec_queue,
                         target_point=row_btn.rect.client_center,
                         raw_path=row_btn.container_path,
                         **clip_kwargs(row_btn),
@@ -545,7 +598,7 @@ def build_planet_view(
                         enabled=True,
                         checked=None,
                         focused=False,
-                        section="Coda di Costruzione",
+                        section=sec_queue,
                         target_point=None,
                     )
                 )
@@ -560,14 +613,14 @@ def build_planet_view(
                         enabled=bool(qbtn.enabled),
                         checked=None,
                         focused=bool(qbtn.focused),
-                        section="Coda di Costruzione",
+                        section=sec_queue,
                         target_point=qbtn.rect.client_center,
                         raw_path=qbtn.container_path,
                         **clip_kwargs(qbtn),
                     )
                 )
 
-    # 5. Altre schede visibili (Gestione / Popolazione / Armate / Filiali)
+    # 5. Other visible tabs (Management / Population / Armies / Corporate)
     for idx_t, w in enumerate(vis):
         path_low = w.container_path.lower()
         if not any(t in path_low for t in ("/management_window/", "/population_window/", "/armies_window/", "/corporate_window/")):
@@ -583,7 +636,7 @@ def build_planet_view(
                     enabled=bool(w.enabled),
                     checked=None,
                     focused=bool(w.focused),
-                    section="Contenuto Scheda",
+                    section=sec_tab_content,
                     target_point=w.rect.client_center,
                     raw_path=w.container_path,
                     **clip_kwargs(w),
@@ -600,7 +653,7 @@ def build_planet_view(
                     enabled=bool(w.enabled),
                     checked=w.checked,
                     focused=bool(w.focused),
-                    section="Contenuto Scheda",
+                    section=sec_tab_content,
                     target_point=w.rect.client_center,
                     raw_path=w.container_path,
                     **clip_kwargs(w),
@@ -616,7 +669,7 @@ def build_planet_view(
                     enabled=bool(w.enabled),
                     checked=None,
                     focused=bool(w.focused),
-                    section="Contenuto Scheda",
+                    section=sec_tab_content,
                     target_point=w.rect.client_center if w.rect else None,
                     raw_path=w.container_path,
                     **clip_kwargs(w),
@@ -632,20 +685,20 @@ def build_planet_view(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Contenuto Scheda",
+                    section=sec_tab_content,
                     target_point=None,
                     raw_path=w.container_path,
                     **clip_kwargs(w),
                 )
             )
 
-    # 6. Azioni Rapide pianeta (rinomina, sposta capitale, anello orbitale, colonizza)
+    # 6. Quick planet actions
     for act_name, act_lbl in (
-        ("colony_rename_button", "Rinomina colonia"),
-        ("move_capital", "Sposta capitale"),
-        ("open_orbital_ring", "Apri anello orbitale"),
-        ("go_to_observation_post", "Apri stazione di osservazione"),
-        ("colonize_button", "Colonizza"),
+        ("colony_rename_button", tr("Rinomina colonia", "Rename colony")),
+        ("move_capital", tr("Sposta capitale", "Move capital")),
+        ("open_orbital_ring", tr("Apri anello orbitale", "Open orbital ring")),
+        ("go_to_observation_post", tr("Apri stazione di osservazione", "Open observation post")),
+        ("colonize_button", tr("Colonizza", "Colonize")),
     ):
         abtn = _find_btn(vis, act_name)
         if abtn is not None and abtn.rect and abtn.rect.client_center:
@@ -659,21 +712,20 @@ def build_planet_view(
                         enabled=bool(abtn.enabled),
                         checked=None,
                         focused=bool(abtn.focused),
-                        section="Azioni Pianeta",
+                        section=sec_actions,
                         target_point=abtn.rect.client_center,
                         raw_path=abtn.container_path,
                     )
                 )
 
-    # 6. Azioni Pianeta
     for item_id, wname, tok, label in (
-        ("planet:action:decisions", "decisions_button", "/planet_summary/", "Decisioni"),
-        ("planet:action:terraform", "terraform_button", "/planet_summary/", "Terraforma"),
-        ("planet:action:automation", "automated_development_button", "/designation_button_container/", "Automazione Colonia"),
-        ("planet:action:prev_planet", "previous_planet", "/header_actions/", "Pianeta Precedente"),
-        ("planet:action:next_planet", "next_planet", "/header_actions/", "Pianeta Successivo"),
-        ("planet:action:zoom", "zoom_to_planet_button", "/header_actions/", "Centra Pianeta"),
-        ("planet:action:close", "close", "/header_actions/", "Chiudi Pianeta"),
+        ("planet:action:decisions", "decisions_button", "/planet_summary/", tr("Decisioni", "Decisions")),
+        ("planet:action:terraform", "terraform_button", "/planet_summary/", tr("Terraforma", "Terraform")),
+        ("planet:action:automation", "automated_development_button", "/designation_button_container/", tr("Automazione Colonia", "Colony Automation")),
+        ("planet:action:prev_planet", "previous_planet", "/header_actions/", tr("Pianeta Precedente", "Previous Planet")),
+        ("planet:action:next_planet", "next_planet", "/header_actions/", tr("Pianeta Successivo", "Next Planet")),
+        ("planet:action:zoom", "zoom_to_planet_button", "/header_actions/", tr("Centra Pianeta", "Focus Planet")),
+        ("planet:action:close", "close", "/header_actions/", tr("Chiudi Pianeta", "Close Planet")),
     ):
         btn = _find_btn(vis, wname, tok)
         if btn is not None:
@@ -686,7 +738,7 @@ def build_planet_view(
                     enabled=bool(btn.enabled and btn.rect and btn.rect.client_center),
                     checked=None,
                     focused=bool(btn.focused),
-                    section="Azioni Pianeta",
+                    section=sec_actions,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
                 )
@@ -696,8 +748,8 @@ def build_planet_view(
     for item in items:
         if item.section not in sections:
             sections.append(item.section)
-    sub = colony_type or planet_class or "Colonia"
-    title = f"Pianeta {planet_name}" if planet_name else "Scheda Pianeta"
+    sub = colony_type or planet_class or tr("Colonia", "Colony")
+    title = tr(f"Pianeta {planet_name}", f"Planet {planet_name}") if planet_name else tr("Scheda Pianeta", "Planet View")
     return VirtualView(
         view_id="planet_view",
         title=title,
@@ -709,18 +761,21 @@ def build_planet_view(
 
 
 def format_planet_summary(view: VirtualView) -> str:
-    """Format concise Italian summary of the active planet or sidebar subpanel (Numpad /)."""
-    if view.title != "Scheda Pianeta" and not view.title.startswith("Pianeta "):
+    """Format concise bilingual summary of the active planet or sidebar subpanel (Numpad /)."""
+    if (
+        view.title not in ("Scheda Pianeta", "Planet View")
+        and not view.title.startswith(("Pianeta ", "Planet "))
+    ):
         return f"{view.title}, {view.subtitle}."
     parts = [f"{view.title}, {view.subtitle}."] if view.subtitle else [f"{view.title}."]
     stats = []
     for item_id, label in (
-        ("planet:stat:stability", "Stabilità"),
-        ("planet:stat:pops", "Popolazione"),
-        ("planet:stat:crime", "Criminalità"),
-        ("planet:stat:housing", "Abitazioni"),
-        ("planet:stat:amenities", "Servizi"),
-        ("planet:stat:unemployed", "Disoccupati"),
+        ("planet:stat:stability", tr("Stabilità", "Stability")),
+        ("planet:stat:pops", tr("Popolazione", "Pops")),
+        ("planet:stat:crime", tr("Criminalità", "Crime")),
+        ("planet:stat:housing", tr("Abitazioni", "Housing")),
+        ("planet:stat:amenities", tr("Servizi", "Amenities")),
+        ("planet:stat:unemployed", tr("Disoccupati", "Unemployed")),
     ):
         it = next((i for i in view.items if i.item_id == item_id and i.value), None)
         if it is not None:
@@ -729,8 +784,8 @@ def format_planet_summary(view: VirtualView) -> str:
         parts.append(", ".join(stats) + ".")
     prod = next((i.value for i in view.items if i.item_id == "planet:stat:production" and i.value), "")
     if prod:
-        parts.append(f"Produzione: {prod}.")
+        parts.append(tr(f"Produzione: {prod}.", f"Output: {prod}."))
     deficit = next((i.value for i in view.items if i.item_id == "planet:stat:deficit" and i.value), "")
     if deficit:
-        parts.append(f"Deficit: {deficit}.")
+        parts.append(tr(f"Deficit: {deficit}.", f"Deficit: {deficit}."))
     return " ".join(parts)

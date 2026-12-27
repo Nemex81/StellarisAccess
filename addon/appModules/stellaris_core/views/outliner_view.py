@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, ScreenPoint, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -119,11 +120,11 @@ def _format_member_label(node_map: dict[str, RawWidgetNode]) -> tuple[str, str]:
     )
     power = _clean_power_value(power_raw)
     if power and power not in _PLACEHOLDER_VALUES:
-        parts.append(f"potenza {power}")
+        parts.append(tr(f"potenza {power}", f"power {power}"))
 
     size_limit = _text_val(node_map, "size_limit")
     if size_limit and size_limit not in _PLACEHOLDER_VALUES:
-        parts.append(f"navi {size_limit}")
+        parts.append(tr(f"navi {size_limit}", f"ships {size_limit}"))
 
     loc = (
         _text_val(node_map, "star")
@@ -131,20 +132,20 @@ def _format_member_label(node_map: dict[str, RawWidgetNode]) -> tuple[str, str]:
         or _text_val(node_map, "system")
     )
     if loc and loc not in _PLACEHOLDER_VALUES and loc.lower() != name.lower():
-        parts.append(f"sistema {loc}")
+        parts.append(tr(f"sistema {loc}", f"system {loc}"))
 
-    for key, prefix in (
-        ("colony_count", "colonie"),
-        ("num_pops", "popolazione"),
-        ("approval_label", "approvazione"),
-        ("influence_label", "influenza"),
-        ("monthly_change", "mensile"),
-        ("gain_cost", "stato"),
-        ("stockpile_status", "scorte"),
+    for key, it_prefix, en_prefix in (
+        ("colony_count", "colonie", "colonies"),
+        ("num_pops", "popolazione", "pops"),
+        ("approval_label", "approvazione", "approval"),
+        ("influence_label", "influenza", "influence"),
+        ("monthly_change", "mensile", "monthly"),
+        ("gain_cost", "stato", "status"),
+        ("stockpile_status", "scorte", "stockpile"),
     ):
         val = _text_val(node_map, key)
         if val and val not in _PLACEHOLDER_VALUES:
-            parts.append(f"{prefix} {val}")
+            parts.append(f"{tr(it_prefix, en_prefix)} {val}")
 
     return (name, ", ".join(parts))
 
@@ -185,7 +186,7 @@ def build_outliner_view(
         return VirtualView(
             view_id="outliner",
             title="Outliner",
-            subtitle="Non disponibile",
+            subtitle=tr("Non disponibile", "Unavailable"),
             sections=(),
             items=(),
             escape_closes=True,
@@ -195,7 +196,10 @@ def build_outliner_view(
     items: list[VirtualItem] = []
     seen_ids: dict[str, int] = {}
 
-    # 1. Optional Outliner tabs (Panoramica, Navi, Politiche, Strutture)
+    sec_tabs = tr("Schede Outliner", "Outliner Tabs")
+    sec_actions = tr("Azioni Outliner", "Outliner Actions")
+
+    # 1. Optional Outliner tabs
     tab_btns = [
         w
         for w in vis
@@ -211,10 +215,10 @@ def build_outliner_view(
 
     if len(tab_btns) >= 2:
         for idx, btn in enumerate(tab_btns):
-            tlabel = _clean_text(btn.text) or f"Scheda {idx + 1}"
+            tlabel = _clean_text(btn.text) or tr(f"Scheda {idx + 1}", f"Tab {idx + 1}")
             is_cur = bool(active_tab_name and tlabel.lower() == active_tab_name.lower())
             if is_cur:
-                tlabel = f"{tlabel}, attiva"
+                tlabel = tr(f"{tlabel}, attiva", f"{tlabel}, active")
             items.append(
                 VirtualItem(
                     item_id=f"outliner:tab:{idx}",
@@ -224,7 +228,7 @@ def build_outliner_view(
                     enabled=bool(btn.enabled),
                     checked=None,
                     focused=bool(btn.focused or is_cur),
-                    section="Schede Outliner",
+                    section=sec_tabs,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
                 )
@@ -252,7 +256,7 @@ def build_outliner_view(
         cat_title = _clean_entity_name(_text_val(cat_map, "title"))
         if not cat_title:
             btn = cat_map.get("background")
-            cat_title = _clean_entity_name(btn.text) if btn else f"Categoria {cat_idx + 1}"
+            cat_title = _clean_entity_name(btn.text) if btn else tr(f"Categoria {cat_idx + 1}", f"Category {cat_idx + 1}")
         cat_amount = _text_val(cat_map, "amount")
         cat_slug = _slug(cat_title)
         cat_pt = _extract_point(cat_map, ("background", "title", "amount"))
@@ -266,11 +270,11 @@ def build_outliner_view(
             amt_num = -1
 
         if has_visible_children:
-            state_txt = "espansa"
+            state_txt = tr("espansa", "expanded")
         elif amt_num > 0:
-            state_txt = "compressa"
+            state_txt = tr("compressa", "collapsed")
         else:
-            state_txt = "vuota"
+            state_txt = tr("vuota", "empty")
         count_part = f" ({cat_amount})" if cat_amount else ""
         header_label = f"{cat_title}{count_part}, {state_txt}"
         cat_count += 1
@@ -305,16 +309,16 @@ def build_outliner_view(
                 ("sectors" in row2_map or "title" in row2_map) and "name" not in row2_map
             )
             if is_sector_header:
-                sec_name = _clean_entity_name(_text_val(row2_map, "title")) or "Settore"
+                sec_name = _clean_entity_name(_text_val(row2_map, "title")) or tr("Settore", "Sector")
                 sec_amt = _text_val(row2_map, "amount")
-                sec_state = "espanso" if grandchildren else ("compresso" if sec_amt not in _PLACEHOLDER_VALUES else "vuoto")
+                sec_state = tr("espanso", "expanded") if grandchildren else (tr("compresso", "collapsed") if sec_amt not in _PLACEHOLDER_VALUES else tr("vuoto", "empty"))
                 sec_cnt = f" ({sec_amt})" if sec_amt else ""
                 sec_pt = _extract_point(row2_map, ("background", "title", "amount", "sectors"))
                 s_clip, s_sp, s_dir = _clip_meta(row2_map)
                 items.append(
                     VirtualItem(
                         item_id=_unique_id(f"outliner:sector:{cat_slug}:{_slug(sec_name)}", seen_ids),
-                        label=f"Settore {sec_name}{sec_cnt}, {sec_state}",
+                        label=tr(f"Settore {sec_name}{sec_cnt}, {sec_state}", f"Sector {sec_name}{sec_cnt}, {sec_state}"),
                         value="",
                         kind=VirtualItemKind.BUTTON,
                         enabled=sec_pt is not None,
@@ -393,13 +397,13 @@ def build_outliner_view(
             items.append(
                 VirtualItem(
                     item_id="outliner:action:options",
-                    label="Opzioni Outliner",
+                    label=tr("Opzioni Outliner", "Outliner Options"),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(w.enabled),
                     checked=None,
                     focused=bool(w.focused),
-                    section="Azioni Outliner",
+                    section=sec_actions,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
                 )
@@ -408,13 +412,13 @@ def build_outliner_view(
             items.append(
                 VirtualItem(
                     item_id="outliner:action:rearrange",
-                    label="Riordina Pianeti",
+                    label=tr("Riordina Pianeti", "Rearrange Planets"),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(w.enabled),
                     checked=None,
                     focused=bool(w.focused),
-                    section="Azioni Outliner",
+                    section=sec_actions,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
                 )
@@ -430,13 +434,13 @@ def build_outliner_view(
             items.append(
                 VirtualItem(
                     item_id="outliner:action:open",
-                    label="Apri Outliner",
+                    label=tr("Apri Outliner", "Open Outliner"),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(toggle_btn.enabled),
                     checked=None,
                     focused=bool(toggle_btn.focused),
-                    section="Azioni Outliner",
+                    section=sec_actions,
                     target_point=toggle_btn.rect.client_center if toggle_btn.rect is not None else None,
                     raw_path=toggle_btn.container_path,
                 )
@@ -444,8 +448,8 @@ def build_outliner_view(
             return VirtualView(
                 view_id="outliner",
                 title="Outliner",
-                subtitle="Chiuso",
-                sections=("Azioni Outliner",),
+                subtitle=tr("Chiuso", "Closed"),
+                sections=(sec_actions,),
                 items=tuple(items),
                 escape_closes=True,
             )
@@ -458,7 +462,7 @@ def build_outliner_view(
     sub_parts: list[str] = []
     if active_tab_name and active_tab_name.lower() != "outliner":
         sub_parts.append(active_tab_name)
-    sub_parts.append(f"{cat_count} categorie, {member_count} voci")
+    sub_parts.append(tr(f"{cat_count} categorie, {member_count} voci", f"{cat_count} categories, {member_count} entries"))
     return VirtualView(
         view_id="outliner",
         title="Outliner",

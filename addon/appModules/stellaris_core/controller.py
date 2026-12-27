@@ -13,7 +13,7 @@ from . import overlay_flow as _overlay_flow
 from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity
 from .galaxy_atlas import GalaxySnapshot
 from .help_catalog import format_global_help_text
-from .i18n import tr
+from .i18n import set_language, tr
 from .models import ProbeSnapshot, ProviderStatus
 from .navigation import NavigationState
 from .reason_labels import translate_reason_it
@@ -194,6 +194,8 @@ class AccessibilityController:
             return
         self._settings = settings
         self._feed_verbosity = self._parse_verbosity(settings.feed_verbosity)
+        if settings.language in ("it", "en"):
+            set_language(settings.language)
         if rebuild_view and self._last_snapshot is not None and self._last_snapshot.status == ProviderStatus.READY:
             if not self._help_mode and not self._atlas_mode and not self._empire_menu_mode and not self._system_bodies_mode:
                 view = build_virtual_view(self._last_snapshot, prefer_outliner=self._outliner_mode)
@@ -612,7 +614,7 @@ class AccessibilityController:
             toggle_view_ids=("council_view", "government_view", "edicts_view", "factions_view"),
             sidebar_path="maingui/sidebar/government_button",
             fallback_y=140,
-            label_it="Governo e Consiglio",
+            label_it=tr("Governo e Consiglio", "Government and Council"),
             cmd_name="open_government_view",
         )
 
@@ -623,13 +625,22 @@ class AccessibilityController:
     def _announce_unavailable(self) -> None:
         snap = self._last_snapshot
         if snap is not None and snap.status == ProviderStatus.SCHEMA_MISMATCH:
-            msg = "Versione di Stellaris non compatibile con lo schema attuale. Comandi nativi preservati."
+            msg = tr(
+                "Versione di Stellaris non compatibile con lo schema attuale. Comandi nativi preservati.",
+                "Stellaris version incompatible with current schema. Native controls preserved.",
+            )
         elif snap is not None and snap.status == ProviderStatus.DETACHED:
-            msg = "Processo Stellaris non agganciato."
+            msg = tr("Processo Stellaris non agganciato.", "Stellaris process not attached.")
         elif snap is not None and snap.status == ProviderStatus.READ_ERROR:
-            msg = "Stellaris in caricamento o interfaccia non ancora pronta."
+            msg = tr(
+                "Stellaris in caricamento o interfaccia non ancora pronta.",
+                "Stellaris is loading or interface is not ready yet.",
+            )
         else:
-            msg = "Nessun controllo disponibile nella schermata attuale."
+            msg = tr(
+                "Nessun controllo disponibile nella schermata attuale.",
+                "No controls available on the current screen.",
+            )
         self._speech.beep(260.0, 40, volume=26)
         self._speech.say(msg, priority=SpeechPriority.USER_ACTION)
 
@@ -870,8 +881,9 @@ class AccessibilityController:
         else:
             ok, reason = self._executor.click_client(pt.x, pt.y)
         if not ok:
+            err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
             self._speech.say(
-                f"Azione non eseguita: {translate_reason_it(reason) or 'operazione non riuscita'}.",
+                tr(f"Azione non eseguita: {err_txt}.", f"Action not performed: {err_txt}."),
                 priority=SpeechPriority.USER_ACTION,
             )
             return
@@ -1255,7 +1267,11 @@ class AccessibilityController:
                 f"pt=({back_item.target_point.x},{back_item.target_point.y}) ok={ok} reason={reason}"
             )
             if not ok:
-                self._speech.say(f"Impossibile tornare indietro: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION)
+                err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+                self._speech.say(
+                    tr(f"Impossibile tornare indietro: {err_txt}.", f"Cannot go back: {err_txt}."),
+                    priority=SpeechPriority.USER_ACTION,
+                )
                 return True
             if reason == "dispatched_async":
                 self._pending_action_kind = "go_back"
@@ -1267,8 +1283,9 @@ class AccessibilityController:
         ok, reason = self._executor.send_escape()
         self._log(f"go_back escape view={before_id} ok={ok} reason={reason}")
         if not ok:
+            err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
             self._speech.say(
-                f"Impossibile inviare Escape: {translate_reason_it(reason) or 'operazione non riuscita'}.",
+                tr(f"Impossibile inviare Escape: {err_txt}.", f"Cannot send Escape: {err_txt}."),
                 priority=SpeechPriority.USER_ACTION,
             )
             return True

@@ -76,6 +76,8 @@ class TestPhase1Contracts(unittest.TestCase):
             + list(_PLATFORM_DIR.rglob("*.json"))
             + [_REPO_ROOT / "addon" / "appModules" / "stellaris.py"]
             + [_REPO_ROOT / "addon" / "manifest.ini"]
+            + [_REPO_ROOT / "addon" / "locale" / "it" / "manifest.ini"]
+            + [_REPO_ROOT / "addon" / "locale" / "it" / "LC_MESSAGES" / "nvda.po"]
             + list((_REPO_ROOT / "scripts").glob("*.ps1"))
             + list(_TOOLS_DIR.glob("*.py"))
             + list(_TESTS_DIR.glob("*.py"))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
 from .generic_view_builder import build_structured_items, clean_inline
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -16,18 +17,28 @@ _EXPLORATION_META: dict[str, tuple[str, str, str]] = {
 }
 
 
+_EXPLORATION_META_EN: dict[str, tuple[str, str, str]] = {
+    "anomaly_view": ("Anomaly", "Details and Research", "Anomaly Actions"),
+    "archaeology_view": ("Archaeological Site", "Story and Chapters", "Excavation and Options"),
+    "astral_rift_view": ("Astral Rift", "Story and Stages", "Exploration and Options"),
+    "cosmic_storm_visible_view": ("Cosmic Storm", "Storm Details", "Actions"),
+    "ambient_object_view": ("Space Object", "Object Details", "Actions"),
+    "the_tempest_invocator_relic_view": ("Tempest Invocator", "Relic Status", "Relic Actions"),
+}
+
+
 def build_exploration_view(
     snapshot: ProbeSnapshot,
     window: WindowSnapshot | None = None,
 ) -> VirtualView:
-    """Build a structured Italian view for exploration and discovery sub-windows."""
+    """Build a structured bilingual (IT/EN) view for exploration and discovery sub-windows."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("exploration_view", "Esplorazione", "", (), (), escape_closes=True)
+        return VirtualView("exploration_view", tr("Esplorazione", "Exploration"), "", (), (), escape_closes=True)
     vid = win.name or win.source or "exploration_view"
-    title, sec_info, sec_ctrl = _EXPLORATION_META.get(
-        vid, _EXPLORATION_META.get(win.source, ("Esplorazione", "Dettagli", "Azioni"))
-    )
+    meta = _EXPLORATION_META_EN if is_english() else _EXPLORATION_META
+    default_meta = ("Exploration", "Details", "Actions") if is_english() else ("Esplorazione", "Dettagli", "Azioni")
+    title, sec_info, sec_ctrl = meta.get(vid, meta.get(win.source, default_meta))
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
 
@@ -36,7 +47,7 @@ def build_exploration_view(
         vis,
         prefix=vid,
         exclude_names=exclude,
-        section_edit="Campi di Testo",
+        section_edit=tr("Campi di Testo", "Text Fields"),
         section_ctrl=sec_ctrl,
         section_rows=sec_ctrl,
         section_text=sec_info,
@@ -53,13 +64,13 @@ def build_exploration_view(
         items.append(
             VirtualItem(
                 item_id=f"{vid}:action:close",
-                label=clean_inline(close_btn.text) or f"Chiudi {title}",
+                label=clean_inline(close_btn.text) or tr(f"Chiudi {title}", f"Close {title}"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled),
                 checked=None,
                 focused=bool(close_btn.focused),
-                section="Azioni",
+                section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
             )

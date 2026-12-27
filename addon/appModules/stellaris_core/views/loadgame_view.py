@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -21,7 +22,7 @@ def build_loadgame_view(
     if win is None:
         return VirtualView(
             view_id="loadgame_view",
-            title="Carica Partita",
+            title=tr("Carica Partita", "Load Game"),
             subtitle="",
             sections=(),
             items=(),
@@ -46,7 +47,7 @@ def build_loadgame_view(
                 enabled=btn.enabled,
                 checked=None,
                 focused=btn.focused,
-                section="Azioni",
+                section=tr("Azioni", "Actions"),
                 target_point=btn.rect.client_center if btn.rect is not None else None,
                 raw_path=btn.container_path,
             )
@@ -75,7 +76,7 @@ def build_loadgame_view(
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Salvataggi",
+                section=tr("Salvataggi", "Saves"),
                 target_point=txt.rect.client_center if txt.rect is not None else None,
                 raw_path=txt.container_path,
             )
@@ -88,7 +89,7 @@ def build_loadgame_view(
 
     return VirtualView(
         view_id="loadgame_view",
-        title="Carica Partita",
+        title=tr("Carica Partita", "Load Game"),
         subtitle="",
         sections=tuple(sections),
         items=tuple(items),

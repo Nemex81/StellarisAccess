@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
 from ..widget_labels import resolve_widget_label
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -24,17 +25,18 @@ def build_popup_dialog_view(
 ) -> VirtualView:
     """Build a linear NVDA view over a modal confirmation popup."""
     win = window if window is not None else snapshot.active_window()
+    default_title = tr("Finestra di Conferma", "Confirmation Dialog")
     if win is None:
         return VirtualView(
             view_id="popup_dialog",
-            title="Finestra di Conferma",
+            title=default_title,
             subtitle="",
             sections=(),
             items=(),
             escape_closes=True,
         )
 
-    title = "Finestra di Conferma"
+    title = default_title
     desc_parts: list[str] = []
     edit_items: list[VirtualItem] = []
     chk_items: list[VirtualItem] = []
@@ -58,7 +60,7 @@ def build_popup_dialog_view(
                     enabled=w.enabled,
                     checked=None,
                     focused=w.focused,
-                    section="Testo",
+                    section=tr("Testo", "Text"),
                     target_point=tp,
                     raw_path=w.container_path,
                 )
@@ -73,7 +75,7 @@ def build_popup_dialog_view(
                     enabled=w.enabled,
                     checked=w.checked,
                     focused=w.focused,
-                    section="Opzioni",
+                    section=tr("Opzioni", "Options"),
                     target_point=tp,
                     raw_path=w.container_path,
                 )
@@ -88,11 +90,11 @@ def build_popup_dialog_view(
         elif w.kind == WidgetKind.BUTTON:
             if not cleaned:
                 if wname_low in _DECLINE_NAMES:
-                    cleaned = "Annulla"
+                    cleaned = tr("Annulla", "Cancel")
                 elif wname_low == "agreeall":
-                    cleaned = "Accetta tutto"
+                    cleaned = tr("Accetta tutto", "Accept all")
                 elif wname_low in _AGREE_NAMES:
-                    cleaned = "Conferma"
+                    cleaned = tr("Conferma", "Confirm")
                 else:
                     cleaned = resolve_widget_label(w, fallback_index=len(other_btns) + 1)
             if wname_low in _DECLINE_NAMES:
@@ -105,7 +107,7 @@ def build_popup_dialog_view(
                         enabled=w.enabled,
                         checked=None,
                         focused=w.focused,
-                        section="Azioni",
+                        section=tr("Azioni", "Actions"),
                         target_point=tp,
                         raw_path=w.container_path,
                     )
@@ -120,7 +122,7 @@ def build_popup_dialog_view(
                         enabled=w.enabled,
                         checked=None,
                         focused=w.focused,
-                        section="Azioni",
+                        section=tr("Azioni", "Actions"),
                         target_point=tp,
                         raw_path=w.container_path,
                     )
@@ -135,7 +137,7 @@ def build_popup_dialog_view(
                         enabled=w.enabled,
                         checked=None,
                         focused=w.focused,
-                        section="Azioni",
+                        section=tr("Azioni", "Actions"),
                         target_point=tp,
                         raw_path=w.container_path,
                     )
@@ -153,7 +155,7 @@ def build_popup_dialog_view(
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Messaggio",
+                section=tr("Messaggio", "Message"),
                 target_point=None,
                 raw_path="popup_dialog/description",
             )
@@ -187,5 +189,5 @@ def format_popup_dialog_summary(view: VirtualView) -> str:
         parts.append(view.subtitle)
     btns = [i.label for i in view.items if i.kind == VirtualItemKind.BUTTON and i.label]
     if btns:
-        parts.append("Opzioni: " + ", ".join(btns) + ".")
+        parts.append(tr("Opzioni: ", "Options: ") + ", ".join(btns) + ".")
     return " ".join(parts)

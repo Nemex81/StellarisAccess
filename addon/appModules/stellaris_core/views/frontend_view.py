@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -37,7 +38,7 @@ def build_frontend_view(
     if win is None:
         return VirtualView(
             view_id="frontendgui",
-            title="Menu principale",
+            title=tr("Menu principale", "Main Menu"),
             subtitle="",
             sections=(),
             items=(),
@@ -45,6 +46,7 @@ def build_frontend_view(
         )
 
     subtitle = ""
+    sec_main = tr("Menu Principale", "Main Menu")
     candidates: list[tuple[int, VirtualItem]] = []
     for widget in win.widgets:
         if not widget.visible:
@@ -75,7 +77,7 @@ def build_frontend_view(
                     enabled=bool(widget.enabled and not widget.covered),
                     checked=None,
                     focused=bool(widget.focused),
-                    section="Menu Principale",
+                    section=sec_main,
                     target_point=center,
                     raw_path=widget.container_path,
                 ),
@@ -84,10 +86,10 @@ def build_frontend_view(
 
     candidates.sort(key=lambda pair: pair[0])
     items = tuple(item for _, item in candidates)
-    sections = ("Menu Principale",) if items else ()
+    sections = (sec_main,) if items else ()
     return VirtualView(
         view_id="frontendgui",
-        title="Menu principale",
+        title=tr("Menu principale", "Main Menu"),
         subtitle=subtitle,
         sections=sections,
         items=items,

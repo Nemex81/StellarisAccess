@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -36,7 +37,7 @@ def build_event_view(
     """Build a high-priority linear NVDA view for an active EventWindow."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("event_window", "Evento", "", (), (), escape_closes=False)
+        return VirtualView("event_window", tr("Evento", "Event"), "", (), (), escape_closes=False)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
@@ -45,48 +46,13 @@ def build_event_view(
     chain_txt = _find_text(vis, ("event_chain", "situation_title", "empire_name", "leader_name"))
     desc_txt = _find_text(vis, ("description", "alien_message", "message", "text"))
 
+    sec_text = tr("Testo Evento", "Event Text")
     if title_txt:
-        items.append(
-            VirtualItem(
-                item_id="event:title",
-                label="Titolo",
-                value=title_txt,
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Testo Evento",
-                target_point=None,
-            )
-        )
+        items.append(VirtualItem(item_id="event:title", label=tr("Titolo", "Title"), value=title_txt, kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_text, target_point=None))
     if chain_txt:
-        items.append(
-            VirtualItem(
-                item_id="event:chain",
-                label="Catena",
-                value=chain_txt,
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Testo Evento",
-                target_point=None,
-            )
-        )
+        items.append(VirtualItem(item_id="event:chain", label=tr("Catena", "Chain"), value=chain_txt, kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_text, target_point=None))
     if desc_txt:
-        items.append(
-            VirtualItem(
-                item_id="event:desc",
-                label="Descrizione",
-                value=desc_txt,
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Testo Evento",
-                target_point=None,
-            )
-        )
+        items.append(VirtualItem(item_id="event:desc", label=tr("Descrizione", "Description"), value=desc_txt, kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_text, target_point=None))
 
     opt_nodes = [
         w
@@ -100,16 +66,17 @@ def build_event_view(
             or "/options_box/" in w.container_path.lower()
         )
     ]
+    sec_opts = tr("Opzioni", "Options")
     for idx, opt in enumerate(opt_nodes):
         nl = opt.name.lower()
         fb_lbl = {
-            "hire_leader_button": "Ingaggia leader",
-            "dismiss_leader_button": "Congeda leader",
-            "confirm_button": "Conferma",
-            "accept": "Accetta",
-            "agree": "Accetta",
-            "decline": "Rifiuta",
-        }.get(nl, f"Opzione {idx + 1}")
+            "hire_leader_button": tr("Ingaggia leader", "Hire leader"),
+            "dismiss_leader_button": tr("Congeda leader", "Dismiss leader"),
+            "confirm_button": tr("Conferma", "Confirm"),
+            "accept": tr("Accetta", "Accept"),
+            "agree": tr("Accetta", "Accept"),
+            "decline": tr("Rifiuta", "Decline"),
+        }.get(nl, tr(f"Opzione {idx + 1}", f"Option {idx + 1}"))
         label = _clean(opt.text) or fb_lbl
         items.append(
             VirtualItem(
@@ -120,23 +87,24 @@ def build_event_view(
                 enabled=bool(opt.enabled),
                 checked=None,
                 focused=bool(opt.focused),
-                section="Opzioni",
+                section=sec_opts,
                 target_point=opt.rect.client_center if opt.rect is not None else None,
                 raw_path=opt.container_path,
             )
         )
 
+    sec_actions = tr("Azioni", "Actions")
     has_enabled_close = False
     for btn_name, label in (
-        ("focus_button", "Centra sull'evento"),
-        ("tts_button", "Lettura vocale nativa"),
-        ("speech_replay_button", "Riascolta dialogo"),
-        ("message_settings_button", "Impostazioni messaggio"),
-        ("event_chain_goto_button", "Vai alla catena eventi"),
-        ("situation_goto_button", "Vai alla situazione"),
-        ("cancel_button", "Annulla"),
-        ("close", "Chiudi evento"),
-        ("close_button", "Chiudi evento"),
+        ("focus_button", tr("Centra sull'evento", "Center on event")),
+        ("tts_button", tr("Lettura vocale nativa", "Native TTS")),
+        ("speech_replay_button", tr("Riascolta dialogo", "Replay dialogue")),
+        ("message_settings_button", tr("Impostazioni messaggio", "Message settings")),
+        ("event_chain_goto_button", tr("Vai alla catena eventi", "Go to event chain")),
+        ("situation_goto_button", tr("Vai alla situazione", "Go to situation")),
+        ("cancel_button", tr("Annulla", "Cancel")),
+        ("close", tr("Chiudi evento", "Close event")),
+        ("close_button", tr("Chiudi evento", "Close event")),
     ):
         btn = next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() == btn_name), None)
         if btn is not None and btn.rect is not None and btn.rect.client_center is not None:
@@ -151,7 +119,7 @@ def build_event_view(
                     enabled=bool(btn.enabled),
                     checked=None,
                     focused=bool(btn.focused),
-                    section="Azioni",
+                    section=sec_actions,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
                 )
@@ -161,13 +129,13 @@ def build_event_view(
             items.append(
                 VirtualItem(
                     item_id="event:chk:speech_mute",
-                    label="Silenzia voce dialogo",
+                    label=tr("Silenzia voce dialogo", "Mute dialogue voice"),
                     value="",
                     kind=VirtualItemKind.CHECKBOX,
                     enabled=bool(w.enabled),
                     checked=w.checked,
                     focused=bool(w.focused),
-                    section="Azioni",
+                    section=sec_actions,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
                 )
@@ -179,7 +147,7 @@ def build_event_view(
             sections.append(item.section)
     return VirtualView(
         view_id="event_window",
-        title="Evento",
+        title=tr("Evento", "Event"),
         subtitle=title_txt,
         sections=tuple(sections),
         items=tuple(items),
@@ -188,18 +156,18 @@ def build_event_view(
 
 
 def format_event_announcement(view: VirtualView) -> str:
-    """Format high-priority Italian announcement when a new event appears."""
+    """Format high-priority bilingual (IT/EN) announcement when a new event appears."""
     title = view.subtitle or next((i.value for i in view.items if i.item_id == "event:title"), "")
     desc = next((i.value for i in view.items if i.item_id == "event:desc"), "")
     opts = [i for i in view.items if i.item_id.startswith("event:opt:")]
-    parts: list[str] = ["Nuovo evento."]
+    parts: list[str] = [tr("Nuovo evento.", "New event.")]
     if title:
         parts.append(f"{title}.")
     if desc:
         short_desc = desc if len(desc) <= 220 else desc[:217].rsplit(" ", 1)[0] + "..."
         parts.append(short_desc)
     if opts:
-        parts.append(f"{len(opts)} opzioni disponibili. Prima opzione: {opts[0].label}.")
+        parts.append(tr(f"{len(opts)} opzioni disponibili. Prima opzione: {opts[0].label}.", f"{len(opts)} options available. First option: {opts[0].label}."))
     return " ".join(parts)
 
 
@@ -212,8 +180,8 @@ def format_event_full_text(view: VirtualView) -> str:
     opts = [i for i in view.items if i.item_id.startswith("event:opt:")]
     if opts:
         opt_txts = ", ".join(
-            f"{idx + 1}: {o.label}" + (" (disabilitata)" if not o.enabled else "")
+            f"{idx + 1}: {o.label}" + (tr(" (disabilitata)", " (disabled)") if not o.enabled else "")
             for idx, o in enumerate(opts)
         )
-        parts.append(f"Opzioni: {opt_txts}.")
-    return " ".join(parts) if parts else "Contenuto evento non disponibile."
+        parts.append(tr(f"Opzioni: {opt_txts}.", f"Options: {opt_txts}."))
+    return " ".join(parts) if parts else tr("Contenuto evento non disponibile.", "Event content unavailable.")

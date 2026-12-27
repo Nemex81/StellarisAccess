@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
+from ..i18n import tr
 from ..models import RawWidgetNode, ScreenPoint, WidgetKind, WindowSnapshot
 from ..widget_labels import is_decorative_widget, resolve_widget_label
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -201,14 +202,22 @@ def build_structured_items(
     *,
     prefix: str,
     exclude_names: Iterable[str] = (),
-    section_edit: str = "Campi di Testo",
-    section_ctrl: str = "Controlli e Azioni",
-    section_rows: str = "Elenco",
-    section_text: str = "Informazioni",
+    section_edit: str | None = None,
+    section_ctrl: str | None = None,
+    section_rows: str | None = None,
+    section_text: str | None = None,
     assign_generic_close: bool = False,
     max_items: int = 240,
 ) -> list[VirtualItem]:
     """Build coherent row-grouped items exposing every interactive Clausewitz widget type."""
+    if section_edit is None:
+        section_edit = tr("Campi di Testo", "Text Fields")
+    if section_ctrl is None:
+        section_ctrl = tr("Controlli e Azioni", "Controls and Actions")
+    if section_rows is None:
+        section_rows = tr("Elenco", "List")
+    if section_text is None:
+        section_text = tr("Informazioni", "Information")
     excl = {n.lower() for n in exclude_names}
     filtered = [
         w
@@ -320,7 +329,7 @@ def build_structured_items(
             break
         group = sorted(groups[g_path], key=sort_by_pos)
         is_expanded_dd = g_path.lower().endswith("/expanded")
-        sec = "Opzioni Menu a Tendina" if is_expanded_dd else section_rows
+        sec = tr("Opzioni Menu a Tendina", "Dropdown Options") if is_expanded_dd else section_rows
         row_clip_node = next((x for x in group if x.clipped or x.scroll_container_point is not None), None)
         ctx = _row_context_text(group)
         ctrls = [
@@ -384,15 +393,15 @@ def build_enhanced_generic_view(
     win: WindowSnapshot,
     window_titles_it: dict[str, str],
 ) -> VirtualView:
-    """Build a row-grouped Italian virtual view for any unregistered or generic window."""
+    """Build a row-grouped bilingual (IT/EN) virtual view for any unregistered or generic window."""
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items = build_structured_items(
         vis,
         prefix=win.name or "generic",
-        section_edit="Campi di Testo",
-        section_ctrl="Controlli e Azioni",
-        section_rows="Elenco",
-        section_text="Informazioni",
+        section_edit=tr("Campi di Testo", "Text Fields"),
+        section_ctrl=tr("Controlli e Azioni", "Controls and Actions"),
+        section_rows=tr("Elenco", "List"),
+        section_text=tr("Informazioni", "Information"),
         assign_generic_close=True,
         max_items=240,
     )
@@ -408,11 +417,11 @@ def build_enhanced_generic_view(
     if raw_title:
         title = raw_title
     elif (win.name or "").startswith("window_0x"):
-        title = "Finestra"
+        title = tr("Finestra", "Window")
     elif (win.name or "").startswith("frontend_view_"):
-        title = "Schermata Menu"
+        title = tr("Schermata Menu", "Menu Screen")
     else:
-        title = "Finestra di Gioco"
+        title = tr("Finestra di Gioco", "Game Window")
     return VirtualView(
         view_id=win.name or "generic",
         title=title,

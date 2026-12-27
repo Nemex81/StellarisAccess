@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from ..widget_labels import is_decorative_widget, resolve_widget_label
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -25,11 +26,36 @@ _RESOURCE_LABELS: tuple[tuple[str, str], ...] = (
     ("navy_group", "Capacità Navale"),
 )
 
+_RESOURCE_LABELS_EN: tuple[tuple[str, str], ...] = (
+    ("tb_energy_group", "Energy Credits"),
+    ("tb_mineral_group", "Minerals"),
+    ("tb_food_group", "Food"),
+    ("tb_consumer_goods_group", "Consumer Goods"),
+    ("tb_biomass_group", "Biomass"),
+    ("tb_alloys_group", "Alloys"),
+    ("tb_trade_group", "Trade"),
+    ("tb_operational_reserves_group", "Operational Reserves"),
+    ("tb_others_group", "Strategic Resources"),
+    ("tb_influence_group", "Influence"),
+    ("tb_unity_group", "Unity"),
+    ("tb_research_group", "Research"),
+    ("empire_size_group", "Empire Size"),
+    ("leaders_group", "Envoys"),
+    ("starbase_group", "Starbases"),
+    ("navy_group", "Naval Capacity"),
+)
+
+_RESOURCE_KEYS: frozenset[str] = frozenset(k for k, _ in _RESOURCE_LABELS)
+
+
+def _get_resource_labels() -> tuple[tuple[str, str], ...]:
+    return _RESOURCE_LABELS_EN if is_english() else _RESOURCE_LABELS
+
 
 def _extract_group_name(container_path: str) -> str:
     parts = [p.lower() for p in container_path.split("/") if p]
     for part in reversed(parts[:-1]):
-        if part in dict(_RESOURCE_LABELS):
+        if part in _RESOURCE_KEYS:
             return part
     return ""
 
@@ -46,12 +72,12 @@ def build_ingame_hud_view(
     snapshot: ProbeSnapshot,
     window: WindowSnapshot | None = None,
 ) -> VirtualView:
-    """Build a linear NVDA HUD view covering Tempo, Risorse, and Avvisi e Notifiche."""
+    """Build a linear NVDA HUD view covering Time, Resources, and Alerts/Notifications."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
         return VirtualView(
             view_id="maingui",
-            title="HUD Partita",
+            title=tr("HUD Partita", "Game HUD"),
             subtitle="",
             sections=(),
             items=(),
@@ -61,7 +87,12 @@ def build_ingame_hud_view(
     vis = [w for w in win.widgets if w.visible]
     items: list[VirtualItem] = []
 
-    # 1. Tempo (date, pause/speed state, controls)
+    sec_time = tr("Tempo", "Time")
+    sec_res = tr("Risorse", "Resources")
+    sec_alerts = tr("Avvisi e Notifiche", "Alerts and Notifications")
+    sec_bottom = tr("Barra Inferiore", "Bottom Bar")
+
+    # 1. Time (date, pause/speed state, controls)
     date_node = _find_widget(vis, "time", "/time_window/")
     desc_node = _find_widget(vis, "time_description", "/time_window/")
     date_txt = (date_node.text if date_node else "").strip()
@@ -78,21 +109,21 @@ def build_ingame_hud_view(
         items.append(
             VirtualItem(
                 item_id="hud:time_status",
-                label="Data e stato",
+                label=tr("Data e stato", "Date and status"),
                 value=subtitle,
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Tempo",
+                section=sec_time,
                 target_point=date_node.rect.client_center if (date_node and date_node.rect) else None,
                 raw_path=date_node.container_path if date_node else "maingui/time_window/time",
             )
         )
     for item_id, label, btn in (
-        ("hud:pause_toggle", "Pausa o Riprendi", pause_btn),
-        ("hud:speed_inc", "Aumenta Velocità", inc_btn),
-        ("hud:speed_dec", "Riduci Velocità", dec_btn),
+        ("hud:pause_toggle", tr("Pausa o Riprendi", "Pause or Resume"), pause_btn),
+        ("hud:speed_inc", tr("Aumenta Velocità", "Increase Speed"), inc_btn),
+        ("hud:speed_dec", tr("Riduci Velocità", "Decrease Speed"), dec_btn),
     ):
         if btn is not None:
             items.append(
@@ -104,13 +135,13 @@ def build_ingame_hud_view(
                     enabled=bool(btn.enabled and not btn.covered),
                     checked=None,
                     focused=bool(btn.focused),
-                    section="Tempo",
+                    section=sec_time,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
                 )
             )
 
-    # 2. Risorse (ordered canonically by topbar group)
+    # 2. Resources (ordered canonically by topbar group)
     amounts_by_group: dict[str, RawWidgetNode] = {}
     for w in vis:
         if w.kind == WidgetKind.TEXT and w.name.lower() == "amount" and w.text.strip():
@@ -118,7 +149,7 @@ def build_ingame_hud_view(
             if grp and grp not in amounts_by_group:
                 amounts_by_group[grp] = w
 
-    for grp_key, label in _RESOURCE_LABELS:
+    for grp_key, label in _get_resource_labels():
         node = amounts_by_group.get(grp_key)
         if node is None:
             continue
@@ -131,13 +162,13 @@ def build_ingame_hud_view(
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Risorse",
+                section=sec_res,
                 target_point=node.rect.client_center if node.rect is not None else None,
                 raw_path=node.container_path,
             )
         )
 
-    # 3. Avvisi e Notifiche (alerts and message icons attached from Z-order)
+    # 3. Alerts and Notifications
     alert_nodes = [
         w
         for w in vis
@@ -156,13 +187,13 @@ def build_ingame_hud_view(
         items.append(
             VirtualItem(
                 item_id=f"{prefix}{w.name}",
-                label=w.text.strip() or ("Notifica" if is_msg else "Avviso attivo"),
+                label=w.text.strip() or (tr("Notifica", "Notification") if is_msg else tr("Avviso attivo", "Active alert")),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(w.enabled and not w.covered),
                 checked=None,
                 focused=bool(w.focused),
-                section="Avvisi e Notifiche",
+                section=sec_alerts,
                 target_point=w.rect.client_center if w.rect is not None else None,
                 raw_path=w.container_path,
             )
@@ -177,7 +208,7 @@ def build_ingame_hud_view(
                 continue
             if mb.kind == WidgetKind.BUTTON and mb.rect and mb.rect.client_center:
                 lbl_mb = resolve_widget_label(mb, fallback_index=idx_mb + 1)
-                if lbl_mb.startswith("Pulsante "):
+                if lbl_mb.startswith(("Pulsante ", "Button ")):
                     continue
                 if lbl_mb in mb_seen:
                     continue
@@ -191,7 +222,7 @@ def build_ingame_hud_view(
                         enabled=bool(mb.enabled and not mb.covered),
                         checked=None,
                         focused=bool(mb.focused),
-                        section="Barra Inferiore",
+                        section=sec_bottom,
                         target_point=mb.rect.client_center,
                         raw_path=mb.container_path,
                     )
@@ -204,7 +235,7 @@ def build_ingame_hud_view(
 
     return VirtualView(
         view_id="maingui",
-        title="HUD Partita",
+        title=tr("HUD Partita", "Game HUD"),
         subtitle=subtitle,
         sections=tuple(sections),
         items=tuple(items),
@@ -219,22 +250,26 @@ def build_start_screen_view(
     """Build a clean view for the initial empire welcome popup (start_screen.gui)."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("start_screen", "Benvenuto Impero", "", (), (), escape_closes=True)
+        return VirtualView("start_screen", tr("Benvenuto Impero", "Empire Welcome"), "", (), (), escape_closes=True)
     vis = [w for w in win.widgets if w.visible]
     items: list[VirtualItem] = []
+
+    sec_actions = tr("Azioni", "Actions")
+    sec_summary = tr("Riepilogo Impero", "Empire Summary")
+    sec_bottom = tr("Barra Inferiore", "Bottom Bar")
 
     close_btn = _find_widget(vis, "close")
     if close_btn is not None:
         items.append(
             VirtualItem(
                 item_id="start_screen:close",
-                label=close_btn.text.strip() or "INIZIA!",
+                label=close_btn.text.strip() or tr("INIZIA!", "BEGIN!"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled and not close_btn.covered),
                 checked=None,
                 focused=bool(close_btn.focused),
-                section="Azioni",
+                section=sec_actions,
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
             )
@@ -251,7 +286,7 @@ def build_start_screen_view(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Riepilogo Impero",
+                    section=sec_summary,
                     target_point=None,
                     raw_path=w.container_path,
                 )
@@ -266,7 +301,7 @@ def build_start_screen_view(
                 continue
             if mb.kind == WidgetKind.BUTTON and mb.rect and mb.rect.client_center:
                 lbl_mb = resolve_widget_label(mb, fallback_index=idx_mb + 1)
-                if lbl_mb.startswith("Pulsante "):
+                if lbl_mb.startswith(("Pulsante ", "Button ")):
                     continue
                 if lbl_mb in mb_seen:
                     continue
@@ -280,7 +315,7 @@ def build_start_screen_view(
                         enabled=bool(mb.enabled and not mb.covered),
                         checked=None,
                         focused=bool(mb.focused),
-                        section="Barra Inferiore",
+                        section=sec_bottom,
                         target_point=mb.rect.client_center,
                         raw_path=mb.container_path,
                     )
@@ -293,7 +328,7 @@ def build_start_screen_view(
     emp = _find_widget(vis, "empire_name")
     return VirtualView(
         view_id="start_screen",
-        title="Benvenuto Impero",
+        title=tr("Benvenuto Impero", "Empire Welcome"),
         subtitle=(emp.text.strip() if emp else ""),
         sections=tuple(sections),
         items=tuple(items),
@@ -302,33 +337,36 @@ def build_start_screen_view(
 
 
 def format_time_summary(view: VirtualView) -> str:
-    """Format concise Italian readout of date, pause, and speed."""
+    """Format concise bilingual readout of date, pause, and speed."""
     time_item = next((i for i in view.items if i.item_id == "hud:time_status"), None)
     if time_item is not None and time_item.value:
-        return f"Tempo: {time_item.value}."
+        return tr(f"Tempo: {time_item.value}.", f"Time: {time_item.value}.")
     if view.subtitle:
-        return f"Tempo: {view.subtitle}."
-    return "Data e velocità non disponibili."
+        return tr(f"Tempo: {view.subtitle}.", f"Time: {view.subtitle}.")
+    return tr("Data e velocità non disponibili.", "Date and speed unavailable.")
 
 
 def format_resources_summary(view: VirtualView) -> str:
-    """Format concise Italian readout of all visible topbar resources."""
-    res_items = [i for i in view.items if i.section == "Risorse" and i.value]
+    """Format concise bilingual readout of all visible topbar resources."""
+    res_items = [i for i in view.items if i.item_id.startswith("hud:res:") and i.value]
     if not res_items:
-        return "Nessuna risorsa leggibile."
+        return tr("Nessuna risorsa leggibile.", "No readable resources.")
     parts = [f"{i.label}: {i.value}" for i in res_items]
-    return "Risorse: " + ", ".join(parts) + "."
+    return tr("Risorse: ", "Resources: ") + ", ".join(parts) + "."
 
 
 def format_alerts_summary(view: VirtualView) -> str:
-    """Format concise Italian readout of active alerts and message notifications."""
-    alerts = [i for i in view.items if i.section == "Avvisi e Notifiche"]
+    """Format concise bilingual readout of active alerts and message notifications."""
+    alerts = [i for i in view.items if i.item_id.startswith(("hud:alert:", "hud:msg:"))]
     if not alerts:
-        return "Nessun avviso o notifica attiva."
+        return tr("Nessun avviso o notifica attiva.", "No active alerts or notifications.")
     n_alerts = sum(1 for i in alerts if i.item_id.startswith("hud:alert:"))
     n_msgs = sum(1 for i in alerts if i.item_id.startswith("hud:msg:"))
     labels = ", ".join(i.label for i in alerts[:6])
-    return f"Avvisi attivi: {n_alerts}. Notifiche: {n_msgs}. {labels}."
+    return tr(
+        f"Avvisi attivi: {n_alerts}. Notifiche: {n_msgs}. {labels}.",
+        f"Active alerts: {n_alerts}. Notifications: {n_msgs}. {labels}.",
+    )
 
 
 _BASIC_GROUPS = frozenset({"tb_energy_group", "tb_mineral_group", "tb_food_group"})
@@ -351,10 +389,10 @@ def _has_negative_balance(value: str) -> bool:
 
 
 def format_empire_budget_summary(view: VirtualView) -> str:
-    """Format structured Italian empire budget summary highlighting any deficits upfront."""
-    res_items = [i for i in view.items if i.section == "Risorse" and i.value]
+    """Format structured bilingual empire budget summary highlighting any deficits upfront."""
+    res_items = [i for i in view.items if i.item_id.startswith("hud:res:") and i.value]
     if not res_items:
-        return "Bilancio imperiale non disponibile."
+        return tr("Bilancio imperiale non disponibile.", "Empire budget unavailable.")
     deficits: list[str] = []
     basic: list[str] = []
     advanced: list[str] = []
@@ -370,15 +408,15 @@ def format_empire_budget_summary(view: VirtualView) -> str:
             advanced.append(entry)
         else:
             capacity.append(entry)
-    parts: list[str] = ["Bilancio Imperiale."]
+    parts: list[str] = [tr("Bilancio Imperiale.", "Empire Budget.")]
     if deficits:
-        parts.append("Attenzione deficit: " + ", ".join(deficits) + ".")
+        parts.append(tr("Attenzione deficit: ", "Warning deficits: ") + ", ".join(deficits) + ".")
     else:
-        parts.append("Nessuna risorsa in deficit.")
+        parts.append(tr("Nessuna risorsa in deficit.", "No resource in deficit."))
     if basic:
-        parts.append("Risorse base: " + ", ".join(basic) + ".")
+        parts.append(tr("Risorse base: ", "Basic resources: ") + ", ".join(basic) + ".")
     if advanced:
-        parts.append("Risorse avanzate: " + ", ".join(advanced) + ".")
+        parts.append(tr("Risorse avanzate: ", "Advanced resources: ") + ", ".join(advanced) + ".")
     if capacity:
-        parts.append("Capacità impero: " + ", ".join(capacity) + ".")
+        parts.append(tr("Capacità impero: ", "Empire capacity: ") + ", ".join(capacity) + ".")
     return " ".join(parts)

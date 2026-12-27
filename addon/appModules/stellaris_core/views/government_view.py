@@ -75,20 +75,7 @@ def _add_tabs(items: list[VirtualItem], vis: list[RawWidgetNode], specs: tuple[t
         btn = _find_btn(vis, names)
         if btn is not None:
             is_act = btn.name.lower().endswith("_active")
-            items.append(
-                VirtualItem(
-                    item_id=iid,
-                    label=_clean(btn.text) or fb_lbl,
-                    value="attiva" if is_act else "",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=True,
-                    checked=is_act,
-                    focused=False,
-                    section=section,
-                    target_point=btn.rect.client_center if btn.rect else None,
-                    raw_path=btn.container_path,
-                )
-            )
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.BUTTON, enabled=True, checked=is_act, focused=False, section=section, target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path))
 
 
 def _add_text_and_buttons(
@@ -101,73 +88,26 @@ def _add_text_and_buttons(
     section_btn: str,
     max_items: int = 240,
 ) -> None:
-    built = build_structured_items(
-        vis,
-        prefix=prefix,
-        exclude_names=exclude_names,
-        section_edit="Campi di Testo",
-        section_ctrl=section_btn,
-        section_rows=section_btn,
-        section_text=section_text,
-        assign_generic_close=False,
-        max_items=max_items,
-    )
-    items.extend(built)
+    items.extend(build_structured_items(vis, prefix=prefix, exclude_names=exclude_names, section_edit=tr("Campi di Testo", "Text Fields"), section_ctrl=section_btn, section_rows=section_btn, section_text=section_text, assign_generic_close=False, max_items=max_items))
 
 
 def _add_close(items: list[VirtualItem], vis: list[RawWidgetNode], close_id: str, label: str, names: tuple[str, ...]) -> None:
     btn = _find_btn(vis, names)
     if btn is not None and btn.rect and btn.rect.client_center:
-        items.append(
-            VirtualItem(
-                item_id=close_id,
-                label=label,
-                value="",
-                kind=VirtualItemKind.BUTTON,
-                enabled=bool(btn.enabled),
-                checked=None,
-                focused=False,
-                section="Azioni",
-                target_point=btn.rect.client_center,
-                raw_path=btn.container_path,
-            )
-        )
+        items.append(VirtualItem(item_id=close_id, label=label, value="", kind=VirtualItemKind.BUTTON, enabled=bool(btn.enabled), checked=None, focused=False, section=tr("Azioni", "Actions"), target_point=btn.rect.client_center, raw_path=btn.container_path))
 
 
 def build_empire_launcher_view() -> VirtualView:
     """Build the Alt+U quick launcher covering all 12 left-sidebar panels."""
-    items = [
-        VirtualItem(
-            item_id=f"empire:open:{key}",
-            label=label,
-            value=desc,
-            kind=VirtualItemKind.BUTTON,
-            enabled=True,
-            checked=None,
-            focused=False,
-            section="Impero e Diplomazia",
-            target_point=None,
-        )
-        for key, label, desc, _path, _fy in EMPIRE_MENU_ENTRIES
-    ]
-    items.append(
-        VirtualItem(
-            item_id="empire:close",
-            label="Chiudi Menu Impero",
-            value="Torna alla schermata precedente.",
-            kind=VirtualItemKind.BUTTON,
-            enabled=True,
-            checked=None,
-            focused=False,
-            section="Impero e Diplomazia",
-            target_point=None,
-        )
-    )
+    entries = get_empire_menu_entries()
+    sec = tr("Impero e Diplomazia", "Empire and Diplomacy")
+    items = [VirtualItem(item_id=f"empire:open:{key}", label=label, value=desc, kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec, target_point=None) for key, label, desc, _path, _fy in entries]
+    items.append(VirtualItem(item_id="empire:close", label=tr("Chiudi Menu Impero", "Close Empire Menu"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec, target_point=None))
     return VirtualView(
         view_id="empire:menu",
-        title="Menu Impero e Diplomazia",
-        subtitle=f"{len(EMPIRE_MENU_ENTRIES)} pannelli disponibili, Invio apre, Escape chiude",
-        sections=("Impero e Diplomazia",),
+        title=tr("Menu Impero e Diplomazia", "Empire and Diplomacy Menu"),
+        subtitle=tr(f"{len(entries)} pannelli disponibili, Invio apre, Escape chiude", f"{len(entries)} panels available, Enter opens, Escape closes"),
+        sections=(sec,),
         items=tuple(items),
         escape_closes=True,
     )
@@ -181,9 +121,11 @@ def _build_gov_family_view(
     title: str,
     tab_specs: tuple[tuple[str, tuple[str, ...], str], ...],
     side_close_names: tuple[str, ...] = (),
-    main_section: str = "Informazioni e Voci",
-    action_section: str = "Controlli",
+    main_section: str = "",
+    action_section: str = "",
 ) -> VirtualView:
+    sec_main = main_section or tr("Informazioni e Voci", "Information and Items")
+    sec_act = action_section or tr("Controlli", "Controls")
     win = window if window is not None else snapshot.active_window()
     if win is None:
         return VirtualView(view_id, title, "", (), (), escape_closes=True)
@@ -193,144 +135,78 @@ def _build_gov_family_view(
     if side_close_names:
         sc_btn = _find_btn(vis, side_close_names)
         if sc_btn is not None and sc_btn.rect and sc_btn.rect.client_center:
-            items.append(
-                VirtualItem(
-                    item_id="gov:side:close",
-                    label="Chiudi pannello agenda o sblocco",
-                    value="",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=bool(sc_btn.enabled),
-                    checked=None,
-                    focused=False,
-                    section="Pannello Secondario",
-                    target_point=sc_btn.rect.client_center,
-                    raw_path=sc_btn.container_path,
-                )
-            )
+            items.append(VirtualItem(item_id="gov:side:close", label=tr("Chiudi pannello agenda o sblocco", "Close agenda or unlock panel"), value="", kind=VirtualItemKind.BUTTON, enabled=bool(sc_btn.enabled), checked=None, focused=False, section=tr("Pannello Secondario", "Secondary Panel"), target_point=sc_btn.rect.client_center, raw_path=sc_btn.container_path))
 
-    _add_tabs(items, vis, tab_specs, "Schede")
+    _add_tabs(items, vis, tab_specs, tr("Schede", "Tabs"))
     exclude = {"close", "close_button", "close_agenda_button", "close_council_unlock_button"}
     for _iid, names, _lbl in tab_specs:
         exclude.update(n.lower() for n in names)
-    _add_text_and_buttons(
-        items,
-        vis,
-        prefix="gov",
-        exclude_names=exclude,
-        section_text=main_section,
-        section_btn=action_section,
-    )
-    _add_close(items, vis, "gov:action:close", f"Chiudi {title}", ("close", "close_button"))
+    _add_text_and_buttons(items, vis, prefix="gov", exclude_names=exclude, section_text=sec_main, section_btn=sec_act)
+    _add_close(items, vis, "gov:action:close", tr(f"Chiudi {title}", f"Close {title}"), ("close", "close_button"))
 
-    subtitle = ""
     first_txt = next((i.label for i in items if i.kind == VirtualItemKind.TEXT and i.label), "")
-    if first_txt:
-        subtitle = first_txt[:80]
-    return VirtualView(
-        view_id=view_id,
-        title=title,
-        subtitle=subtitle,
-        sections=_dedup_sections(items),
-        items=tuple(items),
-        escape_closes=True,
+    return VirtualView(view_id=view_id, title=title, subtitle=first_txt[:80] if first_txt else "", sections=_dedup_sections(items), items=tuple(items), escape_closes=True)
+
+
+def _council_tabs() -> tuple[tuple[str, tuple[str, ...], str], ...]:
+    return (
+        ("gov:tab:council", ("tab_council",), tr("Consiglio", "Council")),
+        ("gov:tab:edicts", ("tab_edicts_and_policies", "tab_edicts_policies"), tr("Editti e Politiche", "Edicts and Policies")),
+        ("gov:tab:factions", ("tab_factions",), tr("Fazioni", "Factions")),
+        ("gov:tab:ideologies", ("tab_ideologies",), tr("Ideologie", "Ideologies")),
     )
 
 
-_COUNCIL_TABS = (
-    ("gov:tab:council", ("tab_council",), "Consiglio"),
-    ("gov:tab:edicts", ("tab_edicts_and_policies", "tab_edicts_policies"), "Editti e Politiche"),
-    ("gov:tab:factions", ("tab_factions",), "Fazioni"),
-    ("gov:tab:ideologies", ("tab_ideologies",), "Ideologie"),
-)
-_GOVERNMENT_TABS = (
-    ("gov:tab:overview", ("tab_government", "tab_government_active"), "Governo"),
-    ("gov:tab:budget", ("tab_budget", "tab_budget_active"), "Bilancio"),
-    ("gov:tab:demographics", ("tab_demographics", "tab_demographics_active"), "Demografia"),
-    ("gov:tab:advisor", ("tab_advisor", "tab_advisor_active"), "Consigliere"),
-)
-_SITLOG_TABS = (
-    ("gov:tab:log", ("tab_log", "tab_log_active"), "Situazioni"),
-    ("gov:tab:anomalies", ("tab_anomalies", "tab_anomalies_active"), "Anomalie"),
-    ("gov:tab:focus", ("tab_focus", "tab_focus_active"), "Obiettivi"),
-    ("gov:tab:victories", ("tab_victories", "tab_victories_active"), "Vittorie"),
-)
+def _government_tabs() -> tuple[tuple[str, tuple[str, ...], str], ...]:
+    return (
+        ("gov:tab:overview", ("tab_government", "tab_government_active"), tr("Governo", "Government")),
+        ("gov:tab:budget", ("tab_budget", "tab_budget_active"), tr("Bilancio", "Budget")),
+        ("gov:tab:demographics", ("tab_demographics", "tab_demographics_active"), tr("Demografia", "Demographics")),
+        ("gov:tab:advisor", ("tab_advisor", "tab_advisor_active"), tr("Consigliere", "Advisor")),
+    )
+
+
+def _sitlog_tabs() -> tuple[tuple[str, tuple[str, ...], str], ...]:
+    return (
+        ("gov:tab:log", ("tab_log", "tab_log_active"), tr("Situazioni", "Situations")),
+        ("gov:tab:anomalies", ("tab_anomalies", "tab_anomalies_active"), tr("Anomalie", "Anomalies")),
+        ("gov:tab:focus", ("tab_focus", "tab_focus_active"), tr("Obiettivi", "Goals")),
+        ("gov:tab:victories", ("tab_victories", "tab_victories_active"), tr("Vittorie", "Victories")),
+    )
 
 
 def build_council_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_gov_family_view(
-        snapshot,
-        window,
-        view_id="council_view",
-        title="Consiglio di Governo",
-        tab_specs=_COUNCIL_TABS,
-        side_close_names=("close_agenda_button", "close_council_unlock_button"),
-        main_section="Consiglio e Agende",
-    )
+    return _build_gov_family_view(snapshot, window, view_id="council_view", title=tr("Consiglio di Governo", "Government Council"), tab_specs=_council_tabs(), side_close_names=("close_agenda_button", "close_council_unlock_button"), main_section=tr("Consiglio e Agende", "Council and Agendas"))
 
 
 def build_government_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_gov_family_view(
-        snapshot,
-        window,
-        view_id="government_view",
-        title="Governo dell'Impero",
-        tab_specs=_GOVERNMENT_TABS,
-        main_section="Governo e Bilancio",
-    )
+    return _build_gov_family_view(snapshot, window, view_id="government_view", title=tr("Governo dell'Impero", "Empire Government"), tab_specs=_government_tabs(), main_section=tr("Governo e Bilancio", "Government and Budget"))
 
 
 def build_edicts_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_gov_family_view(
-        snapshot,
-        window,
-        view_id="edicts_view",
-        title="Editti e Politiche",
-        tab_specs=_COUNCIL_TABS,
-        main_section="Editti e Politiche",
-    )
+    return _build_gov_family_view(snapshot, window, view_id="edicts_view", title=tr("Editti e Politiche", "Edicts and Policies"), tab_specs=_council_tabs(), main_section=tr("Editti e Politiche", "Edicts and Policies"))
 
 
 def build_factions_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_gov_family_view(
-        snapshot,
-        window,
-        view_id="factions_view",
-        title="Fazioni Politiche",
-        tab_specs=_COUNCIL_TABS,
-        main_section="Fazioni e Approvazione",
-    )
+    return _build_gov_family_view(snapshot, window, view_id="factions_view", title=tr("Fazioni Politiche", "Political Factions"), tab_specs=_council_tabs(), main_section=tr("Fazioni e Approvazione", "Factions and Approval"))
 
 
 def build_situation_log_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_gov_family_view(
-        snapshot,
-        window,
-        view_id="situation_log",
-        title="Rapporto Situazioni",
-        tab_specs=_SITLOG_TABS,
-        main_section="Situazioni e Progetti",
-    )
+    return _build_gov_family_view(snapshot, window, view_id="situation_log", title=tr("Rapporto Situazioni", "Situation Log"), tab_specs=_sitlog_tabs(), main_section=tr("Situazioni e Progetti", "Situations and Projects"))
 
 
 def build_empire_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_gov_family_view(
-        snapshot,
-        window,
-        view_id="empire_view",
-        title="Colonie e Settori",
-        tab_specs=(),
-        main_section="Pianeti e Settori",
-    )
+    return _build_gov_family_view(snapshot, window, view_id="empire_view", title=tr("Colonie e Settori", "Colonies and Sectors"), tab_specs=(), main_section=tr("Pianeti e Settori", "Planets and Sectors"))
 
 
 def format_government_summary(view: VirtualView) -> str:
-    """Return concise linear Italian readout for Numpad Divide on government views."""
+    """Return concise linear bilingual (IT/EN) readout for Numpad Divide on government views."""
     texts = [i.label for i in view.items if i.kind == VirtualItemKind.TEXT and i.label][:4]
     btns = sum(1 for i in view.items if i.kind == VirtualItemKind.BUTTON and i.item_id.startswith("gov:btn:"))
     head = f"{view.title}."
     if texts:
         head += " " + ", ".join(texts) + "."
     if btns:
-        lbl = "1 comando disponibile" if btns == 1 else f"{btns} comandi disponibili"
+        lbl = tr("1 comando disponibile", "1 command available") if btns == 1 else tr(f"{btns} comandi disponibili", f"{btns} commands available")
         head += f" {lbl}."
     return head

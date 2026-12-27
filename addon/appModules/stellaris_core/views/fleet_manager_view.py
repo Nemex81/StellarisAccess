@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -12,10 +13,10 @@ _ICON_PREFIX_RE = re.compile(
     r"\b(?:fleet_template_size|military_power|ship_stats_hitpoints|ship_stats_armor|ship_stats_shield)\s*",
     re.IGNORECASE,
 )
-_TAB_SPECS: tuple[tuple[str, str, str], ...] = (
-    ("fm:tab:fleet_manager", "fleet_manager_tab", "Gestore Flotte"),
-    ("fm:tab:ship_designer", "ship_designer_tab", "Progettista Navi"),
-    ("fm:tab:creature_designer", "creature_designer_tab", "Progettista Creature"),
+_TAB_SPECS: tuple[tuple[str, str, str, str], ...] = (
+    ("fm:tab:fleet_manager", "fleet_manager_tab", "Gestore Flotte", "Fleet Manager"),
+    ("fm:tab:ship_designer", "ship_designer_tab", "Progettista Navi", "Ship Designer"),
+    ("fm:tab:creature_designer", "creature_designer_tab", "Progettista Creature", "Creature Designer"),
 )
 _ACTION_LABELS_IT: dict[str, str] = {
     "reinforce": "Rinforza Flotta",
@@ -30,6 +31,24 @@ _ACTION_LABELS_IT: dict[str, str] = {
     "rename_button": "Rinomina Flotta",
     "close": "Chiudi Gestore Flotte",
 }
+_ACTION_LABELS_EN: dict[str, str] = {
+    "reinforce": "Reinforce Fleet",
+    "add_ship_design": "Add Ship Design",
+    "upgrade": "Upgrade Fleet",
+    "repair": "Repair Fleet",
+    "return": "Return to Home Base",
+    "home_base_button": "Change Home Base",
+    "change_stance": "Change Fleet Stance",
+    "stop": "Stop Fleet",
+    "disband": "Disband Fleet",
+    "rename_button": "Rename Fleet",
+    "close": "Close Fleet Manager",
+}
+
+
+def _get_action_label(bname: str) -> str:
+    table = _ACTION_LABELS_EN if is_english() else _ACTION_LABELS_IT
+    return table.get(bname, bname)
 
 
 def _clean(value: str) -> str:
@@ -77,10 +96,17 @@ def build_fleet_manager_view(
     """Build a linear NVDA view for Fleet Manager, ship composition, and reinforcements."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("fleet_manager_view", "Gestore Flotte", "", (), (), escape_closes=True)
+        return VirtualView("fleet_manager_view", tr("Gestore Flotte", "Fleet Manager"), "", (), (), escape_closes=True)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
+
+    sec_add = tr("Aggiungi Modello Nave", "Add Ship Design")
+    sec_tabs = tr("Schede Gestione Navale", "Naval Management Tabs")
+    sec_cap = tr("Capacità e Rinforzi", "Capacity and Reinforcements")
+    sec_templates = tr("Flotte Gestite", "Managed Fleets")
+    sec_selected = tr("Flotta Selezionata", "Selected Fleet")
+    sec_actions = tr("Azioni Flotta", "Fleet Actions")
 
     # 1. Side view (Add Ship Design) prioritized when open
     side_vis = [w for w in vis if "fleet_manager_side_view" in w.container_path.lower() or "available_window" in w.container_path.lower()]
@@ -94,13 +120,13 @@ def build_fleet_manager_view(
             items.append(
                 VirtualItem(
                     item_id=f"fm:side:design:{idx}",
-                    label=texts[0] if texts else f"Modello nave {idx + 1}",
+                    label=texts[0] if texts else tr(f"Modello nave {idx + 1}", f"Ship design {idx + 1}"),
                     value=", ".join(texts[1:]),
                     kind=VirtualItemKind.BUTTON if target is not None else VirtualItemKind.TEXT,
                     enabled=bool(btn.enabled) if btn else True,
                     checked=None,
                     focused=False,
-                    section="Aggiungi Modello Nave",
+                    section=sec_add,
                     target_point=target,
                     raw_path=row[0].container_path,
                 )
@@ -110,13 +136,13 @@ def build_fleet_manager_view(
             items.append(
                 VirtualItem(
                     item_id="fm:side:close",
-                    label="Chiudi aggiunta modelli",
+                    label=tr("Chiudi aggiunta modelli", "Close add designs"),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(side_close.enabled),
                     checked=None,
                     focused=False,
-                    section="Aggiungi Modello Nave",
+                    section=sec_add,
                     target_point=side_close.rect.client_center,
                     raw_path=side_close.container_path,
                 )
@@ -125,19 +151,19 @@ def build_fleet_manager_view(
     main_vis = [w for w in vis if "fleet_manager_side_view" not in w.container_path.lower()]
 
     # 2. Tabs (Z / X / C)
-    for iid, bname, fallback_lbl in _TAB_SPECS:
+    for iid, bname, it_lbl, en_lbl in _TAB_SPECS:
         btn = _find(main_vis, bname, "", WidgetKind.BUTTON)
         if btn is not None:
             items.append(
                 VirtualItem(
                     item_id=iid,
-                    label=_clean(btn.text) or fallback_lbl,
+                    label=_clean(btn.text) or tr(it_lbl, en_lbl),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Schede Gestione Navale",
+                    section=sec_tabs,
                     target_point=btn.rect.client_center if btn.rect else None,
                     raw_path=btn.container_path,
                 )
@@ -147,8 +173,8 @@ def build_fleet_manager_view(
     nav_cap_nd = _find(main_vis, "naval_capacity_text", "", WidgetKind.TEXT)
     reinf_txt_nd = _find(main_vis, "reinforce_fleet_text", "", WidgetKind.TEXT)
     for iid, lbl, nd in (
-        ("fm:info:naval_cap", "Capacità navale", nav_cap_nd),
-        ("fm:info:reinforce_cost", "Rinforzi", reinf_txt_nd),
+        ("fm:info:naval_cap", tr("Capacità navale", "Naval capacity"), nav_cap_nd),
+        ("fm:info:reinforce_cost", tr("Rinforzi", "Reinforcements"), reinf_txt_nd),
     ):
         val = _clean(nd.text) if nd else ""
         if val:
@@ -161,14 +187,14 @@ def build_fleet_manager_view(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Capacità e Rinforzi",
+                    section=sec_cap,
                     target_point=None,
                     raw_path=nd.container_path if nd else "",
                 )
             )
     for bname, lbl_fb in (
-        ("reinforce_all", "Rinforza Tutte le Flotte"),
-        ("create_new_fleet", "Crea Nuova Flotta"),
+        ("reinforce_all", tr("Rinforza Tutte le Flotte", "Reinforce All Fleets")),
+        ("create_new_fleet", tr("Crea Nuova Flotta", "Create New Fleet")),
     ):
         btn = _find(main_vis, bname, "", WidgetKind.BUTTON)
         if btn is not None and btn.rect and btn.rect.client_center:
@@ -181,7 +207,7 @@ def build_fleet_manager_view(
                     enabled=bool(btn.enabled),
                     checked=None,
                     focused=False,
-                    section="Capacità e Rinforzi",
+                    section=sec_cap,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
                 )
@@ -200,13 +226,13 @@ def build_fleet_manager_view(
         items.append(
             VirtualItem(
                 item_id=f"fm:template:{idx}",
-                label=texts[0] if texts else f"Flotta {idx + 1}",
+                label=texts[0] if texts else tr(f"Flotta {idx + 1}", f"Fleet {idx + 1}"),
                 value=", ".join(texts[1:]),
                 kind=VirtualItemKind.BUTTON if target is not None else VirtualItemKind.TEXT,
                 enabled=bool(btn.enabled) if btn else True,
                 checked=None,
                 focused=False,
-                section="Flotte Gestite",
+                section=sec_templates,
                 target_point=target,
                 raw_path=row[0].container_path,
             )
@@ -216,14 +242,14 @@ def build_fleet_manager_view(
     fname_nd = _find(main_vis, "fleet_name", "fleet_orders", WidgetKind.TEXT) or _find(main_vis, "fleet_name", "", WidgetKind.TEXT)
     fleet_name = _clean(fname_nd.text) if fname_nd else ""
     for iid, lbl, bname in (
-        ("fm:sel:name", "Flotta selezionata", "fleet_name"),
-        ("fm:sel:size", "Dimensione modello", "template_size"),
-        ("fm:sel:power", "Potenza offensiva", "offensive_power"),
-        ("fm:sel:health", "Scafo", "health"),
-        ("fm:sel:armor", "Corazza", "armor"),
-        ("fm:sel:shields", "Scudi", "shields"),
-        ("fm:sel:order", "Ordine corrente", "current_order"),
-        ("fm:sel:activity", "Attività", "current_activity"),
+        ("fm:sel:name", tr("Flotta selezionata", "Selected fleet"), "fleet_name"),
+        ("fm:sel:size", tr("Dimensione modello", "Template size"), "template_size"),
+        ("fm:sel:power", tr("Potenza offensiva", "Offensive power"), "offensive_power"),
+        ("fm:sel:health", tr("Scafo", "Hull"), "health"),
+        ("fm:sel:armor", tr("Corazza", "Armor"), "armor"),
+        ("fm:sel:shields", tr("Scudi", "Shields"), "shields"),
+        ("fm:sel:order", tr("Ordine corrente", "Current order"), "current_order"),
+        ("fm:sel:activity", tr("Attività", "Activity"), "current_activity"),
     ):
         nd = _find(main_vis, bname, "", WidgetKind.TEXT)
         val = _clean(nd.text) if nd else ""
@@ -237,7 +263,7 @@ def build_fleet_manager_view(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Flotta Selezionata",
+                    section=sec_selected,
                     target_point=None,
                     raw_path=nd.container_path if nd else "",
                 )
@@ -249,7 +275,7 @@ def build_fleet_manager_view(
         dec_btn = _find(row, "decrease_button", "", WidgetKind.BUTTON)
         inc_btn = _find(row, "increase_button", "", WidgetKind.BUTTON)
         texts = [_clean(w.text) for w in row if w.kind == WidgetKind.TEXT and _clean(w.text)]
-        lbl = _clean(name_nd.text) if name_nd else (texts[0] if texts else f"Modello {idx + 1}")
+        lbl = _clean(name_nd.text) if name_nd else (texts[0] if texts else tr(f"Modello {idx + 1}", f"Design {idx + 1}"))
         val = _clean(cnt_nd.text) if cnt_nd else (", ".join(texts[1:]) if len(texts) > 1 else "")
         has_spin = (
             (dec_btn is not None and dec_btn.rect and dec_btn.rect.client_center)
@@ -264,7 +290,7 @@ def build_fleet_manager_view(
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Flotta Selezionata",
+                section=sec_selected,
                 target_point=None,
                 prev_point=dec_btn.rect.client_center if (dec_btn and dec_btn.rect) else None,
                 next_point=inc_btn.rect.client_center if (inc_btn and inc_btn.rect) else None,
@@ -294,13 +320,13 @@ def build_fleet_manager_view(
             items.append(
                 VirtualItem(
                     item_id=iid,
-                    label=_clean(btn.text) or _ACTION_LABELS_IT.get(bname, bname),
+                    label=_clean(btn.text) or _get_action_label(bname),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(btn.enabled),
                     checked=None,
                     focused=bool(btn.focused),
-                    section="Azioni Flotta",
+                    section=sec_actions,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
                 )
@@ -312,8 +338,8 @@ def build_fleet_manager_view(
             sections.append(item.section)
     return VirtualView(
         view_id="fleet_manager_view",
-        title="Gestore Flotte",
-        subtitle=fleet_name or "Seleziona una flotta",
+        title=tr("Gestore Flotte", "Fleet Manager"),
+        subtitle=fleet_name or tr("Seleziona una flotta", "Select a fleet"),
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
@@ -321,22 +347,23 @@ def build_fleet_manager_view(
 
 
 def format_fleet_manager_summary(view: VirtualView) -> str:
-    """Return concise linear Italian readout for Numpad Divide on fleet_manager_view."""
+    """Return concise linear bilingual readout for Numpad Divide on fleet_manager_view."""
     vals = {i.item_id: i.value for i in view.items if i.value}
     parts: list[str] = []
     if vals.get("fm:info:naval_cap"):
         nc = vals["fm:info:naval_cap"]
-        parts.append(nc + "." if nc.lower().startswith("capacit") else f"Capacità navale: {nc}.")
+        low = nc.lower()
+        parts.append(nc + "." if (low.startswith("capacit") or low.startswith("naval capacity")) else tr(f"Capacità navale: {nc}.", f"Naval capacity: {nc}."))
     if vals.get("fm:sel:name"):
-        head = f"Flotta selezionata: {vals['fm:sel:name']}"
+        head = tr(f"Flotta selezionata: {vals['fm:sel:name']}", f"Selected fleet: {vals['fm:sel:name']}")
         if vals.get("fm:sel:size"):
-            head += f", dimensione {vals['fm:sel:size']}"
+            head += tr(f", dimensione {vals['fm:sel:size']}", f", size {vals['fm:sel:size']}")
         if vals.get("fm:sel:power"):
-            head += f", potenza {vals['fm:sel:power']}"
+            head += tr(f", potenza {vals['fm:sel:power']}", f", power {vals['fm:sel:power']}")
         parts.append(head + ".")
     n_templates = sum(1 for i in view.items if i.item_id.startswith("fm:template:"))
     if n_templates == 1:
-        parts.append("1 flotta gestita.")
+        parts.append(tr("1 flotta gestita.", "1 managed fleet."))
     elif n_templates > 1:
-        parts.append(f"{n_templates} flotte gestite.")
+        parts.append(tr(f"{n_templates} flotte gestite.", f"{n_templates} managed fleets."))
     return " ".join(parts) if parts else f"{view.title}. {view.subtitle}."

@@ -15,12 +15,7 @@ except ImportError:
     from stellaris_core import i18n as _i18n
     from stellaris_core.text_cleaner import clean_stellaris_text
 
-ITALIAN_MOD_WORKSHOP_ID = "2611194666"
 STELLARIS_APP_ID = "281990"
-
-DEFAULT_ITALIAN_MOD_DIR = Path(
-    r"C:\Program Files (x86)\Steam\steamapps\workshop\content\281990\2611194666"
-)
 DEFAULT_VANILLA_EN_DIR = Path(
     r"C:\Program Files (x86)\Steam\steamapps\common\Stellaris\localisation\english"
 )
@@ -461,7 +456,7 @@ def _humanize_fallback(key: str) -> str:
 
 
 class StellarisLocalisationResolver:
-    """Lazy, read-only resolver preferring active Italian mod over vanilla English."""
+    """Lazy, read-only resolver honoring enabled dlc_load.json mods and settings.txt language."""
 
     def __init__(
         self,
@@ -469,10 +464,12 @@ class StellarisLocalisationResolver:
         search_dirs: Iterable[Path] | None = None,
         entries: dict[str, str] | None = None,
         exe_path_getter: Callable[[], str] | None = None,
+        user_dirs: Iterable[Path] | None = None,
     ) -> None:
         self._explicit_dirs = tuple(Path(p) for p in search_dirs) if search_dirs is not None else None
         self._search_dirs: tuple[Path, ...] = self._explicit_dirs or ()
         self._exe_path_getter = exe_path_getter
+        self._user_dirs = [Path(p) for p in user_dirs] if user_dirs is not None else None
         self._entries: dict[str, str] = dict(entries) if entries is not None else {}
         self._loaded = entries is not None
         self._last_exe_path = ""
@@ -510,23 +507,24 @@ class StellarisLocalisationResolver:
         if self._explicit_dirs is not None:
             self._search_dirs = self._explicit_dirs
         else:
-            self._search_dirs = discover_stellaris_localisation_dirs(cur_exe or None)
+            self._search_dirs = discover_stellaris_localisation_dirs(
+                cur_exe or None,
+                user_dirs=self._user_dirs,
+            )
         # Iterate in priority order; inside each folder load active language before english fallback.
-        game_lang = _read_game_language_from_settings()
-        priority_suffixes: tuple[str, ...] = (
-            (f"_l_{game_lang}.yml", f"l_{game_lang}.yml")
-            if game_lang != "english"
-            else ("_l_italian.yml", "l_italian.yml")
-        )
-        allowed_suffixes = tuple(dict.fromkeys((*priority_suffixes, "_l_italian.yml", "l_italian.yml", "_l_english.yml", "l_english.yml")))
+        game_lang = _read_game_language_from_settings(self._user_dirs)
+        if game_lang == "english":
+            priority_suffixes: tuple[str, ...] = ("_l_english.yml", "l_english.yml")
+            allowed_suffixes = priority_suffixes
+        else:
+            priority_suffixes = (f"_l_{game_lang}.yml", f"l_{game_lang}.yml")
+            allowed_suffixes = tuple(dict.fromkeys((*priority_suffixes, "_l_english.yml", "l_english.yml")))
 
         def _yml_priority(path: Path) -> tuple[int, str]:
             name_low = path.name.lower()
             if any(name_low.endswith(s) for s in priority_suffixes):
                 return (0, name_low)
-            if name_low.endswith(("_l_italian.yml", "l_italian.yml")):
-                return (1, name_low)
-            return (2, name_low)
+            return (1, name_low)
 
         for root in self._search_dirs:
             if not root.is_dir():
@@ -563,7 +561,7 @@ class StellarisLocalisationResolver:
         return _WS_RE.sub(" ", clean_stellaris_text(expanded)).strip()
 
     def resolve(self, key: str) -> str:
-        """Resolve a Paradox localization key into clean Italian text with safe fallback."""
+        """Resolve a Paradox localization key into clean localized text with safe fallback."""
         raw = str(key or "").strip()
         if not raw:
             return ""
@@ -574,7 +572,7 @@ class StellarisLocalisationResolver:
         return self._normalize_text(found) or _humanize_fallback(raw)
 
     def resolve_alert(self, sprite_name: str) -> str:
-        """Resolve an alerticon GFX_alert_* sprite name into a localized Italian label."""
+        """Resolve an alerticon GFX_alert_* sprite name into a clean localized label."""
         raw = str(sprite_name or "").strip()
         if not raw:
             return ""

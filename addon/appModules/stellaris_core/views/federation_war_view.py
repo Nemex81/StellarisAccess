@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .generic_view_builder import build_structured_items
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -40,9 +41,11 @@ def _build_fw_view(
     view_id: str,
     title: str,
     tab_specs: tuple[tuple[str, tuple[str, ...], str], ...] = (),
-    main_section: str = "Informazioni",
-    action_section: str = "Azioni",
+    main_section: str = "",
+    action_section: str = "",
 ) -> VirtualView:
+    sec_main = main_section or tr("Informazioni", "Information")
+    sec_act = action_section or tr("Azioni", "Actions")
     win = window if window is not None else snapshot.active_window()
     if win is None:
         return VirtualView(view_id, title, "", (), (), escape_closes=True)
@@ -55,137 +58,57 @@ def _build_fw_view(
         btn = _find_btn(vis, names)
         if btn is not None:
             is_act = btn.name.lower().endswith("_active")
-            items.append(
-                VirtualItem(
-                    item_id=iid,
-                    label=_clean(btn.text) or fb_lbl,
-                    value="attiva" if is_act else "",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=True,
-                    checked=is_act,
-                    focused=False,
-                    section="Schede",
-                    target_point=btn.rect.client_center if btn.rect else None,
-                    raw_path=btn.container_path,
-                )
-            )
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.BUTTON, enabled=True, checked=is_act, focused=False, section=tr("Schede", "Tabs"), target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path))
 
-    items.extend(
-        build_structured_items(
-            vis,
-            prefix="fw",
-            exclude_names=exclude,
-            section_edit="Campi di Testo",
-            section_ctrl=action_section,
-            section_rows=action_section,
-            section_text=main_section,
-            assign_generic_close=False,
-            max_items=240,
-        )
-    )
+    items.extend(build_structured_items(vis, prefix="fw", exclude_names=exclude, section_edit=tr("Campi di Testo", "Text Fields"), section_ctrl=sec_act, section_rows=sec_act, section_text=sec_main, assign_generic_close=False, max_items=240))
 
     close_btn = _find_btn(vis, ("close", "close_button"))
     if close_btn is not None and close_btn.rect and close_btn.rect.client_center:
-        items.append(
-            VirtualItem(
-                item_id="fw:action:close",
-                label=f"Chiudi {title}",
-                value="",
-                kind=VirtualItemKind.BUTTON,
-                enabled=bool(close_btn.enabled),
-                checked=None,
-                focused=False,
-                section="Azioni",
-                target_point=close_btn.rect.client_center,
-                raw_path=close_btn.container_path,
-            )
-        )
+        items.append(VirtualItem(item_id="fw:action:close", label=tr(f"Chiudi {title}", f"Close {title}"), value="", kind=VirtualItemKind.BUTTON, enabled=bool(close_btn.enabled), checked=None, focused=False, section=tr("Azioni", "Actions"), target_point=close_btn.rect.client_center, raw_path=close_btn.container_path))
 
     sub = next((i.label for i in items if i.kind == VirtualItemKind.TEXT and i.label), "")
-    return VirtualView(
-        view_id=view_id,
-        title=title,
-        subtitle=sub[:80],
-        sections=_dedup_sections(items),
-        items=tuple(items),
-        escape_closes=True,
-    )
-
-
-_FED_TABS = (
-    ("fed:tab:levels", ("tab_levels", "tab_levels_active"), "Livelli"),
-    ("fed:tab:members", ("tab_members", "tab_members_active"), "Membri"),
-    ("fed:tab:fleets", ("tab_fleets", "tab_fleets_active"), "Flotte"),
-    ("fed:tab:laws", ("tab_laws", "tab_laws_active"), "Leggi"),
-)
-_GC_TABS = (
-    ("gc:tab:community", ("tab_community", "tab_community_active"), "Comunità"),
-    ("gc:tab:senate", ("tab_senate", "tab_senate_active"), "Senato"),
-    ("gc:tab:resolutions", ("tab_resolutions", "tab_resolutions_active"), "Risoluzioni"),
-)
+    return VirtualView(view_id=view_id, title=title, subtitle=sub[:80], sections=_dedup_sections(items), items=tuple(items), escape_closes=True)
 
 
 def build_federation_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_fw_view(
-        snapshot,
-        window,
-        view_id="federation_view",
-        title="Federazione",
-        tab_specs=_FED_TABS,
-        main_section="Federazione e Leggi",
+    tabs = (
+        ("fed:tab:levels", ("tab_levels", "tab_levels_active"), tr("Livelli", "Levels")),
+        ("fed:tab:members", ("tab_members", "tab_members_active"), tr("Membri", "Members")),
+        ("fed:tab:fleets", ("tab_fleets", "tab_fleets_active"), tr("Flotte", "Fleets")),
+        ("fed:tab:laws", ("tab_laws", "tab_laws_active"), tr("Leggi", "Laws")),
     )
+    return _build_fw_view(snapshot, window, view_id="federation_view", title=tr("Federazione", "Federation"), tab_specs=tabs, main_section=tr("Federazione e Leggi", "Federation and Laws"))
 
 
 def build_galactic_community_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_fw_view(
-        snapshot,
-        window,
-        view_id="galactic_community_view",
-        title="Comunità Galattica",
-        tab_specs=_GC_TABS,
-        main_section="Senato e Risoluzioni",
+    tabs = (
+        ("gc:tab:community", ("tab_community", "tab_community_active"), tr("Comunità", "Community")),
+        ("gc:tab:senate", ("tab_senate", "tab_senate_active"), tr("Senato", "Senate")),
+        ("gc:tab:resolutions", ("tab_resolutions", "tab_resolutions_active"), tr("Risoluzioni", "Resolutions")),
     )
+    return _build_fw_view(snapshot, window, view_id="galactic_community_view", title=tr("Comunità Galattica", "Galactic Community"), tab_specs=tabs, main_section=tr("Senato e Risoluzioni", "Senate and Resolutions"))
 
 
 def build_waroverview_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_fw_view(
-        snapshot,
-        window,
-        view_id="waroverview",
-        title="Panoramica Guerra",
-        main_section="Esaurimento Bellico e Scontri",
-        action_section="Trattati e Pace",
-    )
+    return _build_fw_view(snapshot, window, view_id="waroverview", title=tr("Panoramica Guerra", "War Overview"), main_section=tr("Esaurimento Bellico e Scontri", "War Exhaustion and Battles"), action_section=tr("Trattati e Pace", "Treaties and Peace"))
 
 
 def build_war_goals_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_fw_view(
-        snapshot,
-        window,
-        view_id="war_goals_view",
-        title="Obiettivi di Guerra",
-        main_section="Obiettivi e Alleati",
-    )
+    return _build_fw_view(snapshot, window, view_id="war_goals_view", title=tr("Obiettivi di Guerra", "War Goals"), main_section=tr("Obiettivi e Alleati", "Goals and Allies"))
 
 
 def build_claims_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_fw_view(
-        snapshot,
-        window,
-        view_id="claims_view",
-        title="Rivendicazioni",
-        main_section="Sistemi e Costi",
-    )
+    return _build_fw_view(snapshot, window, view_id="claims_view", title=tr("Rivendicazioni", "Claims"), main_section=tr("Sistemi e Costi", "Systems and Costs"))
 
 
 def format_federation_war_summary(view: VirtualView) -> str:
-    """Return concise linear Italian readout for Numpad Divide or Alt+W on federation/war views."""
+    """Return concise linear bilingual (IT/EN) readout for Numpad Divide or Alt+W on federation/war views."""
     texts = [i.label for i in view.items if i.kind == VirtualItemKind.TEXT and i.label][:4]
     btns = sum(1 for i in view.items if i.kind == VirtualItemKind.BUTTON and i.item_id.startswith("fw:btn:"))
     head = f"{view.title}."
     if texts:
         head += " " + ", ".join(texts) + "."
     if btns:
-        lbl = "1 comando disponibile" if btns == 1 else f"{btns} comandi disponibili"
+        lbl = tr("1 comando disponibile", "1 command available") if btns == 1 else tr(f"{btns} comandi disponibili", f"{btns} commands available")
         head += f" {lbl}."
     return head

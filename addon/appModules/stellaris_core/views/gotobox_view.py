@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -22,7 +23,7 @@ def build_gotobox_view(
     """Build a linear view for quick solar system search (F)."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("gotobox", "Ricerca Rapida Sistemi", "", (), (), escape_closes=True)
+        return VirtualView("gotobox", tr("Ricerca Rapida Sistemi", "Quick System Search"), "", (), (), escape_closes=True)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
@@ -32,13 +33,13 @@ def build_gotobox_view(
         items.append(
             VirtualItem(
                 item_id="gotobox:edit",
-                label="Cerca sistema, pianeta o flotta",
+                label=tr("Cerca sistema, pianeta o flotta", "Search system, planet, or fleet"),
                 value=(edit.text or "").strip(),
                 kind=VirtualItemKind.EDITBOX,
                 enabled=bool(edit.enabled),
                 checked=None,
                 focused=bool(edit.focused),
-                section="Ricerca",
+                section=tr("Ricerca", "Search"),
                 target_point=edit.rect.client_center if edit.rect is not None else None,
                 raw_path=edit.container_path,
             )
@@ -53,6 +54,7 @@ def build_gotobox_view(
         leaf = m.group(2).lower()
         rows.setdefault(ridx, {})[leaf] = w
 
+    sec_results = tr("Risultati", "Results")
     seen_ids: dict[str, int] = {}
     for ridx in sorted(rows):
         rmap = rows[ridx]
@@ -82,7 +84,7 @@ def build_gotobox_view(
                 enabled=bool(pt is not None),
                 checked=None,
                 focused=False,
-                section="Risultati",
+                section=sec_results,
                 target_point=pt,
                 raw_path=(btn_node or name_node).container_path if (btn_node or name_node) else "",
             )
@@ -93,13 +95,13 @@ def build_gotobox_view(
         items.append(
             VirtualItem(
                 item_id="gotobox:close",
-                label="Chiudi",
+                label=tr("Chiudi", "Close"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled),
                 checked=None,
                 focused=bool(close_btn.focused),
-                section="Azioni",
+                section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
             )
@@ -109,15 +111,15 @@ def build_gotobox_view(
     for item in items:
         if item.section not in sections:
             sections.append(item.section)
-    results_count = sum(1 for i in items if i.section == "Risultati")
+    results_count = sum(1 for i in items if i.section == sec_results)
     subtitle = (
-        f"{results_count} risultati"
+        tr(f"{results_count} risultati", f"{results_count} results")
         if results_count > 0
-        else "Digita un nome nel campo di ricerca"
+        else tr("Digita un nome nel campo di ricerca", "Type a name in the search field")
     )
     return VirtualView(
         view_id="gotobox",
-        title="Ricerca Rapida Sistemi",
+        title=tr("Ricerca Rapida Sistemi", "Quick System Search"),
         subtitle=subtitle,
         sections=tuple(sections),
         items=tuple(items),

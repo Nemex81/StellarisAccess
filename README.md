@@ -1,6 +1,12 @@
-# StellarisAccess v1.6.0 (Copertura Totale Finestre, Widget Clausewitz e Localizzazione Italiana)
+# StellarisAccess v1.7.0 (Impostazioni Interne Addon e Output Bilingue IT/EN)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.7.0
+
+- **Finestra Impostazioni interna (`Alt+Shift+S` / `NVDA+Alt+Shift+S`)**: dialogo modale `wx.Dialog` dentro Stellaris (zero `GlobalPlugin`, nessun conflitto con NVDA `2026.3.3`) persistito su `config.conf["stellarisAccess"]` con 10 opzioni essenziali (lingua addon `auto`/`it`/`en`, verbosita' annunci, annunci posizione lista, effetti sonori, volume earcon `5-40`, Braille, livello log, parcheggio automatico cursore, attesa tooltip, intervallo polling) e 2 azioni (`Apri cartella log`, `Ripristina predefiniti`).
+- **Output bilingue IT/EN completo dell'addon**: motore pure-Python `i18n.py` + cataloghi `locales/*.py`, descrizione `manifest.ini` inglese con traduzione italiana in `addon/locale/it/manifest.ini` e `addon/locale/it/LC_MESSAGES/nvda.po`/`.mo` per tutte le descrizioni `@script`. Le stringhe di gioco restano gestite esclusivamente da Stellaris e dalle mod attive in `dlc_load.json`.
+- **Pulizia `localisation_loader.py`**: rimossa la priorita' forzata verso la mod `2611194666` e il fallback assoluto su cartella italiana; ora rispetta fedelmente `dlc_load.json` (`enabled_mods`) e la lingua configurata in `settings.txt`.
 
 ## Copertura v1.6.0
 
@@ -29,7 +35,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.6.0`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.7.0`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer
@@ -45,7 +51,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.6.0`: **158/158 test superati**.
+Stato verificato su `v1.7.0`: **181/181 test superati** (suite bilingue IT/EN, impostazioni persistenti, purezza AST e contratti di packaging).
 
 ## Autori
 

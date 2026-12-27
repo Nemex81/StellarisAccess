@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .generic_view_builder import build_structured_items, clip_kwargs
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -33,6 +34,27 @@ _RESOURCE_NAMES_IT: dict[str, str] = {
     "biomass": "Biomassa",
 }
 
+_RESOURCE_NAMES_EN: dict[str, str] = {
+    "energy": "Energy Credits",
+    "minerals": "Minerals",
+    "food": "Food",
+    "consumer_goods": "Consumer Goods",
+    "alloys": "Alloys",
+    "trade": "Trade",
+    "influence": "Influence",
+    "unity": "Unity",
+    "volatile_motes": "Volatile Motes",
+    "exotic_gases": "Exotic Gases",
+    "rare_crystals": "Rare Crystals",
+    "sr_living_metal": "Living Metal",
+    "sr_zro": "Zro",
+    "sr_dark_matter": "Dark Matter",
+    "nanites": "Nanites",
+    "minor_artifacts": "Minor Artifacts",
+    "astral_threads": "Astral Threads",
+    "biomass": "Biomass",
+}
+
 _DEFAULT_TRADABLE_ORDER: tuple[str, ...] = (
     "energy",
     "minerals",
@@ -42,9 +64,13 @@ _DEFAULT_TRADABLE_ORDER: tuple[str, ...] = (
 )
 
 
+def _resource_names() -> dict[str, str]:
+    return _RESOURCE_NAMES_EN if is_english() else _RESOURCE_NAMES_IT
+
+
 def _clean(value: str) -> str:
     txt = (value or "").replace("\xa0", " ").strip()
-    for key, label in _RESOURCE_NAMES_IT.items():
+    for key, label in _resource_names().items():
         txt = re.sub(rf"\b{re.escape(key)}\|\d+\s*", f"{label} ", txt, flags=re.IGNORECASE)
         txt = re.sub(rf"\b{re.escape(key)}\s+(?=[0-9+\-])", f"{label} ", txt, flags=re.IGNORECASE)
     return _WS_RE.sub(" ", txt).strip()
@@ -58,7 +84,7 @@ def _extract_resource_key(raw_text: str) -> str:
 
 
 def _resource_label(key: str, fallback_idx: int) -> str:
-    return _RESOURCE_NAMES_IT.get(key.lower(), f"Risorsa {fallback_idx + 1}")
+    return _resource_names().get(key.lower(), tr(f"Risorsa {fallback_idx + 1}", f"Resource {fallback_idx + 1}"))
 
 
 def _find_text(vis: list[RawWidgetNode], name_low: str, token: str = "") -> str:
@@ -116,36 +142,44 @@ def build_market_view(
     """Build linear NVDA view for Stellaris Internal/Galactic Market (market_view.gui)."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("market_view", "Mercato Interno", "", (), (), escape_closes=True)
+        return VirtualView("market_view", tr("Mercato Interno", "Internal Market"), "", (), (), escape_closes=True)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
-    title = _find_text(vis, "windows_title") or "Mercato"
-    state_txt = _find_text(vis, "market_state") or "Mercato Interno"
+    title = _find_text(vis, "windows_title") or tr("Mercato", "Market")
+    state_txt = _find_text(vis, "market_state") or tr("Mercato Interno", "Internal Market")
     fee_val = _find_text(vis, "trade_fee_value")
     stock_val = _find_text(vis, "trade_stockpile_value")
     items: list[VirtualItem] = []
 
-    # 1. Stato Mercato
+    sec_status = tr("Stato Mercato", "Market Status")
+    sec_res = tr("Risorse", "Resources")
+    sec_buy = tr("Acquista", "Buy")
+    sec_sell = tr("Vendi", "Sell")
+    sec_monthly = tr("Scambi Mensili Automatici", "Automatic Monthly Trades")
+    sec_slave = tr("Mercato degli Schiavi", "Slave Market")
+    sec_actions = tr("Azioni Mercato", "Market Actions")
+
+    # 1. Market status
     status_parts = [state_txt]
     if fee_val:
-        status_parts.append(f"imposta {fee_val}")
+        status_parts.append(tr(f"imposta {fee_val}", f"fee {fee_val}"))
     if stock_val:
-        status_parts.append(f"scorta {stock_val}")
+        status_parts.append(tr(f"scorta {stock_val}", f"stockpile {stock_val}"))
     items.append(
         VirtualItem(
             item_id="market:status",
-            label="Stato mercato",
+            label=tr("Stato mercato", "Market status"),
             value=", ".join(status_parts),
             kind=VirtualItemKind.TEXT,
             enabled=True,
             checked=None,
             focused=False,
-            section="Stato Mercato",
+            section=sec_status,
             target_point=None,
         )
     )
 
-    # 2. Risorse negoziabili
+    # 2. Tradable resources
     res_rows = _group_grid_rows(vis, "resources_grid")
     selected_label = ""
     for ridx in sorted(res_rows):
@@ -167,31 +201,31 @@ def build_market_view(
         items.append(
             VirtualItem(
                 item_id=f"market:res:{key or ridx}",
-                label=f"{res_name}, selezionata" if is_sel else res_name,
+                label=tr(f"{res_name}, selezionata", f"{res_name}, selected") if is_sel else res_name,
                 value=stock,
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(pt is not None and (tile_node.enabled if tile_node is not None else True)),
                 checked=is_sel,
                 focused=is_sel,
-                section="Risorse",
+                section=sec_res,
                 target_point=pt,
                 raw_path=(tile_node or amt_node).container_path if (tile_node or amt_node) else "",
             )
         )
 
-    # 3. Acquista
+    # 3. Buy
     buy_unit = _find_text(vis, "unit_price_buy")
     if buy_unit:
         items.append(
             VirtualItem(
                 item_id="market:buy:unit_price",
-                label="Prezzo unitario acquisto",
+                label=tr("Prezzo unitario acquisto", "Buy unit price"),
                 value=buy_unit,
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Acquista",
+                section=sec_buy,
                 target_point=None,
             )
         )
@@ -211,13 +245,13 @@ def build_market_view(
         items.append(
             VirtualItem(
                 item_id=f"market:buy:{ridx}",
-                label=f"Acquista {amt_txt}, costo {price_txt}" if price_txt else f"Acquista {amt_txt}",
+                label=tr(f"Acquista {amt_txt}, costo {price_txt}", f"Buy {amt_txt}, cost {price_txt}") if price_txt else tr(f"Acquista {amt_txt}", f"Buy {amt_txt}"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(pt is not None and (tile_node.enabled if tile_node is not None else True)),
                 checked=None,
                 focused=False,
-                section="Acquista",
+                section=sec_buy,
                 target_point=pt,
                 raw_path=(tile_node or amt_node).container_path if (tile_node or amt_node) else "",
             )
@@ -227,30 +261,30 @@ def build_market_view(
         items.append(
             VirtualItem(
                 item_id="market:buy:total",
-                label="Totale acquistato",
+                label=tr("Totale acquistato", "Total bought"),
                 value=total_bought,
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Acquista",
+                section=sec_buy,
                 target_point=None,
             )
         )
 
-    # 4. Vendi
+    # 4. Sell
     sell_unit = _find_text(vis, "unit_price_sell")
     if sell_unit:
         items.append(
             VirtualItem(
                 item_id="market:sell:unit_price",
-                label="Prezzo unitario vendita",
+                label=tr("Prezzo unitario vendita", "Sell unit price"),
                 value=sell_unit,
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Vendi",
+                section=sec_sell,
                 target_point=None,
             )
         )
@@ -270,13 +304,13 @@ def build_market_view(
         items.append(
             VirtualItem(
                 item_id=f"market:sell:{ridx}",
-                label=f"Vendi {amt_txt}, ricavo {price_txt}" if price_txt else f"Vendi {amt_txt}",
+                label=tr(f"Vendi {amt_txt}, ricavo {price_txt}", f"Sell {amt_txt}, gain {price_txt}") if price_txt else tr(f"Vendi {amt_txt}", f"Sell {amt_txt}"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(pt is not None and (tile_node.enabled if tile_node is not None else True)),
                 checked=None,
                 focused=False,
-                section="Vendi",
+                section=sec_sell,
                 target_point=pt,
                 raw_path=(tile_node or amt_node).container_path if (tile_node or amt_node) else "",
             )
@@ -286,30 +320,30 @@ def build_market_view(
         items.append(
             VirtualItem(
                 item_id="market:sell:total",
-                label="Totale venduto",
+                label=tr("Totale venduto", "Total sold"),
                 value=total_sold,
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Vendi",
+                section=sec_sell,
                 target_point=None,
             )
         )
 
-    # 5. Scambi Mensili Automatici
+    # 5. Automatic monthly trades
     new_trade_btn = _find_btn(vis, "new_trade_button", "/automatic_trades_box/")
     if new_trade_btn is not None:
         items.append(
             VirtualItem(
                 item_id="market:monthly:new",
-                label=_clean(new_trade_btn.text) or "Aggiungi un nuovo scambio mensile",
+                label=_clean(new_trade_btn.text) or tr("Aggiungi un nuovo scambio mensile", "Add new monthly trade"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(new_trade_btn.enabled and new_trade_btn.rect and new_trade_btn.rect.client_center),
                 checked=None,
                 focused=bool(new_trade_btn.focused),
-                section="Scambi Mensili Automatici",
+                section=sec_monthly,
                 target_point=new_trade_btn.rect.client_center if new_trade_btn.rect is not None else None,
                 raw_path=new_trade_btn.container_path,
             )
@@ -321,8 +355,8 @@ def build_market_view(
         t_amt = _find_text(nodes, "amount")
         t_price = _find_text(nodes, "price_value")
         entry_btn = next((w for w in nodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "trade_entry"), None)
-        parts = [p for p in (t_type, t_amt, f"limite {t_price}" if t_price and t_price != "-" else "") if p]
-        lbl = ", ".join(parts) if parts else f"Scambio mensile {ridx + 1}"
+        parts = [p for p in (t_type, t_amt, tr(f"limite {t_price}", f"limit {t_price}") if t_price and t_price != "-" else "") if p]
+        lbl = ", ".join(parts) if parts else tr(f"Scambio mensile {ridx + 1}", f"Monthly trade {ridx + 1}")
         items.append(
             VirtualItem(
                 item_id=f"market:monthly:row:{ridx}",
@@ -332,13 +366,13 @@ def build_market_view(
                 enabled=bool(entry_btn and entry_btn.enabled and entry_btn.rect and entry_btn.rect.client_center),
                 checked=None,
                 focused=bool(entry_btn.focused if entry_btn else False),
-                section="Scambi Mensili Automatici",
+                section=sec_monthly,
                 target_point=entry_btn.rect.client_center if (entry_btn and entry_btn.rect) else None,
                 raw_path=entry_btn.container_path if entry_btn else "",
             )
         )
 
-    # 5b. Mercato degli Schiavi (se la scheda è attiva o ci sono widget slave_market visibili)
+    # 5b. Slave market
     slave_nodes = [
         w
         for w in vis
@@ -349,33 +383,34 @@ def build_market_view(
             build_structured_items(
                 slave_nodes,
                 prefix="market:slave",
-                section_edit="Mercato degli Schiavi",
-                section_ctrl="Mercato degli Schiavi",
-                section_rows="Mercato degli Schiavi",
-                section_text="Mercato degli Schiavi",
+                section_edit=sec_slave,
+                section_ctrl=sec_slave,
+                section_rows=sec_slave,
+                section_text=sec_slave,
                 assign_generic_close=False,
                 max_items=120,
             )
         )
 
-    # 6. Azioni Mercato
+    # 6. Market actions
     for tab_key, names, fallback in (
-        ("market", ("tab_market", "tab_market_active"), "Mercato"),
-        ("slave_market", ("tab_slave_market", "tab_slave_market_active"), "Mercato degli Schiavi"),
+        ("market", ("tab_market", "tab_market_active"), tr("Mercato", "Market")),
+        ("slave_market", ("tab_slave_market", "tab_slave_market_active"), sec_slave),
     ):
         btn = next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in names), None)
         if btn is not None:
             is_active = btn.name.lower().endswith("_active")
+            base_lbl = _clean(btn.text) or fallback
             items.append(
                 VirtualItem(
                     item_id=f"market:tab:{tab_key}",
-                    label=f"{_clean(btn.text) or fallback}, attiva" if is_active else (_clean(btn.text) or fallback),
+                    label=tr(f"{base_lbl}, attiva", f"{base_lbl}, active") if is_active else base_lbl,
                     value="",
                     kind=VirtualItemKind.TAB,
                     enabled=bool(btn.enabled),
                     checked=is_active,
                     focused=is_active,
-                    section="Azioni Mercato",
+                    section=sec_actions,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
                 )
@@ -385,13 +420,13 @@ def build_market_view(
         items.append(
             VirtualItem(
                 item_id="market:close",
-                label="Chiudi Mercato",
+                label=tr("Chiudi Mercato", "Close Market"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled),
                 checked=None,
                 focused=bool(close_btn.focused),
-                section="Azioni Mercato",
+                section=sec_actions,
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
             )
@@ -404,7 +439,7 @@ def build_market_view(
     sub = f"{state_txt}, {selected_label}" if selected_label else state_txt
     return VirtualView(
         view_id="market_view",
-        title=title if title else "Mercato Interno",
+        title=title if title else tr("Mercato Interno", "Internal Market"),
         subtitle=sub,
         sections=tuple(sections),
         items=tuple(items),
@@ -419,17 +454,22 @@ def build_monthly_trade_view(
     """Build linear NVDA view for adding or editing an automatic monthly trade."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("monthly_trade_view", "Scambio Mensile Automatico", "", (), (), escape_closes=True)
+        return VirtualView("monthly_trade_view", tr("Scambio Mensile Automatico", "Automatic Monthly Trade"), "", (), (), escape_closes=True)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
-    header = _find_text(vis, "monthly_trade_header") or "Scambio Mensile Automatico"
+    header = _find_text(vis, "monthly_trade_header") or tr("Scambio Mensile Automatico", "Automatic Monthly Trade")
     res_keys = _extract_market_resource_keys(snapshot)
     items: list[VirtualItem] = []
 
-    # 1. Tipo Scambio
+    sec_type = tr("Tipo Scambio", "Trade Type")
+    sec_res = tr("Risorsa", "Resource")
+    sec_qty = tr("Quantità e Prezzo", "Quantity and Price")
+    sec_actions = tr("Azioni", "Actions")
+
+    # 1. Trade type
     for item_id, name, label in (
-        ("monthly_trade:buy", "buy", "Acquista mensilmente"),
-        ("monthly_trade:sell", "sell", "Vendi mensilmente"),
+        ("monthly_trade:buy", "buy", tr("Acquista mensilmente", "Buy monthly")),
+        ("monthly_trade:sell", "sell", tr("Vendi mensilmente", "Sell monthly")),
     ):
         btn = _find_btn(vis, name)
         if btn is not None:
@@ -442,13 +482,13 @@ def build_monthly_trade_view(
                     enabled=bool(btn.enabled),
                     checked=None,
                     focused=bool(btn.focused),
-                    section="Tipo Scambio",
+                    section=sec_type,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
                 )
             )
 
-    # 2. Risorsa
+    # 2. Resource
     res_rows = _group_grid_rows(vis, "monthly_trade_resources_grid")
     selected_res = ""
     for ridx in sorted(res_rows):
@@ -464,32 +504,32 @@ def build_monthly_trade_view(
         items.append(
             VirtualItem(
                 item_id=f"monthly_trade:res:{rkey}",
-                label=f"{rname}, selezionata" if is_sel else rname,
+                label=tr(f"{rname}, selezionata", f"{rname}, selected") if is_sel else rname,
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(tile.enabled and tile.rect and tile.rect.client_center),
                 checked=is_sel,
                 focused=is_sel,
-                section="Risorsa",
+                section=sec_res,
                 target_point=tile.rect.client_center if tile.rect is not None else None,
                 raw_path=tile.container_path,
             )
         )
 
-    # 3. Quantità e Prezzo (native SPIN_OPTION adjustable with Left/Right & Shift+Left/Right)
+    # 3. Quantity and price
     amt_val = _find_text(vis, "amount", "/editable_amount/") or "-"
     amt_dec = _find_btn(vis, "decrease_amount", "/editable_amount/")
     amt_inc = _find_btn(vis, "increase_amount", "/editable_amount/")
     items.append(
         VirtualItem(
             item_id="monthly_trade:amount",
-            label="Quantità mensile",
+            label=tr("Quantità mensile", "Monthly quantity"),
             value=amt_val,
             kind=VirtualItemKind.SPIN_OPTION,
             enabled=bool((amt_dec and amt_dec.enabled) or (amt_inc and amt_inc.enabled)),
             checked=None,
             focused=False,
-            section="Quantità e Prezzo",
+            section=sec_qty,
             target_point=None,
             prev_point=amt_dec.rect.client_center if (amt_dec and amt_dec.rect) else None,
             next_point=amt_inc.rect.client_center if (amt_inc and amt_inc.rect) else None,
@@ -503,13 +543,13 @@ def build_monthly_trade_view(
     items.append(
         VirtualItem(
             item_id="monthly_trade:price",
-            label="Prezzo limite unitario",
-            value="nessun limite" if price_val == "-" else price_val,
+            label=tr("Prezzo limite unitario", "Unit limit price"),
+            value=tr("nessun limite", "no limit") if price_val == "-" else price_val,
             kind=VirtualItemKind.SPIN_OPTION,
             enabled=bool((price_dec and price_dec.enabled) or (price_inc and price_inc.enabled)),
             checked=None,
             focused=False,
-            section="Quantità e Prezzo",
+            section=sec_qty,
             target_point=None,
             prev_point=price_dec.rect.client_center if (price_dec and price_dec.rect) else None,
             next_point=price_inc.rect.client_center if (price_inc and price_inc.rect) else None,
@@ -521,30 +561,30 @@ def build_monthly_trade_view(
     items.append(
         VirtualItem(
             item_id="monthly_trade:total",
-            label="Totale stimato",
+            label=tr("Totale stimato", "Estimated total"),
             value=total_val,
             kind=VirtualItemKind.TEXT,
             enabled=True,
             checked=None,
             focused=False,
-            section="Quantità e Prezzo",
+            section=sec_qty,
             target_point=None,
         )
     )
 
-    # 4. Azioni
+    # 4. Actions
     add_btn = _find_btn(vis, "add")
     if add_btn is not None:
         items.append(
             VirtualItem(
                 item_id="monthly_trade:add",
-                label=_clean(add_btn.text) or "Conferma scambio mensile",
+                label=_clean(add_btn.text) or tr("Conferma scambio mensile", "Confirm monthly trade"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(add_btn.enabled),
                 checked=None,
                 focused=bool(add_btn.focused),
-                section="Azioni",
+                section=sec_actions,
                 target_point=add_btn.rect.client_center if add_btn.rect is not None else None,
                 raw_path=add_btn.container_path,
             )
@@ -554,13 +594,13 @@ def build_monthly_trade_view(
         items.append(
             VirtualItem(
                 item_id="monthly_trade:cancel",
-                label=_clean(cancel_btn.text) or "Annulla o Rimuovi",
+                label=_clean(cancel_btn.text) or tr("Annulla o Rimuovi", "Cancel or Remove"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(cancel_btn.enabled),
                 checked=None,
                 focused=bool(cancel_btn.focused),
-                section="Azioni",
+                section=sec_actions,
                 target_point=cancel_btn.rect.client_center if cancel_btn.rect is not None else None,
                 raw_path=cancel_btn.container_path,
             )
@@ -570,7 +610,7 @@ def build_monthly_trade_view(
     for item in items:
         if item.section not in sections:
             sections.append(item.section)
-    sub = selected_res if selected_res else "seleziona tipo e risorsa"
+    sub = selected_res if selected_res else tr("seleziona tipo e risorsa", "select type and resource")
     return VirtualView(
         view_id="monthly_trade_view",
         title=header,
@@ -582,7 +622,7 @@ def build_monthly_trade_view(
 
 
 def format_market_summary(view: VirtualView) -> str:
-    """Format concise Italian readout of Market state, prices, and monthly trades (Numpad /)."""
+    """Format concise bilingual readout of Market state, prices, and monthly trades (Numpad /)."""
     parts: list[str] = []
     status = next((i.value for i in view.items if i.item_id == "market:status" and i.value), "")
     if status:
@@ -592,17 +632,20 @@ def format_market_summary(view: VirtualView) -> str:
     if buy_u or sell_u:
         p = []
         if buy_u:
-            p.append(f"acquisto {buy_u}")
+            p.append(tr(f"acquisto {buy_u}", f"buy {buy_u}"))
         if sell_u:
-            p.append(f"vendita {sell_u}")
-        parts.append("Prezzi unitari: " + ", ".join(p) + ".")
+            p.append(tr(f"vendita {sell_u}", f"sell {sell_u}"))
+        parts.append(tr("Prezzi unitari: ", "Unit prices: ") + ", ".join(p) + ".")
     n_monthly = sum(1 for i in view.items if i.item_id.startswith("market:monthly:row:"))
-    parts.append(f"Scambi mensili attivi: {n_monthly}.")
-    return " ".join(parts) if parts else "Stato mercato non disponibile."
+    parts.append(tr(f"Scambi mensili attivi: {n_monthly}.", f"Active monthly trades: {n_monthly}."))
+    return " ".join(parts) if parts else tr("Stato mercato non disponibile.", "Market status unavailable.")
 
 
 def format_monthly_trade_summary(view: VirtualView) -> str:
-    """Format concise Italian readout of the active monthly trade dialog (Numpad /)."""
+    """Format concise bilingual readout of the active monthly trade dialog (Numpad /)."""
     amt = next((i.value for i in view.items if i.item_id == "monthly_trade:amount"), "-")
     price = next((i.value for i in view.items if i.item_id == "monthly_trade:price"), "-")
-    return f"{view.title}: risorsa {view.subtitle}, quantità {amt}, prezzo limite {price}."
+    return tr(
+        f"{view.title}: risorsa {view.subtitle}, quantità {amt}, prezzo limite {price}.",
+        f"{view.title}: resource {view.subtitle}, quantity {amt}, limit price {price}.",
+    )

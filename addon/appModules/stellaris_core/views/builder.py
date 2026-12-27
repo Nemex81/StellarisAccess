@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import t, tr
 from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
 from ..widget_labels import is_decorative_widget, resolve_widget_label
 from .combat_view import build_combat_stats_view, build_combat_view
@@ -173,8 +174,18 @@ _WINDOW_TITLES_IT: dict[str, str] = {
 }
 
 
+def _get_window_titles() -> dict[str, str]:
+    """Return dynamic window title map localized in active add-on language."""
+    out: dict[str, str] = {}
+    for key, it_val in _WINDOW_TITLES_IT.items():
+        cat_key = f"view.{key}.title"
+        translated = t(cat_key)
+        out[key] = translated if translated != cat_key else it_val
+    return out
+
+
 def _build_generic_view(win: WindowSnapshot) -> VirtualView:
-    return build_enhanced_generic_view(win, _WINDOW_TITLES_IT)
+    return build_enhanced_generic_view(win, _get_window_titles())
 
 
 def build_virtual_view(

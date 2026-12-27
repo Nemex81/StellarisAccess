@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from ..widget_labels import is_decorative_widget, resolve_widget_label
 from .generic_view_builder import clip_kwargs
@@ -26,6 +27,24 @@ _BTN_LABELS_IT: dict[str, str] = {
     "investigate": "Indaga",
     "cancel_fleet_automation": "Annulla automazione",
 }
+_BTN_LABELS_EN: dict[str, str] = {
+    "focus_on": "Focus on ship",
+    "disband": "Disband fleet",
+    "deselect": "Deselect",
+    "close": "Close fleet view",
+    "inspect": "Inspect ship",
+    "rename_button": "Rename",
+    "assign_character_button": "Assign commander",
+    "open_fleet_manager": "Open Fleet Manager",
+    "go_to_planet_view": "Open Planet",
+    "investigate": "Investigate",
+    "cancel_fleet_automation": "Cancel automation",
+}
+
+
+def _get_btn_label(btn_name: str, fallback: str) -> str:
+    table = _BTN_LABELS_EN if is_english() else _BTN_LABELS_IT
+    return table.get(btn_name, fallback)
 
 
 def _clean(value: str) -> str:
@@ -57,7 +76,7 @@ def build_fleet_view(
     """Build a linear NVDA view exposing fleet status, order queue, and actions."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("fleet_view", "Scheda Flotta", "", (), (), escape_closes=True)
+        return VirtualView("fleet_view", tr("Scheda Flotta", "Fleet View"), "", (), (), escape_closes=True)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
@@ -78,17 +97,23 @@ def build_fleet_view(
     orders_txt = _clean(orders_node.text) if orders_node else ""
     act_txt = _clean(act_node.text) if act_node else ""
 
+    sec_status = tr("Stato e Ordini", "Status and Orders")
+    sec_actions = tr("Azioni Flotta", "Fleet Actions")
+    sec_auto = tr("Automazione Flotta", "Fleet Automation")
+    sec_ships = tr("Navi della Flotta", "Fleet Ships")
+    sec_quick = tr("Ordini Rapidi", "Quick Orders")
+
     for item_id, label, val, node in (
-        ("fleet:name", "Flotta", fleet_name, name_node),
-        ("fleet:type", "Tipo", fleet_type, type_node),
-        ("fleet:leader", "Comandante", _clean(leader_node.text) if leader_node else "", leader_node),
-        ("fleet:orders", "Ordini", orders_txt, orders_node),
-        ("fleet:activity", "Attività", act_txt, act_node),
-        ("fleet:power", "Potenza", _clean_stat(power_node.text) if power_node else "", power_node),
-        ("fleet:size_limit", "Limite comando", _clean(size_limit_node.text) if size_limit_node else "", size_limit_node),
-        ("fleet:hull", "Scafo", _clean_stat(hull_node.text) if hull_node else "", hull_node),
-        ("fleet:armor", "Corazza", _clean_stat(armor_node.text) if armor_node else "", armor_node),
-        ("fleet:shield", "Scudi", _clean_stat(shield_node.text) if shield_node else "", shield_node),
+        ("fleet:name", tr("Flotta", "Fleet"), fleet_name, name_node),
+        ("fleet:type", tr("Tipo", "Type"), fleet_type, type_node),
+        ("fleet:leader", tr("Comandante", "Commander"), _clean(leader_node.text) if leader_node else "", leader_node),
+        ("fleet:orders", tr("Ordini", "Orders"), orders_txt, orders_node),
+        ("fleet:activity", tr("Attività", "Activity"), act_txt, act_node),
+        ("fleet:power", tr("Potenza", "Power"), _clean_stat(power_node.text) if power_node else "", power_node),
+        ("fleet:size_limit", tr("Limite comando", "Command limit"), _clean(size_limit_node.text) if size_limit_node else "", size_limit_node),
+        ("fleet:hull", tr("Scafo", "Hull"), _clean_stat(hull_node.text) if hull_node else "", hull_node),
+        ("fleet:armor", tr("Corazza", "Armor"), _clean_stat(armor_node.text) if armor_node else "", armor_node),
+        ("fleet:shield", tr("Scudi", "Shields"), _clean_stat(shield_node.text) if shield_node else "", shield_node),
     ):
         if val:
             items.append(
@@ -100,7 +125,7 @@ def build_fleet_view(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Stato e Ordini",
+                    section=sec_status,
                     target_point=None,
                     raw_path=node.container_path if node is not None else "",
                 )
@@ -126,13 +151,13 @@ def build_fleet_view(
             items.append(
                 VirtualItem(
                     item_id=f"fleet:btn:{btn_name}",
-                    label=_clean(btn.text) or _BTN_LABELS_IT.get(btn_name, resolve_widget_label(btn)),
+                    label=_clean(btn.text) or _get_btn_label(btn_name, resolve_widget_label(btn)),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(btn.enabled),
                     checked=None,
                     focused=bool(btn.focused),
-                    section="Azioni Flotta",
+                    section=sec_actions,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
                     **clip_kwargs(btn),
@@ -155,7 +180,7 @@ def build_fleet_view(
                     enabled=bool(w.enabled),
                     checked=w.checked,
                     focused=bool(w.focused),
-                    section="Automazione Flotta",
+                    section=sec_auto,
                     target_point=w.rect.client_center,
                     raw_path=w.container_path,
                     **clip_kwargs(w),
@@ -164,7 +189,7 @@ def build_fleet_view(
             seen_paths.add(w.container_path)
         elif w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center:
             if any(tok in pl for tok in ("/orders/", "/actions/", "/bottom/", "/ships/", "/fleets/")):
-                sec = "Navi della Flotta" if "/ships/" in pl else "Ordini Rapidi"
+                sec = sec_ships if "/ships/" in pl else sec_quick
                 items.append(
                     VirtualItem(
                         item_id=f"fleet:order:{idx}:{w.name.lower()}",
@@ -189,7 +214,7 @@ def build_fleet_view(
     sub_parts = [p for p in (fleet_name, orders_txt or act_txt) if p]
     return VirtualView(
         view_id="fleet_view",
-        title="Scheda Flotta",
+        title=tr("Scheda Flotta", "Fleet View"),
         subtitle=", ".join(sub_parts),
         sections=tuple(sections),
         items=tuple(items),
@@ -198,18 +223,18 @@ def build_fleet_view(
 
 
 def format_fleet_orders_summary(view: VirtualView) -> str:
-    """Format concise Italian readout of fleet identity, order queue, and activity."""
+    """Format concise bilingual readout of fleet identity, order queue, and activity."""
     vals = {i.item_id: i.value for i in view.items if i.value}
     parts: list[str] = []
     if vals.get("fleet:name"):
-        head = f"Flotta: {vals['fleet:name']}"
+        head = tr(f"Flotta: {vals['fleet:name']}", f"Fleet: {vals['fleet:name']}")
         if vals.get("fleet:type"):
             head += f", {vals['fleet:type']}"
         parts.append(head + ".")
     if vals.get("fleet:orders"):
-        parts.append(f"Ordini: {vals['fleet:orders']}.")
+        parts.append(tr(f"Ordini: {vals['fleet:orders']}.", f"Orders: {vals['fleet:orders']}."))
     if vals.get("fleet:activity"):
-        parts.append(f"Attività: {vals['fleet:activity']}.")
+        parts.append(tr(f"Attività: {vals['fleet:activity']}.", f"Activity: {vals['fleet:activity']}."))
     if not parts:
-        return "Stato ordini flotta non disponibile."
+        return tr("Stato ordini flotta non disponibile.", "Fleet order status unavailable.")
     return " ".join(parts)

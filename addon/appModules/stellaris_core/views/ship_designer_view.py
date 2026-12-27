@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
 from .generic_view_builder import build_structured_items, clean_inline
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -18,26 +19,38 @@ _SHIP_META: dict[str, tuple[str, str, str]] = {
 }
 
 
+_SHIP_META_EN: dict[str, tuple[str, str, str]] = {
+    "ship_designer_view": ("Ship Designer", "Specs and Stats", "Components and Slots"),
+    "ship_designer_creatures": ("Creature Designer", "Specs and Stages", "Mutations and Slots"),
+    "ship_designer_role_selection": ("Ship Role Selection", "Role Details", "Available Roles"),
+    "ship_view": ("Ship View", "Ship Stats", "Weapons and Actions"),
+    "ship_design_view": ("Ship Design", "Design Stats", "Components"),
+    "army_view": ("Army View", "Army Stats", "Army Actions"),
+    "home_base_view": ("Home Base", "Information", "Available Starbases"),
+    "fleet_action_view": ("Fleet Actions", "Information", "Available Orders"),
+}
+
+
 def build_ship_subview(
     snapshot: ProbeSnapshot,
     window: WindowSnapshot | None = None,
 ) -> VirtualView:
-    """Build a structured Italian view for ship designer, ship, army, and fleet action sub-windows."""
+    """Build a structured bilingual (IT/EN) view for ship designer, ship, army, and fleet action sub-windows."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("ship_designer_view", "Progettista Navi", "", (), (), escape_closes=True)
+        return VirtualView("ship_designer_view", tr("Progettista Navi", "Ship Designer"), "", (), (), escape_closes=True)
     vid = win.name or win.source or "ship_designer_view"
-    title, sec_info, sec_ctrl = _SHIP_META.get(
-        vid, _SHIP_META.get(win.source, ("Progettazione", "Statistiche", "Controlli"))
-    )
+    meta = _SHIP_META_EN if is_english() else _SHIP_META
+    default_meta = ("Design", "Stats", "Controls") if is_english() else ("Progettazione", "Statistiche", "Controlli")
+    title, sec_info, sec_ctrl = meta.get(vid, meta.get(win.source, default_meta))
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
 
     if vid in ("ship_designer_view", "ship_designer_creatures"):
         for tid, names, fb in (
-            ("fm:tab:fleet_manager", ("fleet_manager_tab", "fleet_manager_tab_active"), "Gestore Flotte"),
-            ("fm:tab:ship_designer", ("ship_designer_tab", "ship_designer_tab_active"), "Progettista Navi"),
-            ("fm:tab:creature_designer", ("creature_designer_tab", "creature_designer_tab_active"), "Progettista Creature"),
+            ("fm:tab:fleet_manager", ("fleet_manager_tab", "fleet_manager_tab_active"), tr("Gestore Flotte", "Fleet Manager")),
+            ("fm:tab:ship_designer", ("ship_designer_tab", "ship_designer_tab_active"), tr("Progettista Navi", "Ship Designer")),
+            ("fm:tab:creature_designer", ("creature_designer_tab", "creature_designer_tab_active"), tr("Progettista Creature", "Creature Designer")),
         ):
             nset = {n.lower() for n in names}
             tb = next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in nset), None)
@@ -47,12 +60,12 @@ def build_ship_subview(
                     VirtualItem(
                         item_id=tid,
                         label=clean_inline(tb.text) or fb,
-                        value="attiva" if is_act else "",
+                        value=tr("attiva", "active") if is_act else "",
                         kind=VirtualItemKind.TAB,
                         enabled=True,
                         checked=is_act,
                         focused=False,
-                        section="Schede",
+                        section=tr("Schede", "Tabs"),
                         target_point=tb.rect.client_center if tb.rect else None,
                         raw_path=tb.container_path,
                     )
@@ -69,7 +82,7 @@ def build_ship_subview(
             vis,
             prefix=vid,
             exclude_names=exclude,
-            section_edit="Nome e Ricerca",
+            section_edit=tr("Nome e Ricerca", "Name and Search"),
             section_ctrl=sec_ctrl,
             section_rows=sec_ctrl,
             section_text=sec_info,
@@ -86,13 +99,13 @@ def build_ship_subview(
         items.append(
             VirtualItem(
                 item_id=f"{vid}:action:close",
-                label=clean_inline(close_btn.text) or f"Chiudi {title}",
+                label=clean_inline(close_btn.text) or tr(f"Chiudi {title}", f"Close {title}"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled),
                 checked=None,
                 focused=bool(close_btn.focused),
-                section="Azioni",
+                section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
             )

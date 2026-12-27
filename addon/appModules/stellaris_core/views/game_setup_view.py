@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from ..widget_labels import resolve_widget_label
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -86,6 +87,12 @@ def _build_galaxy_details_view(
     tabs: list[VirtualItem] = []
     actions: list[VirtualItem] = []
     consumed: set[int] = set()
+    sec_tabs = tr("Schede", "Tabs")
+    sec_actions = tr("Azioni", "Actions")
+    sec_scroll = tr("Scorrimento Lista", "Scroll List")
+    sec_shape = tr("Forma Galassia", "Galaxy Shape")
+    sec_settings = tr("Impostazioni Partita", "Game Settings")
+    sec_empire = tr("Impero Selezionato", "Selected Empire")
 
     # 1. Named buttons -> Tabs and Actions
     for idx, btn in enumerate(sorted(in_bounds, key=_sort_pos)):
@@ -102,7 +109,7 @@ def _build_galaxy_details_view(
             enabled=btn.enabled,
             checked=None,
             focused=btn.focused,
-            section="Schede" if is_tab else "Azioni",
+            section=sec_tabs if is_tab else sec_actions,
             target_point=btn.rect.client_center if btn.rect is not None else None,
             raw_path=btn.container_path,
         )
@@ -146,13 +153,13 @@ def _build_galaxy_details_view(
         scroll_items.append(
             VirtualItem(
                 item_id="gs:scroll:up",
-                label="Scorri Impostazioni Su",
+                label=tr("Scorri Impostazioni Su", "Scroll Settings Up"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=scroll_up.enabled,
                 checked=None,
                 focused=scroll_up.focused,
-                section="Scorrimento Lista",
+                section=sec_scroll,
                 target_point=scroll_up.rect.client_center if scroll_up.rect is not None else None,
                 raw_path=scroll_up.container_path,
             )
@@ -161,13 +168,13 @@ def _build_galaxy_details_view(
         scroll_items.append(
             VirtualItem(
                 item_id="gs:scroll:down",
-                label="Scorri Impostazioni Giù",
+                label=tr("Scorri Impostazioni Giù", "Scroll Settings Down"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=scroll_dn.enabled,
                 checked=None,
                 focused=scroll_dn.focused,
-                section="Scorrimento Lista",
+                section=sec_scroll,
                 target_point=scroll_dn.rect.client_center if scroll_dn.rect is not None else None,
                 raw_path=scroll_dn.container_path,
             )
@@ -212,13 +219,13 @@ def _build_galaxy_details_view(
             shape_items.append(
                 VirtualItem(
                     item_id=f"gs:shape:{lbl.lower()}",
-                    label=f"{lbl} (selezionata)" if selected else lbl,
-                    value="Selezionata" if selected else "",
+                    label=tr(f"{lbl} (selezionata)", f"{lbl} (selected)") if selected else lbl,
+                    value=tr("Selezionata", "Selected") if selected else "",
                     kind=VirtualItemKind.BUTTON,
                     enabled=True,
                     checked=selected,
                     focused=btn.focused,
-                    section="Forma Galassia",
+                    section=sec_shape,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
                 )
@@ -300,7 +307,7 @@ def _build_galaxy_details_view(
                     enabled=bool(left_btn.enabled or right_btn.enabled),
                     checked=None,
                     focused=bool(left_btn.focused or right_btn.focused),
-                    section="Impostazioni Partita",
+                    section=sec_settings,
                     target_point=right_btn.rect.client_center if right_btn.rect is not None else None,
                     prev_point=left_btn.rect.client_center if left_btn.rect is not None else None,
                     next_point=right_btn.rect.client_center if right_btn.rect is not None else None,
@@ -315,13 +322,13 @@ def _build_galaxy_details_view(
                 setting_items.append(
                     VirtualItem(
                         item_id=f"gs:chk:{row_idx}:{row_label.lower()[:24]}",
-                        label=f"{row_label} (Casuale)",
+                        label=tr(f"{row_label} (Casuale)", f"{row_label} (Random)"),
                         value="",
                         kind=VirtualItemKind.CHECKBOX,
                         enabled=chk.enabled,
                         checked=chk.checked,
                         focused=chk.focused,
-                        section="Impostazioni Partita",
+                        section=sec_settings,
                         target_point=chk.rect.client_center if chk.rect is not None else None,
                         raw_path=chk.container_path,
                     )
@@ -341,7 +348,7 @@ def _build_galaxy_details_view(
                         enabled=chk.enabled,
                         checked=chk.checked,
                         focused=chk.focused,
-                        section="Impostazioni Partita",
+                        section=sec_settings,
                         target_point=chk.rect.client_center if chk.rect is not None else None,
                         raw_path=chk.container_path,
                     )
@@ -369,7 +376,7 @@ def _build_galaxy_details_view(
                 near.sort(key=lambda t: abs(_pt(t)[0] - cp[0]))  # type: ignore[index]
                 lbl = near[0].text.strip()
         if not lbl:
-            lbl = "Opzione"
+            lbl = tr("Opzione", "Option")
         setting_items.append(
             VirtualItem(
                 item_id=f"gs:chk:fb:{chk.name}:{row_idx}",
@@ -379,7 +386,7 @@ def _build_galaxy_details_view(
                 enabled=chk.enabled,
                 checked=chk.checked,
                 focused=chk.focused,
-                section="Impostazioni Partita",
+                section=sec_settings,
                 target_point=chk.rect.client_center if chk.rect is not None else None,
                 raw_path=chk.container_path,
             )
@@ -409,7 +416,7 @@ def _build_galaxy_details_view(
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Impero Selezionato",
+                section=sec_empire,
                 target_point=t.rect.client_center if t.rect is not None else None,
                 raw_path=t.container_path,
             )
@@ -423,8 +430,8 @@ def _build_galaxy_details_view(
 
     return VirtualView(
         view_id="game_setup",
-        title="Nuova Partita",
-        subtitle="Dettagli Partita e Galassia",
+        title=tr("Nuova Partita", "New Game"),
+        subtitle=tr("Dettagli Partita e Galassia", "Game and Galaxy Details"),
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
@@ -440,7 +447,7 @@ def build_game_setup_view(
     if win is None:
         return VirtualView(
             view_id="game_setup",
-            title="Nuova Partita",
+            title=tr("Nuova Partita", "New Game"),
             subtitle="",
             sections=(),
             items=(),
@@ -466,6 +473,11 @@ def build_game_setup_view(
     vp_w = snapshot.viewport.viewport_width if (snapshot.viewport and snapshot.viewport.viewport_width > 0) else 1280
     items: list[VirtualItem] = []
 
+    sec_tabs = tr("Schede", "Tabs")
+    sec_actions = tr("Azioni", "Actions")
+    sec_options = tr("Opzioni", "Options")
+    sec_empires = tr("Dettagli e Imperi", "Details and Empires")
+
     for idx, btn in enumerate(sorted(buttons, key=_sort_pos)):
         label = btn.text.strip()
         is_tab = any(k in label.lower() for k in ("impostazioni generali", "impostazioni avanzate", "general", "advanced"))
@@ -478,7 +490,7 @@ def build_game_setup_view(
                 enabled=btn.enabled,
                 checked=None,
                 focused=btn.focused,
-                section="Schede" if is_tab else "Azioni",
+                section=sec_tabs if is_tab else sec_actions,
                 target_point=btn.rect.client_center if btn.rect is not None else None,
                 raw_path=btn.container_path,
             )
@@ -488,13 +500,13 @@ def build_game_setup_view(
         items.append(
             VirtualItem(
                 item_id=f"chk:{chk.name}:{idx}",
-                label=chk.text.strip() or "Opzione",
+                label=chk.text.strip() or tr("Opzione", "Option"),
                 value="",
                 kind=VirtualItemKind.CHECKBOX,
                 enabled=chk.enabled,
                 checked=chk.checked,
                 focused=chk.focused,
-                section="Opzioni",
+                section=sec_options,
                 target_point=chk.rect.client_center if chk.rect is not None else None,
                 raw_path=chk.container_path,
             )
@@ -510,7 +522,7 @@ def build_game_setup_view(
                 enabled=edit.enabled,
                 checked=None,
                 focused=edit.focused,
-                section="Opzioni",
+                section=sec_options,
                 target_point=edit.rect.client_center if edit.rect is not None else None,
                 raw_path=edit.container_path,
             )
@@ -533,7 +545,7 @@ def build_game_setup_view(
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Dettagli e Imperi",
+                section=sec_empires,
                 target_point=txt.rect.client_center if txt.rect is not None else None,
                 raw_path=txt.container_path,
             )
@@ -546,8 +558,8 @@ def build_game_setup_view(
 
     return VirtualView(
         view_id="game_setup",
-        title="Nuova Partita",
-        subtitle="Selezione Impero",
+        title=tr("Nuova Partita", "New Game"),
+        subtitle=tr("Selezione Impero", "Empire Selection"),
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
@@ -555,24 +567,25 @@ def build_game_setup_view(
 
 
 def format_game_setup_summary(view: VirtualView) -> str:
-    """Return a concise linear Italian summary of Nuova Partita for Numpad /."""
-    parts = [f"Nuova Partita, {view.subtitle}." if view.subtitle else "Nuova Partita."]
-    emp = [i.label for i in view.items if i.section == "Impero Selezionato"]
+    """Return a concise linear bilingual summary of New Game for Numpad /."""
+    title = tr("Nuova Partita", "New Game")
+    parts = [f"{title}, {view.subtitle}." if view.subtitle else f"{title}."]
+    emp = [i.label for i in view.items if i.item_id.startswith("gs:emp:")]
     if emp:
-        parts.append("Impero: " + ", ".join(emp[:4]) + ".")
+        parts.append(tr("Impero: ", "Empire: ") + ", ".join(emp[:4]) + ".")
     settings = [
         f"{i.label}: {i.value}" if i.value else i.label
         for i in view.items
-        if i.section == "Impostazioni Partita" and i.kind == VirtualItemKind.SPIN_OPTION
+        if i.item_id.startswith("gs:spin:") and i.kind == VirtualItemKind.SPIN_OPTION
     ]
     if settings:
-        parts.append("Impostazioni visibili: " + "; ".join(settings[:4]) + ".")
+        parts.append(tr("Impostazioni visibili: ", "Visible settings: ") + "; ".join(settings[:4]) + ".")
     selected_shape = next(
-        (i.label for i in view.items if i.section == "Forma Galassia" and i.checked),
+        (i.label for i in view.items if i.item_id.startswith("gs:shape:") and i.checked),
         "",
     )
     if selected_shape:
-        clean_shape = selected_shape.replace(" (selezionata)", "")
-        parts.append(f"Forma galassia selezionata: {clean_shape}.")
-    parts.append(f"{len(view.items)} voci navigabili.")
+        clean_shape = selected_shape.replace(" (selezionata)", "").replace(" (selected)", "")
+        parts.append(tr(f"Forma galassia selezionata: {clean_shape}.", f"Selected galaxy shape: {clean_shape}."))
+    parts.append(tr(f"{len(view.items)} voci navigabili.", f"{len(view.items)} navigable items."))
     return " ".join(parts)

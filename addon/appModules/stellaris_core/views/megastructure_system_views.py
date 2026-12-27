@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
 from .generic_view_builder import build_structured_items, clean_inline
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -28,18 +29,40 @@ _SYS_META: dict[str, tuple[str, str, str]] = {
 }
 
 
+_SYS_META_EN: dict[str, tuple[str, str, str]] = {
+    "megastructure_view": ("Megastructure", "Status and Modules", "Actions and Shipyard"),
+    "megastructure_selection": ("Megastructure Selection", "Costs and Details", "Available Megastructures"),
+    "waystation_view": ("Waystation", "Station Status", "Modules and Actions"),
+    "waystation_network_view": ("Waystation Network", "Network Summary", "Stations"),
+    "destination_selection": ("Destination Selection", "Information", "Destinations"),
+    "databank_window": ("Databank", "Entries and Concepts", "Search and Filters"),
+    "endscreen": ("End Screen", "Ranking and Summary", "Final Actions"),
+    "endscreen_alt": ("End Screen", "Ranking and Summary", "Final Actions"),
+    "musicplayer": ("Music Player", "Track", "Controls and Tracks"),
+    "advisor_window": ("Advisor", "Tip", "Advisor Actions"),
+    "tutorial_mission_window": ("Tutorial Mission", "Instructions", "Topics and Actions"),
+    "tutorial_mission_window_docked": ("Tutorial Mission", "Instructions", "Actions"),
+    "additional_content": ("Additional Content", "Content Details", "Filters and Selection"),
+    "credits": ("Credits", "Acknowledgments", "Actions"),
+    "startup_info_view": ("Startup Information", "Message", "Actions"),
+    "focus_completed": ("Focus Completed", "Reward", "Actions"),
+    "focus_progression": ("Focus Progression", "Path Status", "Milestones and Actions"),
+    "bottombar_help_menu": ("Help Menu", "Help Entries", "Actions"),
+}
+
+
 def build_megastructure_system_view(
     snapshot: ProbeSnapshot,
     window: WindowSnapshot | None = None,
 ) -> VirtualView:
-    """Build a structured Italian view for megastructures, databank, endscreen, music, and system UI."""
+    """Build a structured bilingual (IT/EN) view for megastructures, databank, endscreen, music, and system UI."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("system_view", "Finestra di Sistema", "", (), (), escape_closes=True)
+        return VirtualView("system_view", tr("Finestra di Sistema", "System Window"), "", (), (), escape_closes=True)
     vid = win.name or win.source or "system_view"
-    title, sec_info, sec_ctrl = _SYS_META.get(
-        vid, _SYS_META.get(win.source, ("Finestra di Sistema", "Informazioni", "Controlli"))
-    )
+    meta = _SYS_META_EN if is_english() else _SYS_META
+    default_meta = ("System Window", "Information", "Controls") if is_english() else ("Finestra di Sistema", "Informazioni", "Controlli")
+    title, sec_info, sec_ctrl = meta.get(vid, meta.get(win.source, default_meta))
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
 
@@ -49,7 +72,7 @@ def build_megastructure_system_view(
             vis,
             prefix=vid,
             exclude_names=close_names,
-            section_edit="Ricerca e Testo",
+            section_edit=tr("Ricerca e Testo", "Search and Text"),
             section_ctrl=sec_ctrl,
             section_rows=sec_ctrl,
             section_text=sec_info,
@@ -66,13 +89,13 @@ def build_megastructure_system_view(
         items.append(
             VirtualItem(
                 item_id=f"{vid}:action:close",
-                label=clean_inline(close_btn.text) or f"Chiudi {title}",
+                label=clean_inline(close_btn.text) or tr(f"Chiudi {title}", f"Close {title}"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled),
                 checked=None,
                 focused=bool(close_btn.focused),
-                section="Azioni",
+                section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
             )

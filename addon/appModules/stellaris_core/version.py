@@ -1,3 +1,3 @@
 """Canonical version constant for StellarisAccess."""
 
-ADDON_VERSION = "1.6.0"
+ADDON_VERSION = "1.7.0"

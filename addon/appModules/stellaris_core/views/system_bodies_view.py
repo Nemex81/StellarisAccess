@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..galaxy_atlas import StarSystemNode
+from ..i18n import tr
 from ..models import SystemBodyMapIcon
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -14,10 +15,10 @@ def _format_deposits(icon: SystemBodyMapIcon) -> tuple[str, int]:
     unexploited = 0
     for d in icon.deposits:
         if d.exploited:
-            parts.append(f"+{d.amount} {d.resource_label} (sfruttato)")
+            parts.append(tr(f"+{d.amount} {d.resource_label} (sfruttato)", f"+{d.amount} {d.resource_label} (exploited)"))
         else:
             unexploited += 1
-            parts.append(f"+{d.amount} {d.resource_label} (non sfruttato)")
+            parts.append(tr(f"+{d.amount} {d.resource_label} (non sfruttato)", f"+{d.amount} {d.resource_label} (unexploited)"))
     return (", ".join(parts), unexploited)
 
 
@@ -27,7 +28,7 @@ def build_system_bodies_view(
     system_node: StarSystemNode | None = None,
 ) -> VirtualView:
     """Fuse live system-view map icons with fog-of-war-safe GalaxySnapshot body metadata."""
-    display_sys = (system_name or (system_node.name if system_node is not None else "")).strip() or "Sistema Attivo"
+    display_sys = (system_name or (system_node.name if system_node is not None else "")).strip() or tr("Sistema Attivo", "Active System")
     body_meta = {}
     if system_node is not None and not system_node.bodies_hidden_by_intel:
         for b in system_node.bodies:
@@ -55,25 +56,25 @@ def build_system_bodies_view(
             if meta.planet_class:
                 desc_parts.append(meta.planet_class)
             if meta.size > 0 and not meta.is_star:
-                desc_parts.append(f"taglia {meta.size}")
+                desc_parts.append(tr(f"taglia {meta.size}", f"size {meta.size}"))
             if meta.is_colony and meta.owner_name:
-                desc_parts.append(f"colonia di {meta.owner_name}")
+                desc_parts.append(tr(f"colonia di {meta.owner_name}", f"colony of {meta.owner_name}"))
             elif meta.is_colony:
-                desc_parts.append("colonia")
+                desc_parts.append(tr("colonia", "colony"))
             if meta.surveyed:
-                desc_parts.append("ispezionato")
+                desc_parts.append(tr("ispezionato", "surveyed"))
             elif not meta.is_star:
-                desc_parts.append("non ispezionato")
-        if icon.is_capital and "colonia" not in " ".join(desc_parts).lower():
-            desc_parts.append("capitale")
+                desc_parts.append(tr("non ispezionato", "unsurveyed"))
+        if icon.is_capital and "colonia" not in " ".join(desc_parts).lower() and "colony" not in " ".join(desc_parts).lower():
+            desc_parts.append(tr("capitale", "capital"))
         if dep_txt:
             desc_parts.append(dep_txt)
         if icon.anomaly_point is not None:
-            desc_parts.append("anomalia rilevata")
+            desc_parts.append(tr("anomalia rilevata", "anomaly detected"))
         if icon.arch_site_point is not None:
-            desc_parts.append("sito archeologico")
+            desc_parts.append(tr("sito archeologico", "archaeological site"))
         if icon.special_project_point is not None:
-            desc_parts.append("progetto speciale")
+            desc_parts.append(tr("progetto speciale", "special project"))
 
         if icon.on_screen and icon.target_point is not None:
             is_opp = bool(
@@ -82,8 +83,8 @@ def build_system_bodies_view(
                 or unexp > 0
                 or has_special
             )
-            section = "Corpi con Opportunità" if is_opp else "Altri Corpi Inquadrati"
-            val = ", ".join(desc_parts) if desc_parts else "Visibile nello schermo"
+            section = tr("Corpi con Opportunità", "Bodies with Opportunities") if is_opp else tr("Altri Corpi Inquadrati", "Other Visible Bodies")
+            val = ", ".join(desc_parts) if desc_parts else tr("Visibile nello schermo", "Visible on screen")
             btn = VirtualItem(
                 item_id=f"sysbody:body:{idx}",
                 label=icon.name,
@@ -102,8 +103,8 @@ def build_system_bodies_view(
                 target_list.append(
                     VirtualItem(
                         item_id=f"sysbody:anomaly:{idx}",
-                        label=f"Anomalia su {icon.name}",
-                        value="Invio per aprire la finestra anomalia",
+                        label=tr(f"Anomalia su {icon.name}", f"Anomaly on {icon.name}"),
+                        value=tr("Invio per aprire la finestra anomalia", "Enter to open the anomaly window"),
                         kind=VirtualItemKind.BUTTON,
                         enabled=True,
                         checked=None,
@@ -117,8 +118,8 @@ def build_system_bodies_view(
                 target_list.append(
                     VirtualItem(
                         item_id=f"sysbody:arch:{idx}",
-                        label=f"Sito archeologico su {icon.name}",
-                        value="Invio per aprire il sito archeologico",
+                        label=tr(f"Sito archeologico su {icon.name}", f"Archaeological site on {icon.name}"),
+                        value=tr("Invio per aprire il sito archeologico", "Enter to open the archaeological site"),
                         kind=VirtualItemKind.BUTTON,
                         enabled=True,
                         checked=None,
@@ -132,8 +133,8 @@ def build_system_bodies_view(
                 target_list.append(
                     VirtualItem(
                         item_id=f"sysbody:project:{idx}",
-                        label=f"Progetto speciale su {icon.name}",
-                        value="Invio per aprire il progetto speciale",
+                        label=tr(f"Progetto speciale su {icon.name}", f"Special project on {icon.name}"),
+                        value=tr("Invio per aprire il progetto speciale", "Enter to open the special project"),
                         kind=VirtualItemKind.BUTTON,
                         enabled=True,
                         checked=None,
@@ -144,7 +145,7 @@ def build_system_bodies_view(
                     )
                 )
         else:
-            desc_parts.append("fuori vista o coperto dall'HUD")
+            desc_parts.append(tr("fuori vista o coperto dall'HUD", "off screen or covered by HUD"))
             offscreen_items.append(
                 VirtualItem(
                     item_id=f"sysbody:offscreen:{idx}",
@@ -154,7 +155,7 @@ def build_system_bodies_view(
                     enabled=False,
                     checked=None,
                     focused=False,
-                    section="Corpi Fuori Vista",
+                    section=tr("Corpi Fuori Vista", "Off-Screen Bodies"),
                     target_point=None,
                     raw_path=f"mapicons/{icon.name}",
                 )
@@ -165,12 +166,12 @@ def build_system_bodies_view(
         for b_idx, body in enumerate(system_node.bodies):
             if body.name.strip().lower() in matched_names:
                 continue
-            b_parts = [body.planet_class or "Corpo celeste"]
+            b_parts = [body.planet_class or tr("Corpo celeste", "Celestial body")]
             if body.size > 0 and not body.is_star:
-                b_parts.append(f"taglia {body.size}")
+                b_parts.append(tr(f"taglia {body.size}", f"size {body.size}"))
             if body.is_colony:
-                b_parts.append("colonia")
-            b_parts.append("fuori inquadratura o senza icona")
+                b_parts.append(tr("colonia", "colony"))
+            b_parts.append(tr("fuori inquadratura o senza icona", "off screen or no map icon"))
             offscreen_items.append(
                 VirtualItem(
                     item_id=f"sysbody:offscreen:gal:{b_idx}",
@@ -180,31 +181,32 @@ def build_system_bodies_view(
                     enabled=False,
                     checked=None,
                     focused=False,
-                    section="Corpi Fuori Vista",
+                    section=tr("Corpi Fuori Vista", "Off-Screen Bodies"),
                     target_point=None,
                     raw_path="",
                 )
             )
 
     on_screen_count = sum(1 for i in map_icons if i.on_screen and i.target_point is not None)
-    summary_parts = [f"{on_screen_count} corpi inquadrati"]
+    summary_parts = [tr(f"{on_screen_count} corpi inquadrati", f"{on_screen_count} visible bodies")]
     if total_unexploited:
-        summary_parts.append(f"{total_unexploited} depositi non sfruttati")
+        summary_parts.append(tr(f"{total_unexploited} depositi non sfruttati", f"{total_unexploited} unexploited deposits"))
     if total_anomalies:
-        summary_parts.append(f"{total_anomalies} anomalie")
+        summary_parts.append(tr(f"{total_anomalies} anomalie", f"{total_anomalies} anomalies"))
     if offscreen_items:
-        summary_parts.append(f"{len(offscreen_items)} fuori vista")
+        summary_parts.append(tr(f"{len(offscreen_items)} fuori vista", f"{len(offscreen_items)} off screen"))
 
+    sec_actions = tr("Azioni Sistema", "System Actions")
     items: list[VirtualItem] = [
         VirtualItem(
             item_id="sysbody:summary",
-            label=f"Sistema {display_sys}",
+            label=tr(f"Sistema {display_sys}", f"System {display_sys}"),
             value=", ".join(summary_parts),
             kind=VirtualItemKind.TEXT,
             enabled=True,
             checked=None,
             focused=False,
-            section="Riepilogo Sistema",
+            section=tr("Riepilogo Sistema", "System Summary"),
             target_point=None,
         )
     ]
@@ -213,39 +215,9 @@ def build_system_bodies_view(
     items.extend(offscreen_items)
     items.extend(
         (
-            VirtualItem(
-                item_id="sysbody:action:refresh",
-                label="Aggiorna elenco corpi",
-                value="Rilegge le icone attualmente visibili nella vista sistema.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Azioni Sistema",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="sysbody:action:open_atlas",
-                label="Apri sistema nell'Atlante",
-                value="Mostra iperlinee, confini e tutti i corpi conosciuti.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=system_node is not None,
-                checked=None,
-                focused=False,
-                section="Azioni Sistema",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="sysbody:action:close",
-                label="Chiudi",
-                value="Torna alla vista precedente.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Azioni Sistema",
-                target_point=None,
-            ),
+            VirtualItem(item_id="sysbody:action:refresh", label=tr("Aggiorna elenco corpi", "Refresh body list"), value=tr("Rilegge le icone attualmente visibili nella vista sistema.", "Reloads icons currently visible in the system view."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
+            VirtualItem(item_id="sysbody:action:open_atlas", label=tr("Apri sistema nell'Atlante", "Open system in Atlas"), value=tr("Mostra iperlinee, confini e tutti i corpi conosciuti.", "Shows hyperlanes, borders, and all known bodies."), kind=VirtualItemKind.BUTTON, enabled=system_node is not None, checked=None, focused=False, section=sec_actions, target_point=None),
+            VirtualItem(item_id="sysbody:action:close", label=tr("Chiudi", "Close"), value=tr("Torna alla vista precedente.", "Returns to the previous view."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
         )
     )
 
@@ -256,7 +228,7 @@ def build_system_bodies_view(
 
     return VirtualView(
         view_id="system_bodies",
-        title=f"Corpi Celesti di {display_sys}",
+        title=tr(f"Corpi Celesti di {display_sys}", f"Celestial Bodies in {display_sys}"),
         subtitle=", ".join(summary_parts),
         sections=tuple(sections),
         items=tuple(items),

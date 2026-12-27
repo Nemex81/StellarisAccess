@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import tr
 from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -19,10 +20,11 @@ def build_pause_menu_view(
 ) -> VirtualView:
     """Build a linear NVDA view over the in-game pause menu."""
     win = window if window is not None else snapshot.active_window()
+    sec_pause = tr("Menu di Pausa", "Pause Menu")
     if win is None:
         return VirtualView(
             view_id="pause_menu",
-            title="Menu di Pausa",
+            title=sec_pause,
             subtitle="",
             sections=(),
             items=(),
@@ -48,7 +50,7 @@ def build_pause_menu_view(
                     enabled=w.enabled,
                     checked=None,
                     focused=w.focused,
-                    section="Menu di Pausa",
+                    section=sec_pause,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
                 ),
@@ -57,10 +59,10 @@ def build_pause_menu_view(
 
     candidates.sort(key=lambda pair: pair[0])
     items = tuple(item for _, item in candidates)
-    sections = ("Menu di Pausa",) if items else ()
+    sections = (sec_pause,) if items else ()
     return VirtualView(
         view_id="pause_menu",
-        title="Menu di Pausa",
+        title=sec_pause,
         subtitle="",
         sections=sections,
         items=items,

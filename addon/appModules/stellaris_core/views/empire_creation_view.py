@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -85,6 +86,27 @@ _CATEGORY_LABELS_IT: dict[str, str] = {
     "secondary_species_traits": "Specie Secondaria: Tratti",
 }
 
+_CATEGORY_LABELS_EN: dict[str, str] = {
+    "species_portrait": "Species Appearance",
+    "species_name": "Species Name",
+    "species_name_list": "Species Name List",
+    "species_traits": "Species Traits",
+    "planet_class": "Homeworld",
+    "planet_city_gfx_culture": "City Appearance",
+    "empire_origin": "Origin",
+    "empire_ethics_and_government": "Government and Ethics",
+    "empire_name": "Empire Name",
+    "empire_flag": "Flag",
+    "empire_advisor": "Advisor Voice",
+    "ship_gfx_culture": "Ship Appearance",
+    "species_ruler": "Ruler",
+    "ruler_traits": "Ruler Traits",
+    "secondary_species_portrait": "Secondary Species: Appearance",
+    "secondary_species_name_list": "Secondary Species: Name List",
+    "secondary_species_name": "Secondary Species: Name",
+    "secondary_species_traits": "Secondary Species: Traits",
+}
+
 _EDITBOX_LABELS_IT: dict[str, str] = {
     "species_name": "Nome Specie",
     "species_plural": "Plurale Specie",
@@ -107,6 +129,30 @@ _EDITBOX_LABELS_IT: dict[str, str] = {
     "ship_prefix": "Prefisso Navi",
     "name": "Nome",
     "field": "Valore",
+}
+
+_EDITBOX_LABELS_EN: dict[str, str] = {
+    "species_name": "Species Name",
+    "species_plural": "Species Plural",
+    "species_adjective": "Species Adjective",
+    "bio": "Species Biography",
+    "empire_name": "Empire Name",
+    "empire_adjective": "Empire Adjective",
+    "prefix": "Ship Prefix",
+    "ruler_title": "Ruler Title",
+    "heir_title": "Heir Title",
+    "ruler_title_female_editbox": "Ruler Title (Female)",
+    "heir_title_female_editbox": "Heir Title (Female)",
+    "leader_bio_edit_box": "Ruler Biography",
+    "homeworld_name": "Homeworld Name",
+    "home_planet_name": "Homeworld Name",
+    "star_name": "Home Star Name",
+    "system_name": "Home System Name",
+    "ruler_name": "Ruler Name",
+    "heir_name": "Heir Name",
+    "ship_prefix": "Ship Prefix",
+    "name": "Name",
+    "field": "Value",
 }
 
 _IGNORED_TEXTS: frozenset[str] = frozenset({
@@ -208,34 +254,36 @@ def _button_label(w: RawWidgetNode) -> str:
     if cleaned:
         return cleaned
     wname = w.name.strip().lower()
-    if wname in _CATEGORY_LABELS_IT:
-        return _CATEGORY_LABELS_IT[wname]
+    cats = _CATEGORY_LABELS_EN if is_english() else _CATEGORY_LABELS_IT
+    if wname in cats:
+        return cats[wname]
     if wname == "save":
-        return "Salva"
+        return tr("Salva", "Save")
     if wname == "species_preview_done_button":
-        return "Fatto"
+        return tr("Fatto", "Done")
     if wname == "apply_and_close":
-        return "Applica e Chiudi"
+        return tr("Applica e Chiudi", "Apply and Close")
     if wname == "next":
-        return "Successivo"
+        return tr("Successivo", "Next")
     if wname == "back":
-        return "Indietro"
+        return tr("Indietro", "Back")
     if wname == "cancel":
-        return "Annulla"
+        return tr("Annulla", "Cancel")
     if wname == "randomize_species_name":
-        return "Nome Specie Casuale"
+        return tr("Nome Specie Casuale", "Randomize Species Name")
     if wname == "randomize_empire_name":
-        return "Nome Impero Casuale"
+        return tr("Nome Impero Casuale", "Randomize Empire Name")
     if wname == "generate_adjective":
-        return "Genera Aggettivo"
+        return tr("Genera Aggettivo", "Generate Adjective")
     return w.name.replace("_", " ").strip()
 
 
 def _editbox_label(w: RawWidgetNode) -> str:
     wname = w.name.strip().lower()
-    if wname in _EDITBOX_LABELS_IT:
-        return _EDITBOX_LABELS_IT[wname]
-    return w.name.replace("_", " ").strip() or "Campo di testo"
+    edits = _EDITBOX_LABELS_EN if is_english() else _EDITBOX_LABELS_IT
+    if wname in edits:
+        return edits[wname]
+    return w.name.replace("_", " ").strip() or tr("Campo di testo", "Text field")
 
 
 def build_empire_creation_view(
@@ -247,8 +295,8 @@ def build_empire_creation_view(
     if win is None:
         return VirtualView(
             view_id="empire_creation",
-            title="Creazione Impero",
-            subtitle="Editor non disponibile",
+            title=tr("Creazione Impero", "Custom Empire"),
+            subtitle=tr("Editor non disponibile", "Editor unavailable"),
             sections=(),
             items=(),
             escape_closes=True,
@@ -260,6 +308,11 @@ def build_empire_creation_view(
     items: list[VirtualItem] = []
 
     if is_editor:
+        sec_fields = tr("Campi di Testo", "Text Fields")
+        sec_ed_actions = tr("Azioni Editor", "Editor Actions")
+        sec_opts = tr("Opzioni e Selettori", "Options and Selectors")
+        sec_reqs = tr("Riepilogo e Requisiti", "Summary and Requirements")
+
         editboxes = sorted((w for w in vis if w.kind == WidgetKind.EDITBOX), key=_sort_pos)
         for idx, eb in enumerate(editboxes):
             val = _clean_text(eb.text)
@@ -272,7 +325,7 @@ def build_empire_creation_view(
                     enabled=eb.enabled,
                     checked=None,
                     focused=eb.focused,
-                    section="Campi di Testo",
+                    section=sec_fields,
                     target_point=eb.rect.client_center if eb.rect is not None else None,
                     raw_path=eb.container_path,
                 )
@@ -299,7 +352,7 @@ def build_empire_creation_view(
                             enabled=w.enabled,
                             checked=None,
                             focused=w.focused,
-                            section="Azioni Editor",
+                            section=sec_ed_actions,
                             target_point=w.rect.client_center if w.rect is not None else None,
                             raw_path=w.container_path,
                         )
@@ -314,7 +367,7 @@ def build_empire_creation_view(
                             enabled=w.enabled,
                             checked=w.checked,
                             focused=w.focused,
-                            section="Opzioni e Selettori",
+                            section=sec_opts,
                             target_point=w.rect.client_center if w.rect is not None else None,
                             raw_path=w.container_path,
                         )
@@ -330,7 +383,7 @@ def build_empire_creation_view(
                         enabled=w.enabled,
                         checked=w.checked,
                         focused=w.focused,
-                        section="Opzioni e Selettori",
+                        section=sec_opts,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
                     )
@@ -346,7 +399,7 @@ def build_empire_creation_view(
                         enabled=w.enabled,
                         checked=None,
                         focused=w.focused,
-                        section="Opzioni e Selettori",
+                        section=sec_opts,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
                     )
@@ -370,15 +423,19 @@ def build_empire_creation_view(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Riepilogo e Requisiti",
+                    section=sec_reqs,
                     target_point=t.rect.client_center if t.rect is not None else None,
                     raw_path=t.container_path,
                 )
             )
 
         items.extend(action_items)
-        subtitle = "Editor Singola Sezione"
+        subtitle = tr("Editor Singola Sezione", "Section Editor")
     else:
+        sec_actions = tr("Azioni", "Actions")
+        sec_cats = tr("Categorie Impero", "Empire Categories")
+        sec_valid = tr("Riepilogo e Validazione", "Summary and Validation")
+
         cat_items: list[VirtualItem] = []
         action_items = []
         seen_actions: set[str] = set()
@@ -401,7 +458,7 @@ def build_empire_creation_view(
                         enabled=w.enabled,
                         checked=None,
                         focused=w.focused,
-                        section="Azioni",
+                        section=sec_actions,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
                     )
@@ -416,7 +473,7 @@ def build_empire_creation_view(
                         enabled=w.enabled,
                         checked=w.checked,
                         focused=w.focused,
-                        section="Categorie Impero",
+                        section=sec_cats,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
                     )
@@ -440,14 +497,14 @@ def build_empire_creation_view(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Riepilogo e Validazione",
+                    section=sec_valid,
                     target_point=t.rect.client_center if t.rect is not None else None,
                     raw_path=t.container_path,
                 )
             )
 
         items.extend(action_items)
-        subtitle = "Menu Categorie Impero"
+        subtitle = tr("Menu Categorie Impero", "Empire Categories Menu")
 
     sections: list[str] = []
     for item in items:
@@ -456,7 +513,7 @@ def build_empire_creation_view(
 
     return VirtualView(
         view_id="empire_creation",
-        title="Creazione Impero",
+        title=tr("Creazione Impero", "Custom Empire"),
         subtitle=subtitle,
         sections=tuple(sections),
         items=tuple(items),
@@ -465,21 +522,22 @@ def build_empire_creation_view(
 
 
 def format_empire_creation_summary(view: VirtualView) -> str:
-    """Return a concise linear Italian summary of Custom Empire Creation for Numpad /."""
-    parts = [f"Creazione Impero, {view.subtitle}." if view.subtitle else "Creazione Impero."]
+    """Return a concise linear bilingual summary of Custom Empire Creation for Numpad /."""
+    title = tr("Creazione Impero", "Custom Empire")
+    parts = [f"{title}, {view.subtitle}." if view.subtitle else f"{title}."]
     edit_vals = [
-        f"{i.label}: {i.value}" if i.value else f"{i.label}: vuoto"
+        f"{i.label}: {i.value}" if i.value else tr(f"{i.label}: vuoto", f"{i.label}: empty")
         for i in view.items
         if i.kind == VirtualItemKind.EDITBOX
     ]
     if edit_vals:
-        parts.append("Campi: " + "; ".join(edit_vals[:4]) + ".")
+        parts.append(tr("Campi: ", "Fields: ") + "; ".join(edit_vals[:4]) + ".")
     summary_texts = [
         i.label
         for i in view.items
-        if i.kind == VirtualItemKind.TEXT and i.section in ("Riepilogo e Validazione", "Riepilogo e Requisiti")
+        if i.kind == VirtualItemKind.TEXT and i.item_id.startswith(("ec:summary:", "ec:txt:"))
     ]
     if summary_texts:
-        parts.append("Riepilogo: " + "; ".join(summary_texts[:5]) + ".")
-    parts.append(f"{len(view.items)} controlli navigabili.")
+        parts.append(tr("Riepilogo: ", "Summary: ") + "; ".join(summary_texts[:5]) + ".")
+    parts.append(tr(f"{len(view.items)} controlli navigabili.", f"{len(view.items)} navigable controls."))
     return " ".join(parts)

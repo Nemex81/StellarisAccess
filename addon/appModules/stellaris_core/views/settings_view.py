@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from ..widget_labels import resolve_widget_label
 from .generic_view_builder import build_structured_items, clip_kwargs
@@ -21,6 +22,11 @@ _SPINNER_TAB_LABELS = {
     "settings_video": "Grafica",
     "settings_gameplay": "Gioco",
     "settings_accessibility": "Accessibilità",
+}
+_SPINNER_TAB_LABELS_EN = {
+    "settings_video": "Graphics",
+    "settings_gameplay": "Gameplay",
+    "settings_accessibility": "Accessibility",
 }
 
 # Known mismatches between *_label, *_value, and *_spinner stems in settings_view.gui.
@@ -88,6 +94,8 @@ def _build_option_tab_items(
 
     items: list[VirtualItem] = []
     label_map = dict(labels)
+    sec_options = tr("Opzioni", "Options")
+    lbl_opt_fb = tr("Opzione", "Option")
 
     for stem, label_node in labels:
         # 1. Sliders across all option tabs (settings_audio, settings_video, settings_gameplay)
@@ -103,13 +111,13 @@ def _build_option_tab_items(
             items.append(
                 VirtualItem(
                     item_id=f"{sub_name}:{stem}",
-                    label=label_node.text or "Opzione",
+                    label=label_node.text or lbl_opt_fb,
                     value=sb.text if sb is not None else "",
                     kind=VirtualItemKind.SLIDER,
                     enabled=(prev_en or next_en or (bool(sb.enabled) if sb is not None else True)),
                     checked=None,
                     focused=bool(sb.focused) if sb is not None else False,
-                    section="Opzioni",
+                    section=sec_options,
                     target_point=(next_pt or sb_pt),
                     prev_point=prev_pt,
                     next_point=next_pt,
@@ -134,13 +142,13 @@ def _build_option_tab_items(
             items.append(
                 VirtualItem(
                     item_id=f"{sub_name}:{stem}",
-                    label=label_node.text or "Opzione",
+                    label=label_node.text or lbl_opt_fb,
                     value=val_node.text if val_node is not None else "",
                     kind=VirtualItemKind.SPIN_OPTION,
                     enabled=(prev_en or next_en),
                     checked=None,
                     focused=False,
-                    section="Opzioni",
+                    section=sec_options,
                     target_point=(
                         next_btn.rect.client_center
                         if (next_btn is not None and next_btn.rect is not None)
@@ -171,13 +179,13 @@ def _build_option_tab_items(
         items.append(
             VirtualItem(
                 item_id=f"{sub_name}:{stem}",
-                label=label_node.text or "Opzione",
+                label=label_node.text or lbl_opt_fb,
                 value=val_node.text if val_node is not None else "",
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Opzioni",
+                section=sec_options,
                 target_point=(
                     label_node.rect.client_center if label_node.rect is not None else None
                 ),
@@ -205,7 +213,7 @@ def _build_option_tab_items(
                 enabled=bool(w.enabled and not w.covered),
                 checked=w.checked,
                 focused=bool(w.focused),
-                section="Opzioni",
+                section=sec_options,
                 target_point=w.rect.client_center if w.rect is not None else None,
                 raw_path=w.container_path,
                 **clip_kwargs(w),
@@ -218,13 +226,13 @@ def _build_option_tab_items(
         items.append(
             VirtualItem(
                 item_id=f"{sub_name}:{edit.name.lower()}",
-                label=(lbl.text if lbl is not None and lbl.text else "Campo di testo"),
+                label=(lbl.text if lbl is not None and lbl.text else tr("Campo di testo", "Text field")),
                 value=edit.text,
                 kind=VirtualItemKind.EDITBOX,
                 enabled=bool(edit.enabled and not edit.covered),
                 checked=None,
                 focused=bool(edit.focused),
-                section="Opzioni",
+                section=sec_options,
                 target_point=edit.rect.client_center if edit.rect is not None else None,
                 raw_path=edit.container_path,
             )
@@ -236,11 +244,13 @@ def _build_option_tab_items(
 def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]:
     items: list[VirtualItem] = []
     by_name = {w.name.lower(): w for w in widgets}
+    sec_options = tr("Opzioni", "Options")
+    sec_msg_types = tr("Tipi di Messaggio e Avviso", "Message and Alert Types")
 
     msg_fb = {
-        "messages_sub_tab": "Messaggi",
-        "alerts_sub_tab": "Avvisi",
-        "reset_message_settings_button": "Ripristina impostazioni messaggi",
+        "messages_sub_tab": tr("Messaggi", "Messages"),
+        "alerts_sub_tab": tr("Avvisi", "Alerts"),
+        "reset_message_settings_button": tr("Ripristina impostazioni messaggi", "Reset message settings"),
     }
     for key in ("messages_sub_tab", "alerts_sub_tab", "reset_message_settings_button"):
         w = by_name.get(key)
@@ -248,13 +258,13 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
             items.append(
                 VirtualItem(
                     item_id=f"settings_messages:{key}",
-                    label=w.text or msg_fb.get(key, "Opzione"),
+                    label=w.text or msg_fb.get(key, tr("Opzione", "Option")),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(w.enabled and not w.covered),
                     checked=None,
                     focused=bool(w.focused),
-                    section="Opzioni",
+                    section=sec_options,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
                 )
@@ -266,13 +276,13 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
         items.append(
             VirtualItem(
                 item_id="settings_messages:auto_unpause_value",
-                label=(chk_lbl.text if chk_lbl is not None and chk_lbl.text else "Riprendi automaticamente"),
+                label=(chk_lbl.text if chk_lbl is not None and chk_lbl.text else tr("Riprendi automaticamente", "Auto-unpause")),
                 value="",
                 kind=VirtualItemKind.CHECKBOX,
                 enabled=bool(chk.enabled and not chk.covered),
                 checked=chk.checked,
                 focused=bool(chk.focused),
-                section="Opzioni",
+                section=sec_options,
                 target_point=chk.rect.client_center if chk.rect is not None else None,
                 raw_path=chk.container_path,
             )
@@ -283,25 +293,25 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
         items.append(
             VirtualItem(
                 item_id="settings_messages:search_box",
-                label="Cerca",
+                label=tr("Cerca", "Search"),
                 value=edit.text,
                 kind=VirtualItemKind.EDITBOX,
                 enabled=bool(edit.enabled and not edit.covered),
                 checked=None,
                 focused=bool(edit.focused),
-                section="Opzioni",
+                section=sec_options,
                 target_point=edit.rect.client_center if edit.rect is not None else None,
                 raw_path=edit.container_path,
             )
         )
 
     filter_fb = {
-        "filter_all_button": "Tutti",
-        "filter_popup_button": "Avvisi a finestra",
-        "filter_toast_button": "Avvisi rapidi",
-        "filter_notification_button": "Notifiche",
-        "filter_pause_button": "Con pausa",
-        "filter_hidden_button": "Nascosti",
+        "filter_all_button": tr("Tutti", "All"),
+        "filter_popup_button": tr("Avvisi a finestra", "Popups"),
+        "filter_toast_button": tr("Avvisi rapidi", "Toasts"),
+        "filter_notification_button": tr("Notifiche", "Notifications"),
+        "filter_pause_button": tr("Con pausa", "Pausing"),
+        "filter_hidden_button": tr("Nascosti", "Hidden"),
     }
     for w in widgets:
         low = w.name.lower()
@@ -309,13 +319,13 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
             items.append(
                 VirtualItem(
                     item_id=f"settings_messages:{low}",
-                    label=w.text or filter_fb.get(low, "Filtro"),
+                    label=w.text or filter_fb.get(low, tr("Filtro", "Filter")),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(w.enabled and not w.covered),
                     checked=None,
                     focused=bool(w.focused),
-                    section="Opzioni",
+                    section=sec_options,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
                 )
@@ -331,10 +341,10 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
             build_structured_items(
                 msg_rows,
                 prefix="settings_messages:row",
-                section_edit="Tipi di Messaggio e Avviso",
-                section_ctrl="Tipi di Messaggio e Avviso",
-                section_rows="Tipi di Messaggio e Avviso",
-                section_text="Tipi di Messaggio e Avviso",
+                section_edit=sec_msg_types,
+                section_ctrl=sec_msg_types,
+                section_rows=sec_msg_types,
+                section_text=sec_msg_types,
                 assign_generic_close=False,
                 max_items=200,
             )
@@ -351,7 +361,7 @@ def build_settings_view(
     if win is None:
         return VirtualView(
             view_id="settings_view",
-            title="Impostazioni",
+            title=tr("Impostazioni", "Settings"),
             subtitle="",
             sections=(),
             items=(),
@@ -363,14 +373,17 @@ def build_settings_view(
 
     items: list[VirtualItem] = []
 
+    sec_tabs = tr("Schede", "Tabs")
+    sec_actions = tr("Azioni", "Actions")
+
     # 1. Tabs section (stable container button names, language-independent)
     tab_nodes: list[tuple[int, VirtualItem]] = []
     tab_fb = {
-        "video_button": "Grafica",
+        "video_button": tr("Grafica", "Graphics"),
         "audio_button": "Audio",
-        "gameplay_button": "Gioco",
-        "message_tab_button": "Messaggi e Avvisi",
-        "accessibility_button": "Accessibilità",
+        "gameplay_button": tr("Gioco", "Gameplay"),
+        "message_tab_button": tr("Messaggi e Avvisi", "Messages and Alerts"),
+        "accessibility_button": tr("Accessibilità", "Accessibility"),
     }
     for idx, tab_name in enumerate(_TAB_ORDER):
         w = by_name.get(tab_name)
@@ -383,13 +396,13 @@ def build_settings_view(
                 sort_x,
                 VirtualItem(
                     item_id=f"tab:{tab_name}",
-                    label=w.text or tab_fb.get(tab_name, "Scheda"),
+                    label=w.text or tab_fb.get(tab_name, tr("Scheda", "Tab")),
                     value="",
                     kind=VirtualItemKind.TAB,
                     enabled=bool(w.enabled and not w.covered),
                     checked=None,
                     focused=bool(w.focused),
-                    section="Schede",
+                    section=sec_tabs,
                     target_point=center,
                     raw_path=w.container_path,
                 ),
@@ -424,17 +437,18 @@ def build_settings_view(
                 enabled=bool(w.enabled and not w.covered),
                 checked=None,
                 focused=bool(w.focused),
-                section="Azioni",
+                section=sec_actions,
                 target_point=w.rect.client_center if w.rect is not None else None,
                 raw_path=w.container_path,
             )
         )
 
-    subtitle = _SPINNER_TAB_LABELS.get(active_sub, "")
+    tab_labels = _SPINNER_TAB_LABELS_EN if is_english() else _SPINNER_TAB_LABELS
+    subtitle = tab_labels.get(active_sub, "")
     if active_sub == "settings_audio":
         subtitle = "Audio"
     elif active_sub == "settings_messages":
-        subtitle = "Messaggi e Avvisi"
+        subtitle = tr("Messaggi e Avvisi", "Messages and Alerts")
 
     ordered_sections: list[str] = []
     for item in items:
@@ -442,7 +456,7 @@ def build_settings_view(
             ordered_sections.append(item.section)
 
     title_node = by_name.get("load_label")
-    title = title_node.text if (title_node is not None and title_node.text) else "Impostazioni"
+    title = title_node.text if (title_node is not None and title_node.text) else tr("Impostazioni", "Settings")
     return VirtualView(
         view_id="settings_view",
         title=title,

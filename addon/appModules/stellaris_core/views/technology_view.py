@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -67,7 +68,7 @@ def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
             continue
         parts = [tname]
         if cost_node is not None and _clean(cost_node.text):
-            parts.append(f"costo {_clean(cost_node.text)}")
+            parts.append(tr(f"costo {_clean(cost_node.text)}", f"cost {_clean(cost_node.text)}"))
         if unlocks:
             parts.append("; ".join(unlocks))
         pt = (
@@ -88,7 +89,7 @@ def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
                 enabled=bool(pt is not None and (btn_node.enabled if btn_node is not None else True)),
                 checked=None,
                 focused=bool(btn_node.focused if btn_node is not None else False),
-                section="Tecnologie Disponibili",
+                section=tr("Tecnologie Disponibili", "Available Technologies"),
                 target_point=pt,
                 raw_path=(btn_node or name_node).container_path if (btn_node or name_node) else "",
             )
@@ -108,13 +109,13 @@ def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
         items.append(
             VirtualItem(
                 item_id="tech:select:close",
-                label="Chiudi scelta tecnologia",
+                label=tr("Chiudi scelta tecnologia", "Close technology selection"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled),
                 checked=None,
                 focused=bool(close_btn.focused),
-                section="Azioni",
+                section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
             )
@@ -124,10 +125,12 @@ def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
     for item in items:
         if item.section not in sections:
             sections.append(item.section)
-    sub = f"{header}, {sum(1 for i in items if i.section == 'Tecnologie Disponibili')} opzioni" if header else f"{sum(1 for i in items if i.section == 'Tecnologie Disponibili')} opzioni"
+    opt_count = sum(1 for i in items if i.item_id.startswith("tech:pick:"))
+    opt_txt = tr(f"{opt_count} opzioni", f"{opt_count} options")
+    sub = f"{header}, {opt_txt}" if header else opt_txt
     return VirtualView(
         view_id="technology_view",
-        title="Scegli Tecnologia",
+        title=tr("Scegli Tecnologia", "Choose Technology"),
         subtitle=sub,
         sections=tuple(sections),
         items=tuple(items),
@@ -145,10 +148,28 @@ _RES_TAB_LABELS_IT: dict[str, str] = {
     "tab_all": "Tutte",
     "tab_all_active": "Tutte",
 }
+_RES_TAB_LABELS_EN: dict[str, str] = {
+    "tab_physics": "Physics",
+    "tab_physics_active": "Physics",
+    "tab_society": "Society",
+    "tab_society_active": "Society",
+    "tab_engineering": "Engineering",
+    "tab_engineering_active": "Engineering",
+    "tab_all": "All",
+    "tab_all_active": "All",
+}
+
+
+def _get_res_tab_label(low: str) -> str:
+    table = _RES_TAB_LABELS_EN if is_english() else _RES_TAB_LABELS_IT
+    return table.get(low, tr("Scheda", "Tab"))
 
 
 def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
     items: list[VirtualItem] = []
+    sec_tabs = tr("Schede", "Tabs")
+    sec_done = tr("Tecnologie Ricercate", "Researched Technologies")
+    sec_actions = tr("Azioni", "Actions")
     for w in vis:
         if w.kind == WidgetKind.BUTTON and "/researched_window/" in w.container_path.lower():
             low = w.name.lower()
@@ -156,13 +177,13 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
                 items.append(
                     VirtualItem(
                         item_id=f"tech:res_tab:{low}",
-                        label=_clean(w.text) or _RES_TAB_LABELS_IT.get(low, "Scheda"),
+                        label=_clean(w.text) or _get_res_tab_label(low),
                         value="",
                         kind=VirtualItemKind.TAB,
                         enabled=bool(w.enabled),
                         checked=None,
                         focused=bool(w.focused or low.endswith("_active")),
-                        section="Schede",
+                        section=sec_tabs,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
                     )
@@ -183,12 +204,12 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
                 VirtualItem(
                     item_id=f"tech:done:{_slug(nm)}",
                     label=nm,
-                    value=(f"costo {cost}" if cost else ""),
+                    value=(tr(f"costo {cost}", f"cost {cost}") if cost else ""),
                     kind=VirtualItemKind.TEXT,
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Tecnologie Ricercate",
+                    section=sec_done,
                     target_point=tp_node.rect.client_center if (tp_node is not None and tp_node.rect is not None) else None,
                     raw_path=tp_node.container_path if tp_node is not None else "",
                     clipped=bool(tp_node.clipped) if tp_node is not None else False,
@@ -204,13 +225,13 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
         items.append(
             VirtualItem(
                 item_id="tech:researched:close",
-                label="Chiudi tecnologie ricercate",
+                label=tr("Chiudi tecnologie ricercate", "Close researched technologies"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled),
                 checked=None,
                 focused=bool(close_btn.focused),
-                section="Azioni",
+                section=sec_actions,
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
             )
@@ -219,10 +240,11 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
     for item in items:
         if item.section not in sections:
             sections.append(item.section)
+    done_count = sum(1 for i in items if i.item_id.startswith("tech:done:"))
     return VirtualView(
         view_id="technology_view",
-        title="Tecnologie Ricercate",
-        subtitle=f"{sum(1 for i in items if i.section == 'Tecnologie Ricercate')} voci",
+        title=sec_done,
+        subtitle=tr(f"{done_count} voci", f"{done_count} entries"),
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
@@ -236,7 +258,7 @@ def build_technology_view(
     """Build virtualized view for Technology overview, selection popup, or researched list."""
     win = window if window is not None else snapshot.active_window()
     if win is None:
-        return VirtualView("technology_view", "Ricerca Scientifica", "", (), (), escape_closes=True)
+        return VirtualView("technology_view", tr("Ricerca Scientifica", "Scientific Research"), "", (), (), escape_closes=True)
 
     vis = [w for w in win.widgets if w.visible and not w.covered]
     if any("/select_window/" in w.container_path.lower() for w in vis):
@@ -253,7 +275,7 @@ def build_technology_view(
 
     for aidx in sorted(areas):
         anodes = areas[aidx]
-        area_name = next((_clean(w.text) for w in anodes if w.kind == WidgetKind.TEXT and w.name.lower() == "area_name" and _clean(w.text)), f"Ramo {aidx + 1}")
+        area_name = next((_clean(w.text) for w in anodes if w.kind == WidgetKind.TEXT and w.name.lower() == "area_name" and _clean(w.text)), tr(f"Ramo {aidx + 1}", f"Branch {aidx + 1}"))
         mod_val = next((_clean(w.text) for w in anodes if w.kind == WidgetKind.TEXT and w.name.lower() == "modifier_value" and _clean(w.text)), "")
         area_slug = _slug(area_name)
         items.append(
@@ -297,7 +319,7 @@ def build_technology_view(
                 items.append(
                     VirtualItem(
                         item_id=f"tech:unlocks:{area_slug}",
-                        label="Effetti",
+                        label=tr("Effetti", "Effects"),
                         value="; ".join(unlocks),
                         kind=VirtualItemKind.TEXT,
                         enabled=True,
@@ -312,7 +334,7 @@ def build_technology_view(
                 items.append(
                     VirtualItem(
                         item_id=f"tech:change:{area_slug}",
-                        label=f"Cambia ricerca {area_name}",
+                        label=tr(f"Cambia ricerca {area_name}", f"Change research {area_name}"),
                         value="",
                         kind=VirtualItemKind.BUTTON,
                         enabled=bool(change_btn.enabled),
@@ -327,7 +349,7 @@ def build_technology_view(
             items.append(
                 VirtualItem(
                     item_id=f"tech:choose:{area_slug}",
-                    label=f"Seleziona ricerca {area_name}",
+                    label=tr(f"Seleziona ricerca {area_name}", f"Select research {area_name}"),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(choose_btn.enabled),
@@ -344,7 +366,7 @@ def build_technology_view(
             items.append(
                 VirtualItem(
                     item_id=f"tech:auto:{area_slug}",
-                    label=f"Ricerca automatica {area_name}",
+                    label=tr(f"Ricerca automatica {area_name}", f"Auto-research {area_name}"),
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(auto_btn.enabled),
@@ -356,10 +378,11 @@ def build_technology_view(
                 )
             )
 
+    sec_actions = tr("Azioni Tecnologia", "Technology Actions")
     for btn_name, label in (
-        ("researched", "Tecnologie Ricercate"),
-        ("policies", "Politiche di Ricerca"),
-        ("close", "Chiudi Tecnologia"),
+        ("researched", tr("Tecnologie Ricercate", "Researched Technologies")),
+        ("policies", tr("Politiche di Ricerca", "Research Policies")),
+        ("close", tr("Chiudi Tecnologia", "Close Technology")),
     ):
         btn = next(
             (
@@ -381,7 +404,7 @@ def build_technology_view(
                     enabled=bool(btn.enabled),
                     checked=None,
                     focused=bool(btn.focused),
-                    section="Azioni Tecnologia",
+                    section=sec_actions,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
                 )
@@ -392,10 +415,10 @@ def build_technology_view(
         if item.section not in sections:
             sections.append(item.section)
     leader = next((_clean(w.text) for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "name_without_title_text" and _clean(w.text)), "")
-    sub = f"Capo ricerca: {leader}" if leader else f"{len(areas)} rami"
+    sub = tr(f"Capo ricerca: {leader}", f"Head of research: {leader}") if leader else tr(f"{len(areas)} rami", f"{len(areas)} branches")
     return VirtualView(
         view_id="technology_view",
-        title="Ricerca Scientifica",
+        title=tr("Ricerca Scientifica", "Scientific Research"),
         subtitle=sub,
         sections=tuple(sections),
         items=tuple(items),
@@ -404,16 +427,22 @@ def build_technology_view(
 
 
 def format_technology_summary(view: VirtualView) -> str:
-    """Format concise Italian readout of the 3 research areas."""
-    if view.title in ("Scegli Tecnologia", "Tecnologie Ricercate"):
+    """Format concise bilingual readout of the 3 research areas."""
+    if view.title in (
+        "Scegli Tecnologia",
+        "Choose Technology",
+        "Tecnologie Ricercate",
+        "Researched Technologies",
+    ):
         return f"{view.title}, {view.subtitle}."
     parts: list[str] = []
     for sec in view.sections:
-        if sec == "Azioni Tecnologia":
+        if sec in ("Azioni Tecnologia", "Technology Actions"):
             continue
         active = next((i for i in view.items if i.section == sec and i.item_id.startswith("tech:active:")), None)
         if active is not None:
             parts.append(f"{sec}: {active.label}, {active.value}" if active.value else f"{sec}: {active.label}")
         else:
-            parts.append(f"{sec}: nessuna ricerca attiva")
-    return "Ricerca Scientifica: " + "; ".join(parts) + "." if parts else "Stato ricerca non disponibile."
+            parts.append(tr(f"{sec}: nessuna ricerca attiva", f"{sec}: no active research"))
+    head = tr("Ricerca Scientifica: ", "Scientific Research: ")
+    return head + "; ".join(parts) + "." if parts else tr("Stato ricerca non disponibile.", "Research status unavailable.")

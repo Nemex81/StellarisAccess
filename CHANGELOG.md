@@ -3,6 +3,27 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.7.0] — 2026-12-27 (Finestra Impostazioni Interna e Output Bilingue IT/EN)
+
+### Aggiunto
+- **Finestra Impostazioni interna (`Alt+Shift+S` / `NVDA+Alt+Shift+S`)**:
+  - Nuovo modello AST-pure `settings_model.py` con 10 opzioni validate (`language`: `auto`/`it`/`en`, `feed_verbosity`, `announce_position`, `earcons_enabled`, `earcon_volume`, `braille_enabled`, `log_level`, `auto_park_cursor`, `tooltip_wait_ms`, `poll_interval_ms`) e 2 azioni (`Apri cartella log`, `Ripristina predefiniti`).
+  - Persistenza nativa tramite `config.conf["stellarisAccess"]` in `nvda_settings.py`, con gestione del cambio profilo NVDA (`config.post_configProfileSwitch` con strong reference) e sincronizzazione bidirezionale con `Alt+Shift+F` e `Alt+Shift+L`.
+  - Dialogo modale `wx.Dialog` (`settings_dialog.py`) con import `wx`/`gui.guiHelper` strettamente lazy, nessuna registrazione di `GlobalPlugin` e zero conflitti con `NVDA+Alt+S` (Cycle Sound Split Mode in NVDA `2026.3.3`).
+- **Engine bilingue IT/EN completo per l'output dell'addon**:
+  - Nuovo motore AST-pure `i18n.py` e cataloghi modulari `locales/common_{it,en}.py`, `locales/views_{it,en}.py`, `locales/help_{it,en}.py`.
+  - Copertura IT/EN su viste virtualizzate, titoli finestra, `reason_labels.py`, `announcement_feed.py`, `text_cleaner.py`, `widget_labels.py`, `oldgui_reader.py`, `dlc_compat.py`, `interaction_flow.py`, `hud_readout_flow.py`, `overlay_flow.py`, `atlas_flow.py`, `galaxy_atlas.py`, `quick_navigator_dialog.py` e `help_catalog.py`.
+  - Gettext NVDA nativo: `addon/manifest.ini` in inglese, `addon/locale/it/manifest.ini`, `addon/locale/it/LC_MESSAGES/nvda.po`, compilatore pure-Python `tools/compile_po.py` e compilazione automatica `.po` -> `.mo` negli script di build e deploy.
+
+### Modificato
+- `localisation_loader.py`: rimossi la priorita' hardcoded della mod italiana `2611194666` e il fallback assoluto `DEFAULT_ITALIAN_MOD_DIR`; ora rispetta esclusivamente `dlc_load.json` (`enabled_mods`) e la lingua attiva di `settings.txt`.
+- `nvda_speech.py`, `runtime_logger.py`, `action_executor.py`, `views/models.py` e `controller.py`: collegati alle impostazioni dinamiche (volume earcon `5-40` scalato fino al tetto di sicurezza `40`, guardia Braille, `use_config_file=False` per evitare override, `auto_park_cursor` su tutti i 3 siti automatici, `tooltip_wait_ms`, `include_position`).
+
+### Note
+- Le stringhe di gioco restano interamente gestite da Stellaris e dalle mod abilitate nel launcher.
+- Nessuna modifica al comportamento `PROCESS_VM_READ` read-only o al checksum.
+- Verificato con `181/181` test automatici verdi (`unittest`), audit avversariale indipendente `CONVALIDATO`, `stellaris.py` = `245` righe (`<= 250`), `controller.py` = `1415` righe (`< 1500`).
+
 ## [1.6.0] — 2026-12-27 (Copertura Totale Finestre, Widget Clausewitz e Localizzazione Italiana)
 
 ### Aggiunto
