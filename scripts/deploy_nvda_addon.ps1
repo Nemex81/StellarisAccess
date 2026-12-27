@@ -25,6 +25,15 @@ foreach ($f in $PyFiles) {
 }
 Write-Host "   OK: $($PyFiles.Count) file .py compilabili senza errori."
 
+$PoCompiler = Join-Path $ProjectRoot "tools\compile_po.py"
+if (Test-Path -LiteralPath $PoCompiler) {
+    Write-Host "1b. Compilazione cataloghi gettext (.po -> .mo)..."
+    & python -B $PoCompiler
+    if ($LASTEXITCODE -ne 0) {
+        throw "Errore compilazione cataloghi gettext con $PoCompiler"
+    }
+}
+
 if (Test-Path -LiteralPath $TargetAddonDir) {
     $Stamp = Get-Date -Format "yyyyMMdd_HHmmss"
     $BackupDest = Join-Path $BackupRoot "stellaris_backup_$Stamp"
@@ -65,6 +74,11 @@ $SourceFiles = Get-ChildItem -LiteralPath $SourceAddonDir -Recurse -File -Force 
 $TargetDocDir = Join-Path $TargetAddonDir "doc"
 if (Test-Path -LiteralPath $TargetDocDir) {
     Remove-Item -LiteralPath $TargetDocDir -Recurse -Force
+}
+
+$TargetLocaleDir = Join-Path $TargetAddonDir "locale"
+if (Test-Path -LiteralPath $TargetLocaleDir) {
+    Remove-Item -LiteralPath $TargetLocaleDir -Recurse -Force
 }
 
 foreach ($srcFile in $SourceFiles) {

@@ -15,6 +15,7 @@ from .galaxy_atlas import (
     format_diplomacy_war_status,
     format_fleet_combat_status,
 )
+from .i18n import tr
 from .models import ProbeSnapshot, ProviderStatus
 from .overlay_flow import is_in_game_snapshot
 from .reason_labels import translate_reason_it, translate_status_it
@@ -67,8 +68,8 @@ def check_proactive_combat_alerts(ctrl: AccessibilityController) -> None:
     ctrl._active_combat_fleet_ids = now_ids
     if new_combats:
         f = new_combats[0]
-        loc = f" nel sistema {f.system_name}" if f.system_name else ""
-        msg = f"Allarme combattimento: {f.name} in battaglia{loc}."
+        loc = tr(f" nel sistema {f.system_name}", f" in system {f.system_name}") if f.system_name else ""
+        msg = tr(f"Allarme combattimento: {f.name} in battaglia{loc}.", f"Combat alert: {f.name} engaged in battle{loc}.")
         ctrl._telemetry.record_event("combat_alert", msg)
         ctrl._feed_history.record("combat", msg, ctrl._clock())
         if ctrl._feed_verbosity.allows("combat"):
@@ -91,7 +92,7 @@ def read_combat_status(ctrl: AccessibilityController) -> None:
     fleet_fn = getattr(ctrl._galaxy_provider, "read_player_fleets_status", None)
     if fleet_fn is None:
         ctrl._speech.say(
-            "Monitor combattimenti non disponibile in questa sessione.",
+            tr("Monitor combattimenti non disponibile in questa sessione.", "Combat monitor unavailable in this session."),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -123,7 +124,7 @@ def read_diplomacy_war_status(ctrl: AccessibilityController) -> None:
     dip_fn = getattr(ctrl._galaxy_provider, "read_diplomacy_status", None)
     if dip_fn is None:
         ctrl._speech.say(
-            "Stato diplomazia e guerre non disponibile in questa sessione.",
+            tr("Stato diplomazia e guerre non disponibile in questa sessione.", "Diplomacy and war status unavailable in this session."),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -154,7 +155,7 @@ def read_fleet_orders(ctrl: AccessibilityController) -> None:
     fv = find_fleet_view(snap)
     if fv is None:
         ctrl._speech.say(
-            "Nessuna flotta o nave selezionata.",
+            tr("Nessuna flotta o nave selezionata.", "No fleet or ship selected."),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -176,7 +177,7 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
         return
     if not is_in_game_snapshot(snap):
         ctrl._speech.say(
-            "Gli ordini su mappa sono disponibili solo in partita.",
+            tr("Gli ordini su mappa sono disponibili solo in partita.", "Map orders are available only in game."),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -184,7 +185,10 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
     if find_fleet_view(snap) is None:
         ctrl._speech.beep(260.0, 40, volume=26)
         ctrl._speech.say(
-            "Nessuna flotta o nave selezionata. Selezionane prima una dall'Outliner con Alt O per dare ordini.",
+            tr(
+                "Nessuna flotta o nave selezionata. Selezionane prima una dall'Outliner con Alt O per dare ordini.",
+                "No fleet or ship selected. Select one from the Outliner with Alt O first to issue orders.",
+            ),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -194,7 +198,7 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
         cur_item = ctrl._nav.current_item()
         if cur_item is not None and cur_item.item_id.startswith("sysbody:body:") and cur_item.enabled and cur_item.target_point is not None:
             if rc_fn is None:
-                ctrl._speech.say("Clic destro non supportato da questo esecutore.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                ctrl._speech.say(tr("Clic destro non supportato da questo esecutore.", "Right-click is not supported by this executor."), priority=SpeechPriority.USER_ACTION, interrupt=True)
                 return
             pt = cur_item.target_point
             lbl = cur_item.label
@@ -202,7 +206,8 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
             ok, reason = rc_fn(pt.x, pt.y)
             ctrl._telemetry.record_command("sysbody_order", item_id=cur_item.item_id, item_label=lbl, detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}")
             if not ok:
-                ctrl._speech.say(f"Ordine su {lbl} non inviato: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+                ctrl._speech.say(tr(f"Ordine su {lbl} non inviato: {err_txt}.", f"Order on {lbl} not sent: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
                 return
             ctrl._speech.beep(660.0, 20, volume=24)
             if reason == "dispatched_async":
@@ -216,7 +221,7 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
                 if fv is not None:
                     ctrl._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION, interrupt=True)
                     return
-                ctrl._speech.say(f"Menu ordini su {lbl}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                ctrl._speech.say(tr(f"Menu ordini su {lbl}.", f"Orders menu on {lbl}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
     vp_w = int(snap.viewport.viewport_width)
     vp_h = int(snap.viewport.viewport_height)
@@ -225,7 +230,7 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
         return
     if rc_fn is None:
         ctrl._speech.say(
-            "Clic destro non supportato da questo esecutore.",
+            tr("Clic destro non supportato da questo esecutore.", "Right-click is not supported by this executor."),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -238,8 +243,9 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
         detail=f"pt=({cx},{cy}) ok={ok} reason={reason}",
     )
     if not ok:
+        err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
         ctrl._speech.say(
-            f"Ordine non inviato: {translate_reason_it(reason) or 'operazione non riuscita'}.",
+            tr(f"Ordine non inviato: {err_txt}.", f"Order not sent: {err_txt}."),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -257,33 +263,42 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
 
 
 def get_status_text(ctrl: AccessibilityController) -> str:
-    """Return a concise Italian diagnostic summary for NVDA+Shift+S."""
-    state = "attivo" if ctrl._enabled else "sospeso"
-    log_lbl = "debug" if ctrl._telemetry.is_debug() else ("leggero" if ctrl._telemetry.logger is not None else "disattivo")
+    """Return a concise bilingual (IT/EN) diagnostic summary for NVDA+Shift+S."""
+    state = tr("attivo", "enabled") if ctrl._enabled else tr("sospeso", "suspended")
+    log_lbl = (
+        "debug"
+        if ctrl._telemetry.is_debug()
+        else (tr("leggero", "light") if ctrl._telemetry.logger is not None else tr("disattivo", "disabled"))
+    )
     snap = ctrl._last_snapshot
     if snap is None:
-        return f"StellarisAccess {ADDON_VERSION}, {state}, log {log_lbl}. Nessuna lettura ancora eseguita."
+        return tr(
+            f"StellarisAccess {ADDON_VERSION}, {state}, log {log_lbl}. Nessuna lettura ancora eseguita.",
+            f"StellarisAccess {ADDON_VERSION}, {state}, log {log_lbl}. No snapshot read yet.",
+        )
     st_it = translate_status_it(snap.status)
     rs_it = translate_reason_it(snap.reason)
     status_txt = f"{st_it} ({rs_it})" if rs_it else st_it
     view = ctrl._nav.current_view
     if view is not None:
-        return (
+        return tr(
             f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}, "
-            f"annunci {ctrl._feed_verbosity.label_it}. "
-            f"Lettore: {status_txt}. Finestra: {view.title}, {len(view.items)} voci."
+            f"annunci {ctrl._feed_verbosity.label}. Lettore: {status_txt}. Finestra: {view.title}, {len(view.items)} voci.",
+            f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}, "
+            f"announcements {ctrl._feed_verbosity.label}. Reader: {status_txt}. Window: {view.title}, {len(view.items)} items.",
         )
-    return (
+    return tr(
         f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}, "
-        f"annunci {ctrl._feed_verbosity.label_it}. "
-        f"Lettore: {status_txt}. Nessuna vista attiva."
+        f"annunci {ctrl._feed_verbosity.label}. Lettore: {status_txt}. Nessuna vista attiva.",
+        f"StellarisAccess {ADDON_VERSION}, {state}, PID {snap.process_id}, log {log_lbl}, "
+        f"announcements {ctrl._feed_verbosity.label}. Reader: {status_txt}. No active view.",
     )
 
 
 def read_summary(ctrl: AccessibilityController) -> None:
     view = ctrl._nav.current_view
     if view is None:
-        ctrl._speech.say("Nessuna finestra attiva.", priority=SpeechPriority.USER_ACTION)
+        ctrl._speech.say(tr("Nessuna finestra attiva.", "No active window."), priority=SpeechPriority.USER_ACTION)
         return
     if view.view_id.startswith("atlas:") and ctrl._atlas_snapshot is not None:
         ctrl._speech.say(
@@ -381,7 +396,10 @@ def save_diagnostic_snapshot(ctrl: AccessibilityController, output_dir: Path) ->
         handle.write("\n")
     ctrl._telemetry.record_command("save_diagnostic_snapshot", detail=out_path.name)
     ctrl._speech.say(
-        f"Segnalazione diagnostica salvata in {out_path.name}.",
+        tr(
+            f"Segnalazione diagnostica salvata in {out_path.name}.",
+            f"Diagnostic snapshot saved to {out_path.name}.",
+        ),
         priority=SpeechPriority.USER_ACTION,
     )
     return out_path

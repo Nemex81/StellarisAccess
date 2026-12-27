@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .generic_view_builder import build_structured_items
 from .models import VirtualItem, VirtualItemKind, VirtualView
@@ -25,6 +26,27 @@ EMPIRE_MENU_ENTRIES: tuple[tuple[str, str, str, str, int], ...] = (
     ("fleet_manager", "Gestore Flotte", "Apre capacità navale, modelli nave e rinforzi.", "maingui/sidebar/fleet_manager_button", 420),
     ("market", "Mercato Interno", "Apre compravendita e scambi mensili automatici.", "maingui/sidebar/market_button", 580),
 )
+
+
+EMPIRE_MENU_ENTRIES_EN: tuple[tuple[str, str, str, str, int], ...] = (
+    ("government", "Government and Council", "Opens council, agendas, edicts, policies, and factions.", "maingui/sidebar/government_button", 140),
+    ("traditions", "Society and Traditions", "Opens traditions, ascension perks, and crisis paths.", "maingui/sidebar/traditions_button", 180),
+    ("leaders", "Leaders", "Opens leader roster, recruitment, and traits.", "maingui/sidebar/leaders_button", 260),
+    ("species", "Species", "Opens species rights, modification, and traits.", "maingui/sidebar/species_button", 300),
+    ("empire", "Colonies and Sectors", "Opens planets, sectors, and administrative overview.", "maingui/sidebar/empire_button", 340),
+    ("contacts", "Contacts and Diplomacy", "Opens known empires, diplomacy, espionage, and agreements.", "maingui/sidebar/contacts_button", 460),
+    ("situation_log", "Situation Log", "Opens situations, anomalies, special projects, and victories.", "maingui/sidebar/situation_log_button", 100),
+    ("claims", "Claims", "Opens star system claim management.", "maingui/sidebar/claims_button", 540),
+    ("discoveries", "Discoveries", "Opens discoveries archive and astral rifts.", "maingui/sidebar/discoveries_button", 500),
+    ("expansion_planner", "Expansion Planner", "Opens filters and habitable planets list.", "maingui/sidebar/expansion_planner_button", 380),
+    ("fleet_manager", "Fleet Manager", "Opens naval capacity, ship templates, and reinforcements.", "maingui/sidebar/fleet_manager_button", 420),
+    ("market", "Internal Market", "Opens trading and automatic monthly trades.", "maingui/sidebar/market_button", 580),
+)
+
+
+def get_empire_menu_entries() -> tuple[tuple[str, str, str, str, int], ...]:
+    """Return localized Empire Menu entries according to active add-on language."""
+    return EMPIRE_MENU_ENTRIES_EN if is_english() else EMPIRE_MENU_ENTRIES
 
 
 def _clean(value: str) -> str:

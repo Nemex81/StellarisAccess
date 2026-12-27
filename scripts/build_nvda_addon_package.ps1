@@ -5,6 +5,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $root "addon"
 $dist = Join-Path $root "dist"
+$poCompiler = Join-Path $root "tools\compile_po.py"
+if (Test-Path -LiteralPath $poCompiler) {
+    & python -B $poCompiler
+    if ($LASTEXITCODE -ne 0) {
+        throw "Errore compilazione cataloghi gettext con $poCompiler"
+    }
+}
 $manifest = Get-Content -LiteralPath (Join-Path $src "manifest.ini") -Raw
 if ($manifest -notmatch '(?m)^\s*version\s*=\s*(\S+)') {
     throw "version non trovata in addon/manifest.ini"

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .i18n import is_english, tr
+
 SUPPORTED_GAME_VERSION = "4.6.2 (9281) Corona Borealis"
 SUPPORTED_STEAM_BUILD = "27144646"
 
@@ -144,9 +146,22 @@ MOD_COMPATIBILITY_MATRIX: tuple[ModCompatibilityEntry, ...] = (
 
 
 def format_compatibility_summary() -> str:
-    """Return a concise linear Italian summary of DLC, mod, and checksum support."""
+    """Return a concise linear bilingual (IT/EN) summary of DLC, mod, and checksum support."""
     full_count = sum(1 for e in DLC_COMPATIBILITY_MATRIX if e.tier == "full")
     core_count = sum(1 for e in DLC_COMPATIBILITY_MATRIX if e.tier == "core_compatible")
+    if is_english():
+        guarantee_en = (
+            "StellarisAccess operates strictly in read-only external memory mode (PROCESS_VM_READ). "
+            "It does not modify any game files, does not alter checksum_manifest.txt, and is "
+            "fully compatible with Ironman, Steam Achievements, and Multiplayer."
+        )
+        return (
+            f"Supported version: {SUPPORTED_GAME_VERSION}, Steam Build {SUPPORTED_STEAM_BUILD}. "
+            f"Fully verified entries: {full_count}. "
+            f"Dynamically compatible expansions: {core_count}. "
+            f"Verified recommended mod: Stellaris Traduzione Italiana (2611194666). "
+            f"{guarantee_en}"
+        )
     return (
         f"Versione supportata: {SUPPORTED_GAME_VERSION}, Build Steam {SUPPORTED_STEAM_BUILD}. "
         f"Voci a copertura completa verificate: {full_count}. "

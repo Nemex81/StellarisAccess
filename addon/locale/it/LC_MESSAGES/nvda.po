@@ -1,0 +1,160 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: StellarisAccess 1.7.0\n"
+"POT-Creation-Date: 2026-12-27 12:40+0100\n"
+"PO-Revision-Date: 2026-12-27 12:40+0100\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Previous item (safe loop)"
+msgstr "Elemento precedente (ciclo sicuro)"
+
+msgid "Next item (safe loop)"
+msgstr "Elemento successivo (ciclo sicuro)"
+
+msgid "First or last item on screen"
+msgstr "Prima o ultima voce della schermata"
+
+msgid "Previous value or item"
+msgstr "Valore precedente o elemento precedente"
+
+msgid "Next value or item"
+msgstr "Valore successivo o elemento successivo"
+
+msgid "Fast adjust back or jump 5 items"
+msgstr "Regolazione rapida indietro o salto di 5 voci"
+
+msgid "Fast adjust forward or jump 5 items"
+msgstr "Regolazione rapida avanti o salto di 5 voci"
+
+msgid "Next section"
+msgstr "Sezione successiva"
+
+msgid "Previous section"
+msgstr "Sezione precedente"
+
+msgid "Activate control (Space pauses in game)"
+msgstr "Attiva controllo (Spazio pausa in partita)"
+
+msgid "Read date, pause state, and speed in game"
+msgstr "Legge data, pausa e velocità in partita"
+
+msgid "Read main resources in game"
+msgstr "Legge risorse principali in partita"
+
+msgid "Read active alerts and notifications"
+msgstr "Legge avvisi e notifiche attive"
+
+msgid "Open or close Dynamic Galaxy Atlas"
+msgstr "Apre o chiude Atlante Galattico Dinamico"
+
+msgid "Open or close Galactic Bookmarks"
+msgstr "Apre o chiude Segnalibri Galattici"
+
+msgid "Open or close Celestial Bodies in active system"
+msgstr "Apre o chiude Corpi Celesti nel sistema attivo"
+
+msgid "Jump to bookmarked system slot"
+msgstr "Apre sistema dello slot segnalibro"
+
+msgid "Save system to bookmark slot"
+msgstr "Salva sistema nello slot segnalibro"
+
+msgid "Toggle between HUD and virtualized Outliner"
+msgstr "Passa tra HUD e Outliner virtualizzato"
+
+msgid "Open or close Technology Research"
+msgstr "Apre o chiude Ricerca Scientifica"
+
+msgid "Open or close Internal Market"
+msgstr "Apre o chiude Mercato Interno"
+
+msgid "Read Empire Budget"
+msgstr "Legge Bilancio Imperiale"
+
+msgid "Open or close Quick System Search"
+msgstr "Apre o chiude Ricerca Rapida Sistemi"
+
+msgid "Open or close Fleet Manager"
+msgstr "Apre o chiude Gestore Flotte"
+
+msgid "Open or close Expansion Planner"
+msgstr "Apre o chiude Pianificatore Espansione"
+
+msgid "Read combat and fleet status"
+msgstr "Legge stato combattimenti e flotte"
+
+msgid "Open or close Empire and Diplomacy Menu"
+msgstr "Apre o chiude Menu Impero e Diplomazia"
+
+msgid "Open or close Government and Council"
+msgstr "Apre o chiude Governo e Consiglio"
+
+msgid "Read diplomacy and active wars status"
+msgstr "Legge stato diplomazia e guerre attive"
+
+msgid "Read selected fleet status and order queue"
+msgstr "Legge stato e coda ordini flotta selezionata"
+
+msgid "Open Orders Menu on celestial body or map center"
+msgstr "Apre Menu Ordini su corpo celeste o centro mappa"
+
+msgid "Right-click current control"
+msgstr "Clic destro sul controllo corrente"
+
+msgid "Scroll active list up or down"
+msgstr "Scorre elenco attivo in alto o in basso"
+
+msgid "Close help, Outliner, or secondary window with Escape"
+msgstr "Chiude aiuto, Outliner o finestra secondaria con Escape"
+
+msgid "Repeat current control"
+msgstr "Rilegge il controllo corrente"
+
+msgid "Read native tooltip of current control"
+msgstr "Legge il suggerimento nativo (tooltip) del controllo corrente"
+
+msgid "Park cursor off controls and close tooltips"
+msgstr "Sposta il cursore fuori area e chiude i tooltip"
+
+msgid "Where am I: window, section, and current control"
+msgstr "Dove sono: finestra, sezione e controllo corrente"
+
+msgid "Active window summary"
+msgstr "Riepilogo finestra attiva"
+
+msgid "Stop speech immediately"
+msgstr "Silenzio vocale immediato"
+
+msgid "Open searchable Quick Navigator"
+msgstr "Apre Navigatore Rapido ricercabile"
+
+msgid "Cycle automatic announcement verbosity profile"
+msgstr "Alterna profilo verbosità annunci automatici"
+
+msgid "Browse announcement history"
+msgstr "Scorre cronologia annunci"
+
+msgid "Open or close StellarisAccess General Help"
+msgstr "Apre o chiude Aiuto Generale StellarisAccess"
+
+msgid "Open or close Contextual Help"
+msgstr "Apre o chiude Aiuto Contestuale"
+
+msgid "Toggle runtime diagnostic log Light or Detailed"
+msgstr "Alterna registro diagnostico Leggero o Dettagliato"
+
+msgid "StellarisAccess status and active window"
+msgstr "Stato StellarisAccess e finestra attiva"
+
+msgid "Save JSON diagnostic snapshot"
+msgstr "Salva segnalazione diagnostica JSON"
+
+msgid "Open StellarisAccess settings dialog"
+msgstr "Apre finestra impostazioni StellarisAccess"
+
+msgid "Enable or suspend StellarisAccess"
+msgstr "Attiva o sospende StellarisAccess"

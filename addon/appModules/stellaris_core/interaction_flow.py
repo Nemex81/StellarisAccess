@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .i18n import tr
 from .reason_labels import translate_reason_it
 from .speech_priority import SpeechPriority
 
@@ -22,7 +23,10 @@ def right_click_current(ctrl: AccessibilityController) -> None:
     if not item.enabled or item.target_point is None:
         ctrl._speech.beep(260.0, 40, volume=26)
         ctrl._speech.say(
-            f"Clic destro non disponibile per {item.label}.",
+            tr(
+                f"Clic destro non disponibile per {item.label}.",
+                f"Right-click unavailable for {item.label}.",
+            ),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -30,7 +34,10 @@ def right_click_current(ctrl: AccessibilityController) -> None:
     rc_fn = getattr(ctrl._executor, "right_click_client", None)
     if rc_fn is None:
         ctrl._speech.say(
-            "Clic destro non supportato in questa sessione.",
+            tr(
+                "Clic destro non supportato in questa sessione.",
+                "Right-click is not supported in this session.",
+            ),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -48,14 +55,20 @@ def right_click_current(ctrl: AccessibilityController) -> None:
                 if reason_s != "dispatched_async":
                     ctrl.poll_once()
                 ctrl._speech.say(
-                    "Voce fuori vista: elenco fatto scorrere. Ripeti clic destro.",
+                    tr(
+                        "Voce fuori vista: elenco fatto scorrere. Ripeti clic destro.",
+                        "Item off screen: list scrolled. Repeat right-click.",
+                    ),
                     priority=SpeechPriority.USER_ACTION,
                     interrupt=True,
                 )
                 return
         ctrl._speech.beep(260.0, 40, volume=26)
         ctrl._speech.say(
-            f"{item.label} è fuori dall'area visibile dell'elenco.",
+            tr(
+                f"{item.label} è fuori dall'area visibile dell'elenco.",
+                f"{item.label} is outside the visible list area.",
+            ),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -70,8 +83,12 @@ def right_click_current(ctrl: AccessibilityController) -> None:
         detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}",
     )
     if not ok:
+        err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
         ctrl._speech.say(
-            f"Clic destro non eseguito: {translate_reason_it(reason) or 'operazione non riuscita'}.",
+            tr(
+                f"Clic destro non eseguito: {err_txt}.",
+                f"Right-click failed: {err_txt}.",
+            ),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -90,7 +107,10 @@ def scroll_current_list(ctrl: AccessibilityController, direction: int, *, notche
     scroll_fn = getattr(ctrl._executor, "scroll_client", None)
     if scroll_fn is None:
         ctrl._speech.say(
-            "Scorrimento elenco non supportato in questa sessione.",
+            tr(
+                "Scorrimento elenco non supportato in questa sessione.",
+                "List scrolling is not supported in this session.",
+            ),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -105,7 +125,10 @@ def scroll_current_list(ctrl: AccessibilityController, direction: int, *, notche
         pt = item.target_point
     if pt is None:
         ctrl._speech.say(
-            "Nessun elenco scorrevole disponibile in questa schermata.",
+            tr(
+                "Nessun elenco scorrevole disponibile in questa schermata.",
+                "No scrollable list available on this screen.",
+            ),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
@@ -118,15 +141,21 @@ def scroll_current_list(ctrl: AccessibilityController, direction: int, *, notche
         detail=f"pt=({pt.x},{pt.y}) delta={delta} ok={ok} reason={reason}",
     )
     if not ok:
+        err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
         ctrl._speech.say(
-            f"Scorrimento non eseguito: {translate_reason_it(reason) or 'operazione non riuscita'}.",
+            tr(
+                f"Scorrimento non eseguito: {err_txt}.",
+                f"Scroll failed: {err_txt}.",
+            ),
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
         return
-    dir_it = "su" if direction < 0 else "giù"
     ctrl._speech.say(
-        f"Elenco scorso in {dir_it}.",
+        tr(
+            f"Elenco scorso in {'su' if direction < 0 else 'giù'}.",
+            f"List scrolled {'up' if direction < 0 else 'down'}.",
+        ),
         priority=SpeechPriority.USER_ACTION,
         interrupt=True,
     )

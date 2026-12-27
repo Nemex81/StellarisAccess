@@ -11,6 +11,7 @@ from .galaxy_atlas import (
     build_galaxy_atlas_view,
     build_system_detail_view,
 )
+from .i18n import tr
 from .models import ProviderStatus
 from .reason_labels import translate_reason_it, translate_status_it
 from .speech_priority import SpeechPriority
@@ -48,11 +49,7 @@ def refresh_galaxy_snapshot(
     force: bool = True,
 ) -> GalaxySnapshot | None:
     if ctrl._galaxy_provider is None:
-        ctrl._speech.say(
-            "Atlante Galattico non disponibile in questa sessione.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr("Atlante Galattico non disponibile in questa sessione.", "Galaxy Atlas unavailable in this session."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return None
     if not force and ctrl._atlas_snapshot is not None and ctrl._atlas_snapshot.status == GalaxyStatus.READY:
         return ctrl._atlas_snapshot
@@ -67,11 +64,12 @@ def refresh_galaxy_snapshot(
         )
         return snap
     msgs = {
-        GalaxyStatus.NOT_IN_GAME: "L'Atlante Galattico è disponibile solo in partita.",
-        GalaxyStatus.SCHEMA_MISMATCH: "Versione di Stellaris non compatibile con l'Atlante Galattico.",
-        GalaxyStatus.DETACHED: "Processo Stellaris non agganciato.",
+        GalaxyStatus.NOT_IN_GAME: tr("L'Atlante Galattico è disponibile solo in partita.", "The Galaxy Atlas is available only in game."),
+        GalaxyStatus.SCHEMA_MISMATCH: tr("Versione di Stellaris non compatibile con l'Atlante Galattico.", "Stellaris version is incompatible with the Galaxy Atlas."),
+        GalaxyStatus.DETACHED: tr("Processo Stellaris non agganciato.", "Stellaris process not attached."),
     }
-    msg = msgs.get(snap.status, f"Lettura galassia non riuscita: {translate_reason_it(snap.reason) or translate_status_it(snap.status)}.")
+    err_txt = translate_reason_it(snap.reason) or translate_status_it(snap.status)
+    msg = msgs.get(snap.status, tr(f"Lettura galassia non riuscita: {err_txt}.", f"Galaxy read failed: {err_txt}."))
     ctrl._telemetry.record_event("atlas", f"snapshot failed status={snap.status.value} reason={snap.reason}")
     ctrl._speech.beep(260.0, 40, volume=26)
     ctrl._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
@@ -95,13 +93,9 @@ def close_atlas_overlay(
     if restored is not None:
         ctrl._nav.apply_view(restored)
         if announce:
-            ctrl._speech.say(
-                f"Atlante chiuso. {ctrl._announce_view_header(restored)}",
-                priority=SpeechPriority.WINDOW_CHANGE,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr(f"Atlante chiuso. {ctrl._announce_view_header(restored)}", f"Atlas closed. {ctrl._announce_view_header(restored)}"), priority=SpeechPriority.WINDOW_CHANGE, interrupt=True)
     elif announce:
-        ctrl._speech.say("Atlante chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        ctrl._speech.say(tr("Atlante chiuso.", "Atlas closed."), priority=SpeechPriority.USER_ACTION, interrupt=True)
     return True
 
 
@@ -139,11 +133,7 @@ def show_atlas_system(
     )
     if view is None:
         ctrl._speech.beep(260.0, 40, volume=26)
-        ctrl._speech.say(
-            "Sistema non disponibile o nascosto dalla nebbia di guerra.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr("Sistema non disponibile o nascosto dalla nebbia di guerra.", "System unavailable or hidden by fog of war."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return False
     if parent_mode is not None:
         ctrl._atlas_parent_mode = parent_mode
@@ -223,7 +213,7 @@ def handle_bookmark_slot(ctrl: AccessibilityController, slot: int, *, save: bool
     if ctrl._help_mode:
         ctrl._close_help_overlay(announce=False)
     if ctrl._bookmark_store is None:
-        ctrl._speech.say("Archivio segnalibri non disponibile.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        ctrl._speech.say(tr("Archivio segnalibri non disponibile.", "Bookmarks store unavailable."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     if save:
         snap = ctrl._atlas_snapshot
@@ -242,39 +232,23 @@ def handle_bookmark_slot(ctrl: AccessibilityController, slot: int, *, save: bool
                 except ValueError:
                     target_sid = None
         if target_sid is None:
-            ctrl._speech.say(
-                f"Apri l'Atlante con Alt G e seleziona un sistema per salvarlo nello slot {slot_num}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr(f"Apri l'Atlante con Alt G e seleziona un sistema per salvarlo nello slot {slot_num}.", f"Open the Atlas with Alt G and select a system to save it to slot {slot_num}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         node = snap.system_map().get(target_sid)
         if node is None:
-            ctrl._speech.say(
-                "Sistema non conosciuto: impossibile salvare nei segnalibri.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr("Sistema non conosciuto: impossibile salvare nei segnalibri.", "Unknown system: cannot save to bookmarks."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         ok = ctrl._bookmark_store.set_slot(snap.campaign_key, slot_num, node.system_id, node.name)
         ctrl._telemetry.record_command("bookmark_save", detail=f"slot={slot_num} sys={node.system_id} ok={ok}")
         if ok:
             ctrl._speech.beep(720.0, 25, volume=24)
-            ctrl._speech.say(
-                f"Segnalibro {slot_num} salvato su {node.name}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr(f"Segnalibro {slot_num} salvato su {node.name}.", f"Bookmark {slot_num} saved for {node.name}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             if ctrl._atlas_mode == "system":
                 show_atlas_system(ctrl, snap, node.system_id, announce=False)
             elif ctrl._atlas_mode == "overview":
                 show_atlas_overview(ctrl, snap, announce=False)
         else:
-            ctrl._speech.say(
-                f"Impossibile salvare il segnalibro {slot_num}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr(f"Impossibile salvare il segnalibro {slot_num}.", f"Cannot save bookmark {slot_num}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
 
     if not ctrl._atlas_mode:
@@ -286,7 +260,7 @@ def handle_bookmark_slot(ctrl: AccessibilityController, slot: int, *, save: bool
     entry = bm.get(slot_num)
     if entry is None:
         ctrl._speech.beep(260.0, 40, volume=26)
-        ctrl._speech.say(f"Slot segnalibro {slot_num} vuoto.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        ctrl._speech.say(tr(f"Slot segnalibro {slot_num} vuoto.", f"Bookmark slot {slot_num} is empty."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     sid, _saved_name = entry
     if sid not in snap.system_map():
@@ -328,11 +302,7 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
         return
     if item_id.startswith("atlas:hl:unknown:"):
         ctrl._speech.beep(260.0, 40, volume=26)
-        ctrl._speech.say(
-            "Sistema sconosciuto nascosto dalla nebbia di guerra.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr("Sistema sconosciuto nascosto dalla nebbia di guerra.", "Unknown system hidden by fog of war."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     if item_id.startswith("atlas:hl:"):
         try:
@@ -360,7 +330,7 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
             ctrl._bookmark_store.remove_slot(snap.campaign_key, slot)
             ctrl._speech.beep(480.0, 25, volume=24)
             show_atlas_bookmarks(ctrl, snap, announce=False)
-            ctrl._speech.say(f"Segnalibro {slot} rimosso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            ctrl._speech.say(tr(f"Segnalibro {slot} rimosso.", f"Bookmark {slot} removed."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     if item_id.startswith("atlas:action:set_origin:"):
         try:
@@ -371,15 +341,11 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
         if node is not None:
             ctrl._atlas_origin_id = sid
             show_atlas_system(ctrl, snap, sid, announce=False)
-            ctrl._speech.say(
-                f"Origine salti impostata su {node.name}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr(f"Origine salti impostata su {node.name}.", f"Jump origin set to {node.name}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     if item_id.startswith("atlas:action:toggle_bm:"):
         if ctrl._bookmark_store is None:
-            ctrl._speech.say("Archivio segnalibri non disponibile.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            ctrl._speech.say(tr("Archivio segnalibri non disponibile.", "Bookmarks store unavailable."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         try:
             sid = int(item_id.rsplit(":", 1)[1])
@@ -392,12 +358,12 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
         show_atlas_system(ctrl, snap, sid, announce=False)
         if added and slot is not None:
             ctrl._speech.beep(720.0, 25, volume=24)
-            ctrl._speech.say(f"{node.name} salvato nello slot segnalibro {slot}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            ctrl._speech.say(tr(f"{node.name} salvato nello slot segnalibro {slot}.", f"{node.name} saved to bookmark slot {slot}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         elif not added and slot is not None:
             ctrl._speech.beep(480.0, 25, volume=24)
-            ctrl._speech.say(f"Segnalibro {slot} rimosso da {node.name}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            ctrl._speech.say(tr(f"Segnalibro {slot} rimosso da {node.name}.", f"Bookmark {slot} removed from {node.name}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         else:
-            ctrl._speech.say("Tutti i 9 slot segnalibro sono occupati.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            ctrl._speech.say(tr("Tutti i 9 slot segnalibro sono occupati.", "All 9 bookmark slots are occupied."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     if item_id.startswith("atlas:body:"):
         parts = item_id.split(":")
@@ -437,19 +403,12 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
                         )
                         if ok:
                             ctrl._speech.beep(660.0, 20, volume=24)
-                            ctrl._speech.say(
-                                f"Selezione di {body.name} nel sistema {node.name}.",
-                                priority=SpeechPriority.USER_ACTION,
-                                interrupt=True,
-                            )
+                            ctrl._speech.say(tr(f"Selezione di {body.name} nel sistema {node.name}.", f"Selecting {body.name} in system {node.name}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
                             if reason != "dispatched_async":
                                 ctrl.poll_once()
                         else:
-                            ctrl._speech.say(
-                                f"Impossibile selezionare {body.name}: {translate_reason_it(reason) or 'operazione non riuscita'}.",
-                                priority=SpeechPriority.USER_ACTION,
-                                interrupt=True,
-                            )
+                            err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+                            ctrl._speech.say(tr(f"Impossibile selezionare {body.name}: {err_txt}.", f"Cannot select {body.name}: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
                         return
             close_atlas_overlay(ctrl, announce=False)
             gotobox_fn = getattr(ctrl._executor, "open_gotobox_and_type", None)
@@ -462,17 +421,10 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
                 detail=f"sys={node.name} body={body.name} ok={ok} reason={reason}",
             )
             if ok:
-                ctrl._speech.say(
-                    f"Ricerca rapida aperta per {node.name}. Entra nel sistema con E e premi Alt B per selezionare {body.name}.",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
+                ctrl._speech.say(tr(f"Ricerca rapida aperta per {node.name}. Entra nel sistema con E e premi Alt B per selezionare {body.name}.", f"Quick search opened for {node.name}. Enter the system with E and press Alt B to select {body.name}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             else:
-                ctrl._speech.say(
-                    f"Impossibile centrare {node.name}: {translate_reason_it(reason) or 'operazione non riuscita'}.",
-                    priority=SpeechPriority.USER_ACTION,
-                    interrupt=True,
-                )
+                err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+                ctrl._speech.say(tr(f"Impossibile centrare {node.name}: {err_txt}.", f"Cannot center on {node.name}: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
     if item_id.startswith("atlas:action:center:"):
         try:
@@ -490,16 +442,9 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
             ok, reason = ctrl._executor.send_key_vk(VK_F)
         ctrl._telemetry.record_command("atlas_center_system", detail=f"sys={sid} name={node.name!r} ok={ok} reason={reason}")
         if ok:
-            ctrl._speech.say(
-                f"Ricerca rapida aperta per {node.name}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr(f"Ricerca rapida aperta per {node.name}.", f"Quick search opened for {node.name}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         else:
-            ctrl._speech.say(
-                f"Impossibile aprire ricerca rapida per {node.name}: {translate_reason_it(reason) or 'operazione non riuscita'}.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+            ctrl._speech.say(tr(f"Impossibile aprire ricerca rapida per {node.name}: {err_txt}.", f"Cannot open quick search for {node.name}: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     ctrl.read_current()

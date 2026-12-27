@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .help_catalog import build_context_help_view, build_global_help_view
+from .i18n import tr
 from .models import ProbeSnapshot, ProviderStatus
 from .reason_labels import translate_reason_it
 from .speech_priority import SpeechPriority
@@ -36,13 +37,9 @@ def close_help_overlay(ctrl: AccessibilityController, *, announce: bool = True) 
     if restored is not None:
         ctrl._nav.apply_view(restored)
         if announce:
-            ctrl._speech.say(
-                f"Aiuto chiuso. {ctrl._announce_view_header(restored)}",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr(f"Aiuto chiuso. {ctrl._announce_view_header(restored)}", f"Help closed. {ctrl._announce_view_header(restored)}"), priority=SpeechPriority.USER_ACTION, interrupt=True)
     elif announce:
-        ctrl._speech.say("Aiuto chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        ctrl._speech.say(tr("Aiuto chiuso.", "Help closed."), priority=SpeechPriority.USER_ACTION, interrupt=True)
     return True
 
 
@@ -75,7 +72,7 @@ def toggle_outliner_mode(ctrl: AccessibilityController) -> None:
         return
     has_ingame = any(w.name in ("maingui", "outliner") or w.source in ("maingui", "outliner") for w in snap.windows)
     if not has_ingame:
-        ctrl._speech.say("L'Outliner è disponibile solo in partita.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        ctrl._speech.say(tr("L'Outliner è disponibile solo in partita.", "The Outliner is available only in game."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     if ctrl._outliner_mode and ctrl._nav.current_view is not None and ctrl._nav.current_view.view_id == "outliner":
         ctrl._outliner_mode = False
@@ -88,7 +85,7 @@ def toggle_outliner_mode(ctrl: AccessibilityController) -> None:
                 interrupt=True,
             )
         else:
-            ctrl._speech.say("Ritorno all'HUD di partita.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            ctrl._speech.say(tr("Ritorno all'HUD di partita.", "Returning to game HUD."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
 
     ol_view = build_outliner_view(snap)
@@ -111,13 +108,9 @@ def toggle_outliner_mode(ctrl: AccessibilityController) -> None:
         ok, reason = ctrl._executor.send_key_vk(VK_O)
     if not ok:
         ctrl._outliner_mode = False
-        ctrl._speech.say(
-            "Outliner non visibile. Premi O in partita per aprirlo.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr("Outliner non visibile. Premi O in partita per aprirlo.", "Outliner not visible. Press O in game to open it."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
-    ctrl._speech.say("Apertura Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+    ctrl._speech.say(tr("Apertura Outliner.", "Opening Outliner."), priority=SpeechPriority.USER_ACTION, interrupt=True)
     if reason != "dispatched_async":
         ctrl.poll_once()
 
@@ -172,11 +165,7 @@ def open_sidebar_panel(
         ctrl.go_back()
         return
     if not is_in_game_snapshot(snap):
-        ctrl._speech.say(
-            f"{label_it} è disponibile solo in partita.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr(f"{label_it} è disponibile solo in partita.", f"{label_it} is available only in game."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     vp = snap.viewport
     vp_w = int(vp.viewport_width) if vp is not None and vp.viewport_width > 0 else 1280
@@ -214,11 +203,8 @@ def open_sidebar_panel(
         detail=f"btn=({bx},{by}) vp=({vp_w},{vp_h}) ok={ok} reason={reason}",
     )
     if not ok:
-        ctrl._speech.say(
-            f"Impossibile aprire {label_it}: {translate_reason_it(reason) or 'operazione non riuscita'}.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+        ctrl._speech.say(tr(f"Impossibile aprire {label_it}: {err_txt}.", f"Cannot open {label_it}: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     if reason != "dispatched_async":
         ctrl.poll_once()
@@ -238,13 +224,9 @@ def close_empire_menu(ctrl: AccessibilityController, *, announce: bool = True) -
     if restored is not None:
         ctrl._nav.apply_view(restored)
         if announce:
-            ctrl._speech.say(
-                f"Menu Impero chiuso. {ctrl._announce_view_header(restored)}",
-                priority=SpeechPriority.WINDOW_CHANGE,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr(f"Menu Impero chiuso. {ctrl._announce_view_header(restored)}", f"Empire menu closed. {ctrl._announce_view_header(restored)}"), priority=SpeechPriority.WINDOW_CHANGE, interrupt=True)
     elif announce:
-        ctrl._speech.say("Menu Impero chiuso.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        ctrl._speech.say(tr("Menu Impero chiuso.", "Empire menu closed."), priority=SpeechPriority.USER_ACTION, interrupt=True)
     return True
 
 
@@ -280,11 +262,7 @@ def open_technology_view(ctrl: AccessibilityController) -> None:
         ctrl._announce_unavailable()
         return
     if not is_in_game_snapshot(snap):
-        ctrl._speech.say(
-            "La finestra Ricerca Scientifica è disponibile solo in partita.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr("La finestra Ricerca Scientifica è disponibile solo in partita.", "Technology View is available only in game."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     ok, reason = ctrl._executor.send_key_vk(VK_F4)
     ctrl._telemetry.record_command(
@@ -293,11 +271,8 @@ def open_technology_view(ctrl: AccessibilityController) -> None:
         detail=f"ok={ok} reason={reason}",
     )
     if not ok:
-        ctrl._speech.say(
-            f"Impossibile aprire la Ricerca Scientifica: {translate_reason_it(reason) or 'operazione non riuscita'}.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+        ctrl._speech.say(tr(f"Impossibile aprire la Ricerca Scientifica: {err_txt}.", f"Cannot open Technology View: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     if reason != "dispatched_async":
         ctrl.poll_once()
@@ -314,11 +289,7 @@ def open_gotobox(ctrl: AccessibilityController) -> None:
         ctrl._announce_unavailable()
         return
     if not is_in_game_snapshot(snap):
-        ctrl._speech.say(
-            "La ricerca rapida sistemi è disponibile solo in partita.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr("La ricerca rapida sistemi è disponibile solo in partita.", "Quick system search is available only in game."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     ok, reason = ctrl._executor.send_key_vk(VK_F)
     ctrl._telemetry.record_command(
@@ -327,11 +298,8 @@ def open_gotobox(ctrl: AccessibilityController) -> None:
         detail=f"ok={ok} reason={reason}",
     )
     if not ok:
-        ctrl._speech.say(
-            f"Impossibile aprire la ricerca rapida: {translate_reason_it(reason) or 'operazione non riuscita'}.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+        ctrl._speech.say(tr(f"Impossibile aprire la ricerca rapida: {err_txt}.", f"Cannot open quick system search: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     if reason != "dispatched_async":
         ctrl.poll_once()
@@ -352,13 +320,9 @@ def close_system_bodies_overlay(ctrl: AccessibilityController, *, announce: bool
     if restored is not None:
         ctrl._nav.apply_view(restored)
         if announce:
-            ctrl._speech.say(
-                f"Corpi Celesti chiusi. {ctrl._announce_view_header(restored)}",
-                priority=SpeechPriority.WINDOW_CHANGE,
-                interrupt=True,
-            )
+            ctrl._speech.say(tr(f"Corpi Celesti chiusi. {ctrl._announce_view_header(restored)}", f"Celestial bodies closed. {ctrl._announce_view_header(restored)}"), priority=SpeechPriority.WINDOW_CHANGE, interrupt=True)
     elif announce:
-        ctrl._speech.say("Corpi Celesti chiusi.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        ctrl._speech.say(tr("Corpi Celesti chiusi.", "Celestial bodies closed."), priority=SpeechPriority.USER_ACTION, interrupt=True)
     return True
 
 
@@ -384,11 +348,7 @@ def _find_matching_system_node(ctrl: AccessibilityController, system_name: str):
 def open_system_bodies_view(ctrl: AccessibilityController, *, announce: bool = True) -> bool:
     reader_fn = getattr(ctrl._provider, "read_system_map_bodies", None)
     if not callable(reader_fn):
-        ctrl._speech.say(
-            "Lettura corpi celesti del sistema non disponibile in questa sessione.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr("Lettura corpi celesti del sistema non disponibile in questa sessione.", "System celestial bodies reader unavailable in this session."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return False
     try:
         in_sys, sys_name, icons = reader_fn()
@@ -396,11 +356,7 @@ def open_system_bodies_view(ctrl: AccessibilityController, *, announce: bool = T
         in_sys, sys_name, icons = (False, "", ())
     if not in_sys:
         ctrl._speech.beep(260.0, 40, volume=26)
-        ctrl._speech.say(
-            "Vista sistema non attiva. Premi E per entrare nella vista sistema, oppure apri l'Atlante con Alt G.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr("Vista sistema non attiva. Premi E per entrare nella vista sistema, oppure apri l'Atlante con Alt G.", "System view is not active. Press E to enter system view, or open the Atlas with Alt G."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return False
     if not ctrl._system_bodies_mode:
         ctrl._system_bodies_return_view = ctrl._nav.current_view
@@ -456,11 +412,7 @@ def activate_system_bodies_item(ctrl: AccessibilityController, item_id: str) -> 
         return
     if item is None or not item.enabled or item.target_point is None:
         ctrl._speech.beep(260.0, 40, volume=26)
-        ctrl._speech.say(
-            "Corpo fuori dall'area visibile o coperto dall'HUD. Sposta la camera e premi Aggiorna elenco corpi.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        ctrl._speech.say(tr("Corpo fuori dall'area visibile o coperto dall'HUD. Sposta la camera e premi Aggiorna elenco corpi.", "Body outside visible area or covered by HUD. Move camera and press Refresh body list."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     label = item.label
     pt = item.target_point
@@ -473,9 +425,10 @@ def activate_system_bodies_item(ctrl: AccessibilityController, item_id: str) -> 
         detail=f"pt=({pt.x},{pt.y}) ok={ok} reason={reason}",
     )
     if not ok:
-        ctrl._speech.say(f"Selezione di {label} non riuscita: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+        err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+        ctrl._speech.say(tr(f"Selezione di {label} non riuscita: {err_txt}.", f"Failed to select {label}: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
     ctrl._speech.beep(660.0, 20, volume=24)
-    ctrl._speech.say(f"Selezione di {label}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+    ctrl._speech.say(tr(f"Selezione di {label}.", f"Selecting {label}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
     if reason != "dispatched_async":
         ctrl.poll_once()

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from .i18n import is_english
+
 # Inline resource and icon tokens (£token£) translated into readable Italian.
 _INLINE_ICON_MAP: dict[str, str] = {
     "energy": "Crediti energetici",
@@ -102,17 +104,55 @@ _SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([,.;:!?\)\]])")
 _SPACE_AFTER_OPEN_RE = re.compile(r"([\(\[])\s+")
 
 
+_INLINE_ICON_MAP_EN: dict[str, str] = {
+    "energy": "Energy credits", "minerals": "Minerals", "food": "Food",
+    "consumer_goods": "Consumer goods", "alloys": "Alloys", "influence": "Influence",
+    "unity": "Unity", "physics": "Physics research", "physics_research": "Physics research",
+    "society": "Society research", "society_research": "Society research",
+    "engineering": "Engineering research", "engineering_research": "Engineering research",
+    "pops": "Pops", "pop": "Pop", "time": "Time", "resource_time": "Time",
+    "trade_value": "Trade value", "trade": "Trade", "amenities": "Amenities",
+    "housing": "Housing", "crime": "Crime", "stability": "Stability",
+    "habitability": "Habitability", "devastation": "Devastation",
+    "volatile_motes": "Volatile motes", "exotic_gases": "Exotic gases",
+    "rare_crystals": "Rare crystals", "sr_zro": "Zro", "sr_dark_matter": "Dark matter",
+    "sr_living_metal": "Living metal", "nanites": "Nanites",
+    "minor_artifacts": "Minor artifacts", "astral_threads": "Astral threads",
+    "biomass": "Biomass", "fleet_size": "Fleet size", "fleet_template_size": "Fleet size",
+    "navy_size": "Naval capacity", "naval_capacity": "Naval capacity",
+    "military_power": "Military power", "ship_stats_hitpoints": "Hull",
+    "ship_stats_armor": "Armor", "ship_stats_shield": "Shields",
+    "ship_stats_evasion": "Evasion", "ship_stats_speed": "Speed", "ship_stats_damage": "Damage",
+    "starbase": "Starbase", "starbase_capacity": "Starbase capacity",
+    "empire_sprawl": "Empire sprawl", "empire_size": "Empire size",
+    "diplomacy": "Diplomacy", "diplo_weight": "Diplomatic weight",
+    "diplomacy_weight": "Diplomatic weight", "war_exhaustion": "War exhaustion",
+    "edict_fund": "Edict fund", "army": "Army", "garrison": "Garrison",
+    "envoy": "Envoy", "envoys": "Envoys", "leader": "Leader",
+    "leader_skill": "Leader level", "trait_points": "Trait points", "intel": "Intel",
+    "blocker": "Blocker", "building": "Building", "district": "District",
+    "colony": "Colony", "zone": "Zone", "job": "Job",
+    "planet_size": "Planet size", "planetsize": "Planet size",
+    "sector_capital": "Sector capital", "empire_capital": "Empire capital",
+    "capital": "Capital", "trigger_yes": "Yes", "trigger_no": "No",
+    "yes": "Yes", "no": "No", "cost": "Cost", "upkeep": "Upkeep", "produces": "Produces",
+    "mod_planet_stability_add": "Stability", "mod_planet_amenities_add": "Amenities",
+    "mod_planet_housing_add": "Housing", "mod_planet_crime_add": "Crime",
+}
+
+
 def _translate_icon(match: re.Match[str]) -> str:
     token = match.group(1).strip()
     key = token.lower()
-    if key in _INLINE_ICON_MAP:
-        return f" {_INLINE_ICON_MAP[key]} "
-    # Drop pure service prefixes so NVDA does not read raw technical English markers.
+    icon_map = _INLINE_ICON_MAP_EN if is_english() else _INLINE_ICON_MAP
+    if key in icon_map:
+        return f" {icon_map[key]} "
+    # Drop pure service prefixes so NVDA does not read raw technical markers.
     for prefix in ("trigger_", "ship_stats_", "job_", "mod_", "building_", "district_", "gfx_"):
         if key.startswith(prefix):
             rest = key[len(prefix) :]
-            if rest in _INLINE_ICON_MAP:
-                return f" {_INLINE_ICON_MAP[rest]} "
+            if rest in icon_map:
+                return f" {icon_map[rest]} "
             return " "
     return " "
 

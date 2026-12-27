@@ -10,9 +10,11 @@ except Exception:  # pragma: no cover - unavailable outside NVDA runtime
     wx = None  # type: ignore[assignment]
 
 try:
+    from ..stellaris_core.i18n import tr
     from ..stellaris_core.navigation import filter_view_items
     from ..stellaris_core.views.models import VirtualView
 except ImportError:
+    from stellaris_core.i18n import tr
     from stellaris_core.navigation import filter_view_items
     from stellaris_core.views.models import VirtualView
 
@@ -45,7 +47,7 @@ def show_quick_navigator(
 
     dlg = wx.Dialog(
         parent,
-        title=f"Navigatore Rapido — {view.title}",
+        title=f"{tr('Navigatore Rapido', 'Quick Navigator')} — {view.title}",
         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         size=(540, 420),
     )
@@ -54,7 +56,13 @@ def show_quick_navigator(
     total = len(view.items)
 
     sizer = wx.BoxSizer(wx.VERTICAL)
-    lbl = wx.StaticText(dlg, label="Cerca voce, valore o sezione (Invio per saltare, Escape per chiudere):")
+    lbl = wx.StaticText(
+        dlg,
+        label=tr(
+            "Cerca voce, valore o sezione (Invio per saltare, Escape per chiudere):",
+            "Search item, value, or section (Enter to jump, Escape to close):",
+        ),
+    )
     search_ctrl = wx.TextCtrl(dlg, style=wx.TE_PROCESS_ENTER)
     listbox = wx.ListBox(dlg, style=wx.LB_SINGLE)
     sizer.Add(lbl, 0, wx.ALL, 8)
@@ -62,8 +70,8 @@ def show_quick_navigator(
     sizer.Add(listbox, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
     btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
-    ok_btn = wx.Button(dlg, wx.ID_OK, label="Vai alla voce")
-    cancel_btn = wx.Button(dlg, wx.ID_CANCEL, label="Chiudi")
+    ok_btn = wx.Button(dlg, wx.ID_OK, label=tr("Vai alla voce", "Jump to item"))
+    cancel_btn = wx.Button(dlg, wx.ID_CANCEL, label=tr("Chiudi", "Close"))
     btn_sizer.Add(ok_btn, 0, wx.RIGHT, 8)
     btn_sizer.Add(cancel_btn, 0)
     sizer.Add(btn_sizer, 0, wx.ALIGN_RIGHT | wx.ALL, 8)

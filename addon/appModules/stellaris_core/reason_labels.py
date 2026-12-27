@@ -2,7 +2,82 @@
 
 from __future__ import annotations
 
+from .i18n import is_english
 from .models import ProviderStatus
+
+_STATUS_LABELS_EN: dict[str, str] = {
+    "ready": "ready",
+    "detached": "detached",
+    "schema_mismatch": "incompatible version",
+    "read_error": "read error",
+}
+
+_REASON_LABELS_EN: dict[str, str] = {
+    "ok": "",
+    "target_window_not_foreground": "Stellaris window is not in the foreground",
+    "target_window_unavailable": "Stellaris window unavailable",
+    "invalid_window": "invalid Stellaris window",
+    "window_pid_mismatch": "window does not match game process",
+    "client_rect_unavailable": "window size unavailable",
+    "client_origin_unavailable": "window position unavailable",
+    "client_to_screen_failed": "window coordinate conversion failed",
+    "geometry_unavailable": "window geometry unavailable",
+    "set_cursor_pos_failed": "failed to move cursor",
+    "executor_closed": "command executor inactive",
+    "process_not_running": "Stellaris process not running",
+    "process_not_attached": "Stellaris process not attached",
+    "invalid_g_pGui": "game interface not ready yet",
+    "invalid_module_base": "game module address unavailable",
+    "gamestate_null": "game not started yet",
+    "no_players": "no active player in the game",
+    "invalid_player_country": "player empire unavailable",
+    "systems_array_empty": "star systems list is empty",
+    "player_country_lookup_failed": "empire data unreadable",
+    "intel_array_invalid": "exploration data invalid",
+    "intel_array_unreadable": "exploration data unreadable",
+    "fleet_pool_null": "fleet list not available yet",
+    "fleet_pool_invalid": "fleet list invalid",
+    "relations_owner_mismatch": "diplomatic relations data inconsistent",
+    "relations_ids_unreadable": "diplomatic relations list unreadable",
+    "missing_galaxy_schema": "missing galaxy schema",
+    "missing_fleet_schema": "missing fleet schema",
+    "missing_fleet_pool_rva": "missing fleet reference",
+    "missing_country_schema": "missing empire schema",
+    "timestamp_mismatch": "Stellaris version incompatible with schema",
+    "size_of_image_mismatch": "executable size incompatible with schema",
+    "entry_point_mismatch": "executable entry point incompatible",
+    "unexpected_pe_magic": "unrecognized executable format",
+    "missing_mz_signature": "invalid executable header",
+    "missing_pe_signature": "invalid executable signature",
+    "invalid_e_lfanew": "corrupted executable header",
+    "clipped": "control outside visible area",
+    "dispatched_async": "",
+    "no_target_point": "control coordinates unavailable",
+    "unsupported": "operation not supported",
+    "right_click_unsupported": "right-click not supported",
+    "scroll_unsupported": "scrolling not supported",
+    "no_tooltip": "no tooltip available",
+    "tooltip_unavailable": "tooltip unavailable",
+    "invalid_viewport": "invalid window resolution",
+    "empty_key": "invalid key",
+}
+
+_REASON_PREFIXES_EN: tuple[tuple[str, str], ...] = (
+    ("client_point_out_of_bounds", "control coordinates outside window"),
+    ("send_key_incomplete", "incomplete key send to game"),
+    ("send_input_rclick_incomplete", "incomplete right-click send to game"),
+    ("send_input_incomplete", "incomplete command send to game"),
+    ("postmessage_rclick_incomplete", "right-click send to game failed"),
+    ("postmessage_incomplete", "command send to game failed"),
+    ("send_wheel_incomplete", "incomplete scroll send to game"),
+    ("schema_mismatch", "Stellaris version incompatible with schema"),
+    ("read_error", "game read error"),
+    ("clicked_", "command sent"),
+    ("rclicked_", "right-click sent"),
+    ("wheel(", "scroll sent"),
+    ("sent_nvda_gesture", "key sent"),
+    ("sent_key", "key sent"),
+)
 
 _STATUS_LABELS_IT: dict[str, str] = {
     "ready": "pronto",
@@ -79,27 +154,41 @@ _REASON_PREFIXES_IT: tuple[tuple[str, str], ...] = (
 )
 
 
-def translate_status_it(status: ProviderStatus | str) -> str:
-    """Translate a ProviderStatus enum or string into natural Italian."""
+def translate_status(status: ProviderStatus | str, *, lang: str | None = None) -> str:
+    """Translate a ProviderStatus enum or string according to active language."""
     raw = status.value if isinstance(status, ProviderStatus) else str(status or "").strip()
     key = raw.lower()
+    if is_english(lang):
+        return _STATUS_LABELS_EN.get(key, "status unavailable")
     return _STATUS_LABELS_IT.get(key, "stato non disponibile")
 
 
-def translate_reason_it(reason: str | None) -> str:
-    """Translate an internal English snake_case reason code into natural Italian."""
+def translate_reason(reason: str | None, *, lang: str | None = None) -> str:
+    """Translate an internal snake_case reason code according to active language."""
     raw = str(reason or "").strip()
     if not raw:
         return ""
-    if raw in _REASON_LABELS_IT:
-        return _REASON_LABELS_IT[raw]
+    en = is_english(lang)
+    labels = _REASON_LABELS_EN if en else _REASON_LABELS_IT
+    prefixes = _REASON_PREFIXES_EN if en else _REASON_PREFIXES_IT
+    if raw in labels:
+        return labels[raw]
     low = raw.lower()
-    if low in _REASON_LABELS_IT:
-        return _REASON_LABELS_IT[low]
-    for prefix, label in _REASON_PREFIXES_IT:
+    if low in labels:
+        return labels[low]
+    for prefix, label in prefixes:
         if low.startswith(prefix.lower()):
             return label
-    # Preserve already-localized Italian messages (contain spaces and accented letters or Italian terms).
     if " " in raw and "_" not in raw:
         return raw
-    return "operazione non riuscita"
+    return "operation failed" if en else "operazione non riuscita"
+
+
+def translate_status_it(status: ProviderStatus | str) -> str:
+    """Backward-compatible alias following active add-on language (default Italian)."""
+    return translate_status(status)
+
+
+def translate_reason_it(reason: str | None) -> str:
+    """Backward-compatible alias following active add-on language (default Italian)."""
+    return translate_reason(reason)

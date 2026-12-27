@@ -6,6 +6,7 @@ from collections import deque
 from dataclasses import dataclass
 from enum import Enum
 
+from .i18n import is_english, tr
 from .views.models import VirtualItem, VirtualView
 
 
@@ -17,12 +18,16 @@ class FeedVerbosity(str, Enum):
     SILENT = "silent"
 
     @property
-    def label_it(self) -> str:
+    def label(self) -> str:
         if self == FeedVerbosity.ESSENTIAL:
-            return "Essenziale"
+            return tr("Essenziale", "Essential")
         if self == FeedVerbosity.SILENT:
-            return "Silenzioso"
+            return tr("Silenzioso", "Silent")
         return "Standard"
+
+    @property
+    def label_it(self) -> str:
+        return self.label
 
     def next_profile(self) -> "FeedVerbosity":
         if self == FeedVerbosity.STANDARD:
@@ -97,6 +102,8 @@ class AnnouncementHistory:
             return None
         entry = self._entries[self._cursor]
         pos = self._cursor + 1
+        if is_english():
+            return (f"{entry.text}, announcement {pos} of {total}", pos, total)
         return (f"{entry.text}, annuncio {pos} di {total}", pos, total)
 
 

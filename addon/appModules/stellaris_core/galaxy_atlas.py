@@ -8,6 +8,7 @@ from enum import Enum
 import math
 from typing import Mapping
 
+from .i18n import is_english, tr
 from .reason_labels import translate_reason_it, translate_status_it
 from .views.models import VirtualItem, VirtualItemKind, VirtualView
 
@@ -113,27 +114,24 @@ class FleetStatusSnapshot:
 
 
 def format_fleet_combat_status(snapshot: FleetStatusSnapshot) -> str:
-    """Format linear Italian readout of player fleet locations and active battles."""
+    """Format linear bilingual (IT/EN) readout of player fleet locations and active battles."""
     if snapshot.status != GalaxyStatus.READY:
         if snapshot.status == GalaxyStatus.NOT_IN_GAME:
-            return "Lo stato flotte e combattimenti è disponibile solo in partita."
-        return f"Stato flotte non disponibile: {translate_reason_it(snapshot.reason) or translate_status_it(snapshot.status)}."
+            return tr("Lo stato flotte e combattimenti è disponibile solo in partita.", "Fleet and combat status is available only in game.")
+        err = translate_reason_it(snapshot.reason) or translate_status_it(snapshot.status)
+        return tr(f"Stato flotte non disponibile: {err}.", f"Fleet status unavailable: {err}.")
     total = len(snapshot.fleets)
     if total == 0:
-        return "Nessuna flotta del tuo impero rilevata."
+        return tr("Nessuna flotta del tuo impero rilevata.", "No fleets detected for your empire.")
     active = snapshot.in_combat_fleets
     if active:
-        unit = "1 combattimento attivo" if len(active) == 1 else f"{len(active)} combattimenti attivi"
-        details = ", ".join(
-            f"{f.name} in {f.system_name}" if f.system_name else f.name for f in active[:5]
-        )
-        return f"Allarme: {unit}. Flotte impegnate: {details}. Totale flotte monitorate: {total}."
-    locs = ", ".join(
-        f"{f.name} ({f.system_name})" if f.system_name else f.name for f in snapshot.fleets[:5]
-    )
-    extra = f" e altre {total - 5}." if total > 5 else "."
-    unit = "1 flotta o base stellare monitorata" if total == 1 else f"{total} flotte e basi stellari monitorate"
-    return f"Nessun combattimento attivo. {unit}: {locs}{extra}"
+        unit = tr("1 combattimento attivo", "1 active battle") if len(active) == 1 else tr(f"{len(active)} combattimenti attivi", f"{len(active)} active battles")
+        details = ", ".join(f"{f.name} in {f.system_name}" if f.system_name else f.name for f in active[:5])
+        return tr(f"Allarme: {unit}. Flotte impegnate: {details}. Totale flotte monitorate: {total}.", f"Alert: {unit}. Engaged fleets: {details}. Total monitored fleets: {total}.")
+    locs = ", ".join(f"{f.name} ({f.system_name})" if f.system_name else f.name for f in snapshot.fleets[:5])
+    extra = tr(f" e altre {total - 5}.", f" and {total - 5} more.") if total > 5 else "."
+    unit = tr("1 flotta o base stellare monitorata", "1 monitored fleet or starbase") if total == 1 else tr(f"{total} flotte e basi stellari monitorate", f"{total} monitored fleets and starbases")
+    return tr(f"Nessun combattimento attivo. {unit}: {locs}{extra}", f"No active combat. {unit}: {locs}{extra}")
 
 
 @dataclass(frozen=True)
@@ -163,25 +161,26 @@ class DiplomacyStatusSnapshot:
 
 
 def format_diplomacy_war_status(snapshot: DiplomacyStatusSnapshot) -> str:
-    """Format linear Italian readout of known diplomatic contacts and active wars."""
+    """Format linear bilingual (IT/EN) readout of known diplomatic contacts and active wars."""
     if snapshot.status != GalaxyStatus.READY:
         if snapshot.status == GalaxyStatus.NOT_IN_GAME:
-            return "Lo stato diplomazia e guerre è disponibile solo in partita."
-        return f"Stato diplomazia non disponibile: {translate_reason_it(snapshot.reason) or translate_status_it(snapshot.status)}."
+            return tr("Lo stato diplomazia e guerre è disponibile solo in partita.", "Diplomacy and war status is available only in game.")
+        err = translate_reason_it(snapshot.reason) or translate_status_it(snapshot.status)
+        return tr(f"Stato diplomazia non disponibile: {err}.", f"Diplomacy status unavailable: {err}.")
     if not snapshot.contacts:
-        return "Nessun contatto diplomatico stabilito e nessuna guerra attiva."
+        return tr("Nessun contatto diplomatico stabilito e nessuna guerra attiva.", "No established diplomatic contacts and no active wars.")
     wars = snapshot.wars
     closed = [c for c in snapshot.contacts if c.closed_borders]
     parts: list[str] = []
     if wars:
-        w_lbl = "1 guerra attiva" if len(wars) == 1 else f"{len(wars)} guerre attive"
-        parts.append(f"Allarme: {w_lbl} contro " + ", ".join(c.country_name for c in wars[:5]) + ".")
+        w_lbl = tr("1 guerra attiva", "1 active war") if len(wars) == 1 else tr(f"{len(wars)} guerre attive", f"{len(wars)} active wars")
+        parts.append(tr(f"Allarme: {w_lbl} contro ", f"Alert: {w_lbl} against ") + ", ".join(c.country_name for c in wars[:5]) + ".")
     else:
-        parts.append("Nessuna guerra attiva.")
-    c_lbl = "1 impero contattato" if len(snapshot.contacts) == 1 else f"{len(snapshot.contacts)} imperi contattati"
+        parts.append(tr("Nessuna guerra attiva.", "No active wars."))
+    c_lbl = tr("1 impero contattato", "1 contacted empire") if len(snapshot.contacts) == 1 else tr(f"{len(snapshot.contacts)} imperi contattati", f"{len(snapshot.contacts)} contacted empires")
     parts.append(f"{c_lbl}: " + ", ".join(c.country_name for c in snapshot.contacts[:5]) + ".")
     if closed:
-        parts.append("Confini chiusi da: " + ", ".join(c.country_name for c in closed[:5]) + ".")
+        parts.append(tr("Confini chiusi da: ", "Borders closed by: ") + ", ".join(c.country_name for c in closed[:5]) + ".")
     return " ".join(parts)
 
 
@@ -208,42 +207,45 @@ _COMPASS_SECTORS: tuple[str, ...] = (
 )
 
 
+_COMPASS_SECTORS_EN: tuple[str, ...] = ("East", "Northeast", "North", "Northwest", "West", "Southwest", "South", "Southeast")
+
+
 def compass_direction(dx: float, dy: float) -> str:
-    """Return Italian cardinal direction for galactic plane delta (y negative is North)."""
+    """Return cardinal direction for galactic plane delta (y negative is North)."""
     if abs(dx) < 1e-6 and abs(dy) < 1e-6:
-        return "Stessa posizione"
+        return tr("Stessa posizione", "Same position")
     angle_deg = math.degrees(math.atan2(-dy, dx))
     if angle_deg < 0.0:
         angle_deg += 360.0
     idx = int((angle_deg + 22.5) // 45.0) % 8
-    return _COMPASS_SECTORS[idx]
+    return (_COMPASS_SECTORS_EN if is_english() else _COMPASS_SECTORS)[idx]
 
 
 def intel_level_label(level: int) -> str:
-    """Human-readable Italian label for Stellaris intel level."""
+    """Human-readable label for Stellaris intel level."""
     if level >= 4:
-        return "Pieno"
+        return tr("Pieno", "Full")
     if level == 3:
-        return "Alto"
+        return tr("Alto", "High")
     if level == 2:
-        return "Medio"
+        return tr("Medio", "Medium")
     if level == 1:
-        return "Basso"
-    return "Sconosciuto"
+        return tr("Basso", "Low")
+    return tr("Sconosciuto", "Unknown")
 
 
 def transit_status_label(transit_status: str, owner_name: str) -> str:
-    """Human-readable Italian label for system ownership and transit permission."""
+    """Human-readable label for system ownership and transit permission."""
     owner = owner_name.strip()
     if transit_status == "proprio":
-        return "Proprio, transito aperto"
+        return tr("Proprio, transito aperto", "Owned, open borders")
     if transit_status == "chiuso":
         if owner:
-            return f"Di {owner}, confini chiusi"
-        return "Confini chiusi"
+            return tr(f"Di {owner}, confini chiusi", f"Owned by {owner}, closed borders")
+        return tr("Confini chiusi", "Closed borders")
     if owner:
-        return f"Di {owner}, transito aperto"
-    return "Neutrale, transito aperto"
+        return tr(f"Di {owner}, transito aperto", f"Owned by {owner}, open borders")
+    return tr("Neutrale, transito aperto", "Neutral, open borders")
 
 
 def _effective_origin(snapshot: GalaxySnapshot, origin_system_id: int | None) -> int | None:
@@ -329,25 +331,25 @@ def compute_routes(
 
 def _format_route_prose(route: RouteInfo | None) -> str:
     if route is None:
-        return "Distanza non disponibile"
+        return tr("Distanza non disponibile", "Distance unavailable")
     if route.jumps == 0:
-        return "Origine corrente (0 salti)"
+        return tr("Origine corrente (0 salti)", "Current origin (0 jumps)")
     if route.reachable and route.jumps is not None:
-        unit = "salto" if route.jumps == 1 else "salti"
+        unit = tr("salto", "jump") if route.jumps == 1 else tr("salti", "jumps")
         return f"{route.jumps} {unit}"
     if route.blocked_by_borders and route.jumps is not None:
-        unit = "salto" if route.jumps == 1 else "salti"
-        return f"Bloccato da confini chiusi (distanza teorica {route.jumps} {unit})"
-    return "Non raggiungibile nella rete conosciuta"
+        unit = tr("salto", "jump") if route.jumps == 1 else tr("salti", "jumps")
+        return tr(f"Bloccato da confini chiusi (distanza teorica {route.jumps} {unit})", f"Blocked by closed borders (direct distance {route.jumps} {unit})")
+    return tr("Non raggiungibile nella rete conosciuta", "Unreachable in the known network")
 
 
 def _format_route_steps(route: RouteInfo | None) -> str:
     if route is None or not route.path_names:
-        return "Nessun percorso conosciuto dall'origine."
+        return tr("Nessun percorso conosciuto dall'origine.", "No known route from origin.")
     if len(route.path_names) == 1:
-        return f"Origine: {route.path_names[0]}."
-    prefix = "Rotta: " if route.reachable else "Percorso bloccato da confini chiusi: "
-    return prefix + ", poi ".join(route.path_names) + "."
+        return tr(f"Origine: {route.path_names[0]}.", f"Origin: {route.path_names[0]}.")
+    prefix = tr("Rotta: ", "Route: ") if route.reachable else tr("Percorso bloccato da confini chiusi: ", "Route blocked by closed borders: ")
+    return prefix + tr(", poi ", ", then ").join(route.path_names) + "."
 
 
 def _filter_known_bookmarks(
@@ -374,26 +376,31 @@ def build_galaxy_atlas_view(
     """Build virtualized Galaxy Atlas overview listing ONLY known systems."""
     smap = snapshot.system_map()
     origin_id = _effective_origin(snapshot, origin_system_id)
-    origin_name = smap[origin_id].name if origin_id is not None and origin_id in smap else "Nessuna"
+    origin_name = smap[origin_id].name if origin_id is not None and origin_id in smap else tr("Nessuna", "None")
     routes = compute_routes(snapshot, origin_id)
     unknown_count = max(0, int(snapshot.total_galaxy_systems) - len(snapshot.systems))
     bm_list = _filter_known_bookmarks(smap, bookmarks)
     bm_by_sys = {sid: slot for slot, sid, _name in bm_list}
 
+    sec_summary = tr("Riepilogo Galassia", "Galaxy Summary")
+    sec_known = tr("Sistemi Conosciuti", "Known Systems")
+    sec_bm = tr("Segnalibri", "Bookmarks")
+    sec_actions = tr("Azioni Atlante", "Atlas Actions")
+
     items: list[VirtualItem] = []
     items.append(
         VirtualItem(
             item_id="atlas:summary:info",
-            label="Riepilogo",
-            value=(
-                f"{len(snapshot.systems)} sistemi conosciuti su {snapshot.total_galaxy_systems} totali, "
-                f"{unknown_count} nascosti dalla nebbia di guerra. Origine salti: {origin_name}."
+            label=tr("Riepilogo", "Summary"),
+            value=tr(
+                f"{len(snapshot.systems)} sistemi conosciuti su {snapshot.total_galaxy_systems} totali, {unknown_count} nascosti dalla nebbia di guerra. Origine salti: {origin_name}.",
+                f"{len(snapshot.systems)} known systems out of {snapshot.total_galaxy_systems} total, {unknown_count} hidden by fog of war. Jump origin: {origin_name}.",
             ),
             kind=VirtualItemKind.TEXT,
             enabled=True,
             checked=None,
             focused=False,
-            section="Riepilogo Galassia",
+            section=sec_summary,
             target_point=None,
         )
     )
@@ -412,17 +419,17 @@ def build_galaxy_atlas_view(
         r = routes.get(node.system_id)
         parts = [
             _format_route_prose(r),
-            f"informazioni {intel_level_label(node.intel_level)}",
+            tr(f"informazioni {intel_level_label(node.intel_level)}", f"intel {intel_level_label(node.intel_level)}"),
             transit_status_label(node.transit_status, node.owner_name),
-            f"{len(node.hyperlanes)} iperlinee",
+            tr(f"{len(node.hyperlanes)} iperlinee", f"{len(node.hyperlanes)} hyperlanes"),
         ]
         if node.bodies_hidden_by_intel:
-            parts.append("corpi non ancora rilevati")
+            parts.append(tr("corpi non ancora rilevati", "bodies not yet detected"))
         elif node.total_bodies > 0:
-            parts.append(f"{node.total_bodies} corpi, {node.surveyed_count} ispezionati")
+            parts.append(tr(f"{node.total_bodies} corpi, {node.surveyed_count} ispezionati", f"{node.total_bodies} bodies, {node.surveyed_count} surveyed"))
         slot = bm_by_sys.get(node.system_id)
         if slot is not None:
-            parts.append(f"segnalibro {slot}")
+            parts.append(tr(f"segnalibro {slot}", f"bookmark {slot}"))
         items.append(
             VirtualItem(
                 item_id=f"atlas:sys:{node.system_id}",
@@ -432,7 +439,7 @@ def build_galaxy_atlas_view(
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Sistemi Conosciuti",
+                section=sec_known,
                 target_point=None,
             )
         )
@@ -449,7 +456,7 @@ def build_galaxy_atlas_view(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section="Segnalibri",
+                    section=sec_bm,
                     target_point=None,
                 )
             )
@@ -457,52 +464,22 @@ def build_galaxy_atlas_view(
         items.append(
             VirtualItem(
                 item_id="atlas:bm:empty",
-                label="Nessun segnalibro salvato",
-                value="Apri un sistema e premi Invio su Aggiungi segnalibro oppure Control Shift Numpad da 1 a 9.",
+                label=tr("Nessun segnalibro salvato", "No bookmarks saved"),
+                value=tr("Apri un sistema e premi Invio su Aggiungi segnalibro oppure Control Shift Numpad da 1 a 9.", "Open a system and press Enter on Add bookmark or Control Shift Numpad 1 to 9."),
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
                 focused=False,
-                section="Segnalibri",
+                section=sec_bm,
                 target_point=None,
             )
         )
 
     items.extend(
         (
-            VirtualItem(
-                item_id="atlas:action:refresh",
-                label="Aggiorna Atlante",
-                value="Rilegge i sistemi conosciuti e i permessi di transito.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Azioni Atlante",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="atlas:action:reset_origin",
-                label="Reimposta origine sulla capitale",
-                value="Riporta il calcolo dei salti al sistema capitale.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=snapshot.capital_system_id is not None and snapshot.capital_system_id in smap,
-                checked=None,
-                focused=False,
-                section="Azioni Atlante",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="atlas:action:close",
-                label="Chiudi Atlante",
-                value="Torna alla schermata precedente.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Azioni Atlante",
-                target_point=None,
-            ),
+            VirtualItem(item_id="atlas:action:refresh", label=tr("Aggiorna Atlante", "Refresh Atlas"), value=tr("Rilegge i sistemi conosciuti e i permessi di transito.", "Reloads known systems and transit permissions."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
+            VirtualItem(item_id="atlas:action:reset_origin", label=tr("Reimposta origine sulla capitale", "Reset origin to capital"), value=tr("Riporta il calcolo dei salti al sistema capitale.", "Sets jump calculation back to the capital system."), kind=VirtualItemKind.BUTTON, enabled=snapshot.capital_system_id is not None and snapshot.capital_system_id in smap, checked=None, focused=False, section=sec_actions, target_point=None),
+            VirtualItem(item_id="atlas:action:close", label=tr("Chiudi Atlante", "Close Atlas"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
         )
     )
 
@@ -513,8 +490,8 @@ def build_galaxy_atlas_view(
 
     return VirtualView(
         view_id="atlas:overview",
-        title="Atlante Galattico",
-        subtitle=f"{len(snapshot.systems)} sistemi conosciuti, origine {origin_name}",
+        title=tr("Atlante Galattico", "Galaxy Atlas"),
+        subtitle=tr(f"{len(snapshot.systems)} sistemi conosciuti, origine {origin_name}", f"{len(snapshot.systems)} known systems, origin {origin_name}"),
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
@@ -539,53 +516,17 @@ def build_system_detail_view(
     bm_list = _filter_known_bookmarks(smap, bookmarks)
     bm_slot = next((slot for slot, sid, _name in bm_list if sid == system_id), None)
 
+    sec_state = tr("Stato Sistema", "System Status")
+    sec_hl = tr("Iperlinee", "Hyperlanes")
+    sec_bodies = tr("Corpi Celesti", "Celestial Bodies")
+    sec_sys_actions = tr("Azioni Sistema", "System Actions")
     items: list[VirtualItem] = []
     items.extend(
         (
-            VirtualItem(
-                item_id="atlas:info:class",
-                label="Classe stella",
-                value=node.star_class or "Sconosciuta",
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Stato Sistema",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="atlas:info:ownership",
-                label="Controllo e transito",
-                value=transit_status_label(node.transit_status, node.owner_name),
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Stato Sistema",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="atlas:info:intel",
-                label="Livello informazioni",
-                value=intel_level_label(node.intel_level),
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Stato Sistema",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="atlas:info:route",
-                label="Distanza dall'origine",
-                value=f"{_format_route_prose(route)}. {_format_route_steps(route)}",
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Stato Sistema",
-                target_point=None,
-            ),
+            VirtualItem(item_id="atlas:info:class", label=tr("Classe stella", "Star class"), value=node.star_class or tr("Sconosciuta", "Unknown"), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_state, target_point=None),
+            VirtualItem(item_id="atlas:info:ownership", label=tr("Controllo e transito", "Ownership and transit"), value=transit_status_label(node.transit_status, node.owner_name), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_state, target_point=None),
+            VirtualItem(item_id="atlas:info:intel", label=tr("Livello informazioni", "Intel level"), value=intel_level_label(node.intel_level), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_state, target_point=None),
+            VirtualItem(item_id="atlas:info:route", label=tr("Distanza dall'origine", "Distance from origin"), value=f"{_format_route_prose(route)}. {_format_route_steps(route)}", kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_state, target_point=None),
         )
     )
 
@@ -593,170 +534,44 @@ def build_system_detail_view(
         for idx, edge in enumerate(node.hyperlanes):
             if edge.known and edge.target_system_id is not None and edge.target_system_id in smap:
                 target_node = smap[edge.target_system_id]
-                desc = (
-                    f"{edge.direction}, lunghezza {edge.length:.0f}, "
-                    f"{transit_status_label(target_node.transit_status, target_node.owner_name)}"
+                desc = tr(
+                    f"{edge.direction}, lunghezza {edge.length:.0f}, {transit_status_label(target_node.transit_status, target_node.owner_name)}",
+                    f"{edge.direction}, length {edge.length:.0f}, {transit_status_label(target_node.transit_status, target_node.owner_name)}",
                 )
-                items.append(
-                    VirtualItem(
-                        item_id=f"atlas:hl:{edge.target_system_id}",
-                        label=target_node.name,
-                        value=desc,
-                        kind=VirtualItemKind.BUTTON,
-                        enabled=True,
-                        checked=None,
-                        focused=False,
-                        section="Iperlinee",
-                        target_point=None,
-                    )
-                )
+                items.append(VirtualItem(item_id=f"atlas:hl:{edge.target_system_id}", label=target_node.name, value=desc, kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_hl, target_point=None))
             else:
                 dir_txt = f"{edge.direction}, " if edge.direction else ""
-                items.append(
-                    VirtualItem(
-                        item_id=f"atlas:hl:unknown:{idx}",
-                        label="Sistema sconosciuto",
-                        value=f"{dir_txt}nebbia di guerra",
-                        kind=VirtualItemKind.TEXT,
-                        enabled=False,
-                        checked=None,
-                        focused=False,
-                        section="Iperlinee",
-                        target_point=None,
-                    )
-                )
+                items.append(VirtualItem(item_id=f"atlas:hl:unknown:{idx}", label=tr("Sistema sconosciuto", "Unknown system"), value=f"{dir_txt}{tr('nebbia di guerra', 'fog of war')}", kind=VirtualItemKind.TEXT, enabled=False, checked=None, focused=False, section=sec_hl, target_point=None))
     else:
-        items.append(
-            VirtualItem(
-                item_id="atlas:hl:none",
-                label="Nessuna iperlinea",
-                value="Questo sistema non presenta connessioni note.",
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Iperlinee",
-                target_point=None,
-            )
-        )
+        items.append(VirtualItem(item_id="atlas:hl:none", label=tr("Nessuna iperlinea", "No hyperlanes"), value=tr("Questo sistema non presenta connessioni note.", "This system has no known connections."), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_hl, target_point=None))
 
     if node.bodies_hidden_by_intel:
-        items.append(
-            VirtualItem(
-                item_id="atlas:body:hidden",
-                label="Corpi celesti nascosti",
-                value="Livello informazioni insufficiente per rilevare pianeti e corpi del sistema.",
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Corpi Celesti",
-                target_point=None,
-            )
-        )
+        items.append(VirtualItem(item_id="atlas:body:hidden", label=tr("Corpi celesti nascosti", "Celestial bodies hidden"), value=tr("Livello informazioni insufficiente per rilevare pianeti e corpi del sistema.", "Intel level too low to detect planets and bodies in this system."), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_bodies, target_point=None))
     elif node.bodies:
         for idx, body in enumerate(node.bodies):
-            b_parts = [body.planet_class or "Corpo celeste"]
+            b_parts = [body.planet_class or tr("Corpo celeste", "Celestial body")]
             if body.size > 0 and not body.is_star:
-                b_parts.append(f"taglia {body.size}")
+                b_parts.append(tr(f"taglia {body.size}", f"size {body.size}"))
             if body.is_colony and body.owner_name:
-                b_parts.append(f"colonia di {body.owner_name}")
+                b_parts.append(tr(f"colonia di {body.owner_name}", f"colony of {body.owner_name}"))
             elif body.is_colony:
-                b_parts.append("colonizzato")
+                b_parts.append(tr("colonizzato", "colonized"))
             if body.surveyed:
-                b_parts.append("ispezionato")
+                b_parts.append(tr("ispezionato", "surveyed"))
             elif not body.is_star:
-                b_parts.append("non ispezionato")
-            items.append(
-                VirtualItem(
-                    item_id=f"atlas:body:{node.system_id}:{idx}",
-                    label=body.name,
-                    value=", ".join(b_parts),
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section="Corpi Celesti",
-                    target_point=None,
-                )
-            )
+                b_parts.append(tr("non ispezionato", "unsurveyed"))
+            items.append(VirtualItem(item_id=f"atlas:body:{node.system_id}:{idx}", label=body.name, value=", ".join(b_parts), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_bodies, target_point=None))
     else:
-        items.append(
-            VirtualItem(
-                item_id="atlas:body:none",
-                label="Nessun corpo celeste rilevato",
-                value="",
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Corpi Celesti",
-                target_point=None,
-            )
-        )
+        items.append(VirtualItem(item_id="atlas:body:none", label=tr("Nessun corpo celeste rilevato", "No celestial bodies detected"), value="", kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_bodies, target_point=None))
 
-    bm_label = (
-        f"Rimuovi segnalibro (slot {bm_slot})"
-        if bm_slot is not None
-        else "Aggiungi segnalibro"
-    )
+    bm_label = tr(f"Rimuovi segnalibro (slot {bm_slot})", f"Remove bookmark (slot {bm_slot})") if bm_slot is not None else tr("Aggiungi segnalibro", "Add bookmark")
     items.extend(
         (
-            VirtualItem(
-                item_id=f"atlas:action:set_origin:{node.system_id}",
-                label="Imposta come origine salti",
-                value="Calcola distanze e rotte partendo da questo sistema.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=origin_id != node.system_id,
-                checked=None,
-                focused=False,
-                section="Azioni Sistema",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id=f"atlas:action:toggle_bm:{node.system_id}",
-                label=bm_label,
-                value="Salva o rimuove questo sistema nei segnalibri persistenti della partita.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=bm_slot is not None,
-                focused=False,
-                section="Azioni Sistema",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id=f"atlas:action:center:{node.system_id}",
-                label="Centra sulla mappa tramite Ricerca Rapida",
-                value="Apre la Ricerca Rapida Sistemi cercando il nome del sistema senza scrivere in memoria.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Azioni Sistema",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="atlas:action:back",
-                label="Torna all'elenco sistemi",
-                value="Ritorna alla panoramica dell'Atlante Galattico.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Azioni Sistema",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="atlas:action:close",
-                label="Chiudi Atlante",
-                value="Torna alla schermata precedente.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Azioni Sistema",
-                target_point=None,
-            ),
+            VirtualItem(item_id=f"atlas:action:set_origin:{node.system_id}", label=tr("Imposta come origine salti", "Set as jump origin"), value=tr("Calcola distanze e rotte partendo da questo sistema.", "Computes distances and routes starting from this system."), kind=VirtualItemKind.BUTTON, enabled=origin_id != node.system_id, checked=None, focused=False, section=sec_sys_actions, target_point=None),
+            VirtualItem(item_id=f"atlas:action:toggle_bm:{node.system_id}", label=bm_label, value=tr("Salva o rimuove questo sistema nei segnalibri persistenti della partita.", "Saves or removes this system in persistent campaign bookmarks."), kind=VirtualItemKind.BUTTON, enabled=True, checked=bm_slot is not None, focused=False, section=sec_sys_actions, target_point=None),
+            VirtualItem(item_id=f"atlas:action:center:{node.system_id}", label=tr("Centra sulla mappa tramite Ricerca Rapida", "Center on map via Quick Search"), value=tr("Apre la Ricerca Rapida Sistemi cercando il nome del sistema senza scrivere in memoria.", "Opens Quick System Search with the system name without writing memory."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_sys_actions, target_point=None),
+            VirtualItem(item_id="atlas:action:back", label=tr("Torna all'elenco sistemi", "Back to systems list"), value=tr("Ritorna alla panoramica dell'Atlante Galattico.", "Returns to the Galaxy Atlas overview."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_sys_actions, target_point=None),
+            VirtualItem(item_id="atlas:action:close", label=tr("Chiudi Atlante", "Close Atlas"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_sys_actions, target_point=None),
         )
     )
 
@@ -767,11 +582,8 @@ def build_system_detail_view(
 
     return VirtualView(
         view_id=f"atlas:system:{node.system_id}",
-        title=f"Sistema {node.name}",
-        subtitle=(
-            f"{_format_route_prose(route)}, "
-            f"{transit_status_label(node.transit_status, node.owner_name)}"
-        ),
+        title=tr(f"Sistema {node.name}", f"System {node.name}"),
+        subtitle=f"{_format_route_prose(route)}, {transit_status_label(node.transit_status, node.owner_name)}",
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
@@ -790,76 +602,22 @@ def build_bookmarks_view(
     routes = compute_routes(snapshot, origin_id)
     bm_list = _filter_known_bookmarks(smap, bookmarks)
 
+    sec_saved = tr("Segnalibri Salvati", "Saved Bookmarks")
+    sec_actions = tr("Azioni Segnalibri", "Bookmark Actions")
     items: list[VirtualItem] = []
     if bm_list:
         for slot, sid, sname in bm_list:
             node = smap[sid]
             r = routes.get(sid)
-            items.append(
-                VirtualItem(
-                    item_id=f"atlas:bm:open:{slot}:{sid}",
-                    label=f"Slot {slot}: {sname}",
-                    value=f"{_format_route_prose(r)}, {transit_status_label(node.transit_status, node.owner_name)}",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section="Segnalibri Salvati",
-                    target_point=None,
-                )
-            )
-            items.append(
-                VirtualItem(
-                    item_id=f"atlas:bm:remove:{slot}:{sid}",
-                    label=f"Rimuovi slot {slot}: {sname}",
-                    value="Elimina questo segnalibro dalla partita corrente.",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section="Segnalibri Salvati",
-                    target_point=None,
-                )
-            )
+            items.append(VirtualItem(item_id=f"atlas:bm:open:{slot}:{sid}", label=f"Slot {slot}: {sname}", value=f"{_format_route_prose(r)}, {transit_status_label(node.transit_status, node.owner_name)}", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None))
+            items.append(VirtualItem(item_id=f"atlas:bm:remove:{slot}:{sid}", label=tr(f"Rimuovi slot {slot}: {sname}", f"Remove slot {slot}: {sname}"), value=tr("Elimina questo segnalibro dalla partita corrente.", "Deletes this bookmark from the current campaign."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None))
     else:
-        items.append(
-            VirtualItem(
-                item_id="atlas:bm:empty",
-                label="Nessun segnalibro salvato",
-                value="Apri l'Atlante con Alt G, seleziona un sistema e salvalo con Aggiungi segnalibro o Control Shift Numpad da 1 a 9.",
-                kind=VirtualItemKind.TEXT,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Segnalibri Salvati",
-                target_point=None,
-            )
-        )
+        items.append(VirtualItem(item_id="atlas:bm:empty", label=tr("Nessun segnalibro salvato", "No bookmarks saved"), value=tr("Apri l'Atlante con Alt G, seleziona un sistema e salvalo con Aggiungi segnalibro o Control Shift Numpad da 1 a 9.", "Open the Atlas with Alt G, select a system, and save it with Add bookmark or Control Shift Numpad 1 to 9."), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None))
 
     items.extend(
         (
-            VirtualItem(
-                item_id="atlas:action:open_atlas",
-                label="Apri Atlante Galattico",
-                value="Mostra tutti i sistemi conosciuti della partita.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Azioni Segnalibri",
-                target_point=None,
-            ),
-            VirtualItem(
-                item_id="atlas:action:close",
-                label="Chiudi Segnalibri",
-                value="Torna alla schermata precedente.",
-                kind=VirtualItemKind.BUTTON,
-                enabled=True,
-                checked=None,
-                focused=False,
-                section="Azioni Segnalibri",
-                target_point=None,
-            ),
+            VirtualItem(item_id="atlas:action:open_atlas", label=tr("Apri Atlante Galattico", "Open Galaxy Atlas"), value=tr("Mostra tutti i sistemi conosciuti della partita.", "Shows all known systems in the campaign."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
+            VirtualItem(item_id="atlas:action:close", label=tr("Chiudi Segnalibri", "Close Bookmarks"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
         )
     )
 
@@ -870,8 +628,8 @@ def build_bookmarks_view(
 
     return VirtualView(
         view_id="atlas:bookmarks",
-        title="Segnalibri Galattici",
-        subtitle=f"{len(bm_list)} segnalibri salvati in questa partita",
+        title=tr("Segnalibri Galattici", "Galactic Bookmarks"),
+        subtitle=tr(f"{len(bm_list)} segnalibri salvati in questa partita", f"{len(bm_list)} bookmarks saved in this campaign"),
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
@@ -885,7 +643,7 @@ def format_atlas_summary(
     system_id: int | None = None,
     origin_system_id: int | None = None,
 ) -> str:
-    """Return concise linear Italian speech summary for Numpad Divide in Atlas modes."""
+    """Return concise linear bilingual (IT/EN) speech summary for Numpad Divide in Atlas modes."""
     smap = snapshot.system_map()
     origin_id = _effective_origin(snapshot, origin_system_id)
     routes = compute_routes(snapshot, origin_id)
@@ -895,25 +653,21 @@ def format_atlas_summary(
         known_hl = sum(1 for e in node.hyperlanes if e.known)
         unk_hl = len(node.hyperlanes) - known_hl
         bodies_txt = (
-            "corpi nascosti dalla nebbia di guerra"
+            tr("corpi nascosti dalla nebbia di guerra", "bodies hidden by fog of war")
             if node.bodies_hidden_by_intel
-            else f"{node.total_bodies} corpi, {node.surveyed_count} ispezionati"
+            else tr(f"{node.total_bodies} corpi, {node.surveyed_count} ispezionati", f"{node.total_bodies} bodies, {node.surveyed_count} surveyed")
         )
-        known_lbl = "1 iperlinea nota" if known_hl == 1 else f"{known_hl} iperlinee note"
-        unk_lbl = "1 sconosciuta" if unk_hl == 1 else f"{unk_hl} sconosciute"
-        return (
-            f"Sistema {node.name}, {node.star_class or 'classe sconosciuta'}. "
-            f"{transit_status_label(node.transit_status, node.owner_name)}. "
-            f"Informazioni {intel_level_label(node.intel_level)}. "
-            f"{_format_route_prose(r)}. "
-            f"{known_lbl}, {unk_lbl}. {bodies_txt}."
+        known_lbl = tr("1 iperlinea nota", "1 known hyperlane") if known_hl == 1 else tr(f"{known_hl} iperlinee note", f"{known_hl} known hyperlanes")
+        unk_lbl = tr("1 sconosciuta", "1 unknown") if unk_hl == 1 else tr(f"{unk_hl} sconosciute", f"{unk_hl} unknown")
+        return tr(
+            f"Sistema {node.name}, {node.star_class or 'classe sconosciuta'}. {transit_status_label(node.transit_status, node.owner_name)}. Informazioni {intel_level_label(node.intel_level)}. {_format_route_prose(r)}. {known_lbl}, {unk_lbl}. {bodies_txt}.",
+            f"System {node.name}, {node.star_class or 'unknown class'}. {transit_status_label(node.transit_status, node.owner_name)}. Intel {intel_level_label(node.intel_level)}. {_format_route_prose(r)}. {known_lbl}, {unk_lbl}. {bodies_txt}.",
         )
     if view.view_id == "atlas:bookmarks":
         return f"{view.title}. {view.subtitle}."
     unknown_count = max(0, int(snapshot.total_galaxy_systems) - len(snapshot.systems))
-    origin_name = smap[origin_id].name if origin_id is not None and origin_id in smap else "Nessuna"
-    return (
-        f"Atlante Galattico di {snapshot.player_name or 'Impero corrente'}. "
-        f"{len(snapshot.systems)} sistemi conosciuti su {snapshot.total_galaxy_systems}, "
-        f"{unknown_count} nascosti dalla nebbia di guerra. Origine salti: {origin_name}."
+    origin_name = smap[origin_id].name if origin_id is not None and origin_id in smap else tr("Nessuna", "None")
+    return tr(
+        f"Atlante Galattico di {snapshot.player_name or 'Impero corrente'}. {len(snapshot.systems)} sistemi conosciuti su {snapshot.total_galaxy_systems}, {unknown_count} nascosti dalla nebbia di guerra. Origine salti: {origin_name}.",
+        f"Galaxy Atlas for {snapshot.player_name or 'current empire'}. {len(snapshot.systems)} known systems out of {snapshot.total_galaxy_systems}, {unknown_count} hidden by fog of war. Jump origin: {origin_name}.",
     )

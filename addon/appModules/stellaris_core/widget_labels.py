@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from .i18n import is_english
 from .models import RawWidgetNode, WidgetKind
 
 _INLINE_TOKEN_RE = re.compile(
@@ -78,7 +79,6 @@ _WIDGET_NAME_LABELS_IT: dict[str, str] = {
     "goto_site": "Vai al sito",
     "zoom": "Centra",
     "refresh": "Aggiorna",
-    "zoom": "Centra",
     "focus": "Centra",
     "focus_on": "Centra",
     "follow": "Segui",
@@ -476,17 +476,129 @@ def is_decorative_widget(widget: RawWidgetNode) -> bool:
     return False
 
 
+_WIDGET_NAME_LABELS_EN: dict[str, str] = {
+    "close": "Close", "close_button": "Close", "leader_pool_close": "Close",
+    "back": "Back", "back_button": "Back", "cancel": "Cancel", "cancel_button": "Cancel",
+    "ok": "OK", "okbutton": "OK", "confirm": "Confirm", "agree": "Accept",
+    "agreeall": "Accept all", "decline": "Decline", "yes": "Yes", "no": "No",
+    "apply": "Apply", "save": "Save", "save_game": "Save game", "load": "Load",
+    "load_game": "Load game", "delete": "Delete", "remove": "Remove", "add": "Add",
+    "rename": "Rename", "upgrade": "Upgrade", "repair": "Repair", "disband": "Disband",
+    "disband_all": "Disband all", "dismantle": "Dismantle", "retrofit": "Retrofit",
+    "merge": "Merge", "split": "Split", "transfer": "Transfer", "reinforce": "Reinforce",
+    "home": "Home base", "home_base": "Home base", "go_to": "Go to", "goto": "Go to",
+    "goto_site": "Go to site", "zoom": "Focus", "refresh": "Refresh", "focus": "Focus",
+    "focus_on": "Focus", "follow": "Follow", "patrol": "Patrol", "bombard": "Bombard",
+    "orbital_bombardment": "Orbital bombardment", "return": "Return",
+    "return_to_base": "Return to base", "stop": "Stop", "clear": "Clear",
+    "clear_filter": "Clear filters", "clear_blocker": "Clear blocker", "reset": "Reset",
+    "default": "Default", "sort": "Sort", "filter": "Filter", "prev": "Previous",
+    "previous": "Previous", "next": "Next", "increase": "Increase", "decrease": "Decrease",
+    "plus": "Increase", "minus": "Decrease", "expand": "Expand", "unexpand": "Collapse",
+    "collapse": "Collapse", "auto_explore": "Auto explore", "auto_survey": "Auto survey",
+    "auto_build": "Auto build", "auto_construct": "Auto construct",
+    "auto_generate": "Auto generate", "auto_upgrade": "Auto upgrade",
+    "auto_design": "Auto design", "build": "Build", "construct": "Build",
+    "demolish": "Demolish", "destroy": "Destroy", "replace": "Replace",
+    "enable": "Enable", "disable": "Disable", "toggle": "Toggle", "play": "Play",
+    "continue": "Continue", "pause": "Pause", "resume": "Resume", "exit": "Exit",
+    "quit": "Quit", "settings": "Settings", "options": "Options", "help": "Help",
+    "info": "Information", "details": "Details", "research": "Research",
+    "investigate": "Investigate", "leave": "Leave", "accept": "Accept", "reject": "Reject",
+    "propose": "Propose", "offer": "Offer", "trade": "Trade", "colonize": "Colonize",
+    "terraform": "Terraform", "resettle": "Resettle", "recruit": "Recruit", "hire": "Hire",
+    "dismiss": "Dismiss", "assign": "Assign", "unassign": "Unassign", "random": "Random",
+    "randomize": "Randomize", "reroll": "Reroll", "buy": "Buy", "sell": "Sell",
+    "open": "Open", "show": "Show", "hide": "Hide", "lock": "Lock", "unlock": "Unlock",
+    "mute": "Mute", "shuffle": "Shuffle", "volume": "Volume", "copy": "Copy",
+    "create": "Create", "new": "New", "start": "Start", "done": "Done", "send": "Send",
+    "vote": "Vote", "vote_yes": "Vote yes", "vote_no": "Vote no", "support": "Support",
+    "oppose": "Oppose", "abstain": "Abstain", "elect": "Elect", "retreat": "Retreat",
+    "embark": "Embark", "land": "Land", "survey": "Survey", "excavate": "Excavate",
+    "explore": "Explore", "cloak": "Cloak", "passive": "Passive stance",
+    "aggressive": "Aggressive stance", "evasive": "Evasive stance",
+    "jump_drive": "Jump drive", "take_point": "Take point", "call_in_favors": "Call in favors",
+    "put_on_market": "Put on market", "validate": "Validate", "observe": "Observe",
+    "resign": "Resign", "tts": "Native TTS", "wiki": "Wiki", "move_capital": "Move capital",
+    "local_saves": "Local saves", "cloud_saves": "Cloud saves", "cloud": "Cloud save",
+    "cloud_save": "Cloud save", "ironman": "Ironman mode", "overwrite": "Overwrite",
+    "edit": "Edit", "select": "Select", "policy": "Policy", "edict": "Edict",
+    "decision": "Decision", "discoveries": "Discoveries", "new_design": "New design",
+    "save_design": "Save design", "delete_design": "Delete design", "clear_design": "Clear design",
+    "save_name": "Save name", "filename": "File name", "name": "Name", "search": "Search",
+    "search_box": "Search", "add_claim": "Add claim", "remove_claim": "Remove claim",
+    "priority_upwards": "Move up", "priority_downwards": "Move down",
+    "up_arrow": "Move up", "down_arrow": "Move down", "inspect": "Inspect", "track": "Track",
+    "view_site": "Open site", "scientist": "Assign scientist", "advisor_button": "Advisor",
+    "toggle_topic": "Toggle topic", "play_track": "Play track", "disable_track": "Toggle track",
+    "optiona": "Option A", "optionb": "Option B", "optionc": "Option C",
+    "set_war_goal": "Set war goal", "open_catalog": "Open catalog",
+    "open_diplomacy": "Open diplomacy", "open_espionage": "Open espionage",
+    "open_fleet_manager": "Open Fleet Manager", "open_designer": "Open Ship Designer",
+    "go_to_planet_view": "Open planet", "rename_button": "Rename",
+    "empire_rename": "Rename empire", "colony_rename": "Rename colony",
+    "starbase_rename": "Rename starbase", "federation_rename": "Rename federation",
+    "alliance_rename": "Rename alliance", "army_rename": "Rename army",
+    "filter_checkbox_default": "Show regular empires",
+    "filter_checkbox_fallen_empire": "Show fallen empires",
+    "filter_checkbox_primitive": "Show pre-FTL civilizations",
+    "filter_checkbox_other": "Show other empires",
+    "filter_checkbox_non_player": "Show AI empires only",
+    "activate_council_agenda": "Activate council agenda",
+    "activate_council_agenda_button": "Activate council agenda",
+    "council_agenda_button": "Select council agenda",
+    "early_activate_council_agenda": "Activate agenda early",
+    "early_activate_council_agenda_button": "Activate agenda early",
+    "assign_character_button": "Assign leader", "expand_leader_button": "Expand leader details",
+    "hire_leader_button": "Hire leader", "dismiss_leader_button": "Dismiss leader",
+    "ascension_perk_button": "Ascension perk slot", "tradition_adopt_button": "Adopt tradition",
+    "category_adopt_button": "Adopt tradition tree",
+    "set_rights_or_policy_button": "Rights and policies", "modify_button": "Modify species",
+    "apply_template_or_uplift_button": "Apply template",
+    "species_entry_expand": "Expand subspecies", "unlock_slot_button": "Unlock slot",
+    "government_reform": "Reform government", "emergency_election_button": "Emergency election",
+    "collapse_all_button": "Collapse all",
+}
+
+_SPRITE_LABELS_EN: dict[str, str] = {
+    "auto_explore": "Auto explore", "auto_survey": "Auto survey",
+    "auto_construct": "Auto construct", "auto_build": "Auto build",
+    "auto_upgrade": "Auto upgrade", "fleet_action_move": "Move",
+    "fleet_action_attack": "Attack", "fleet_action_repair": "Repair",
+    "fleet_action_upgrade": "Upgrade", "fleet_action_return": "Return",
+    "fleet_action_stop": "Stop", "fleet_action_merge": "Merge",
+    "fleet_action_split": "Split", "fleet_action_disband": "Disband",
+    "fleet_action_patrol": "Patrol", "fleet_action_bombard": "Bombard",
+    "fleet_action_follow": "Follow", "fleet_action_cloak": "Cloak",
+    "fleet_action_jump": "Jump drive", "fleet_action_survey": "Survey system",
+    "fleet_action_build_mining": "Build mining stations",
+    "fleet_action_build_research": "Build research stations",
+    "fleet_action_build_starbase": "Build outpost",
+    "fleet_action_colonize": "Colonize", "fleet_action_excavate": "Excavate site",
+    "fleet_action_assist_research": "Assist research",
+    "fleet_action_land": "Land armies", "fleet_action_embark": "Embark armies",
+    "fleet_action_home": "Home base", "fleet_action_passive": "Passive stance",
+    "fleet_action_aggressive": "Aggressive stance", "fleet_action_evasive": "Evasive stance",
+    "ship_designer": "Ship Designer", "settings": "Settings", "close": "Close",
+    "plus": "Increase", "minus": "Decrease", "add": "Add", "remove": "Remove",
+    "delete": "Delete", "rename": "Rename", "refresh": "Refresh",
+    "zoom": "Focus", "focus": "Focus", "goto": "Go to", "sort": "Sort",
+    "filter": "Filter", "search": "Search", "locked": "Locked", "unlocked": "Unlocked",
+}
+
+
 def _translate_widget_name(name: str) -> str:
     raw = name.strip().lower()
     if not raw:
         return ""
-    if raw in _WIDGET_NAME_LABELS_IT:
-        return _WIDGET_NAME_LABELS_IT[raw]
+    table = _WIDGET_NAME_LABELS_EN if is_english() else _WIDGET_NAME_LABELS_IT
+    if raw in table:
+        return table[raw]
     for suffix in ("_button", "_btn", "_checkbox", "_editbox", "_box", "_icon", "_tab", "button", "btn"):
         if raw.endswith(suffix):
             stem = raw[: -len(suffix)]
-            if stem in _WIDGET_NAME_LABELS_IT:
-                return _WIDGET_NAME_LABELS_IT[stem]
+            if stem in table:
+                return table[stem]
     return ""
 
 
@@ -498,42 +610,54 @@ def _translate_sprite(sprite_name: str) -> str:
     for prefix in ("button_", "icon_", "btn_", "topbar_", "outliner_"):
         if stem.startswith(prefix):
             stem = stem[len(prefix) :]
-    if stem in _SPRITE_LABELS_IT:
-        return _SPRITE_LABELS_IT[stem]
-    for key, label in _SPRITE_LABELS_IT.items():
+    en = is_english()
+    sp_table = _SPRITE_LABELS_EN if en else _SPRITE_LABELS_IT
+    if stem in sp_table:
+        return sp_table[stem]
+    for key, label in sp_table.items():
         if stem.endswith(key) or key == stem:
             return label
-    # Strict token translation: return text only if every non-numeric token is translated to Italian.
     parts = [p for p in stem.split("_") if p and not p.isdigit()]
     if not parts:
         return ""
     translated: list[str] = []
     for tok in parts:
-        if tok in _TOKEN_TRANSLATIONS_IT:
-            it_tok = _TOKEN_TRANSLATIONS_IT[tok]
-            if it_tok:
-                translated.append(it_tok)
+        if en:
+            if tok in _WIDGET_NAME_LABELS_EN:
+                translated.append(_WIDGET_NAME_LABELS_EN[tok])
+            elif tok in _TOKEN_TRANSLATIONS_IT:
+                val = _TOKEN_TRANSLATIONS_IT[tok]
+                if val:
+                    translated.append(tok)
+            else:
+                return ""
         else:
-            return ""
+            if tok in _TOKEN_TRANSLATIONS_IT:
+                it_tok = _TOKEN_TRANSLATIONS_IT[tok]
+                if it_tok:
+                    translated.append(it_tok)
+            else:
+                return ""
     if not translated:
         return ""
     return " ".join(translated).capitalize()
 
 
 def _fallback_noun(kind: WidgetKind) -> str:
+    en = is_english()
     if kind == WidgetKind.BUTTON:
-        return "Pulsante"
+        return "Button" if en else "Pulsante"
     if kind == WidgetKind.CHECKBOX:
-        return "Casella"
+        return "Checkbox" if en else "Casella"
     if kind == WidgetKind.EDITBOX:
-        return "Campo di testo"
+        return "Text field" if en else "Campo di testo"
     if kind == WidgetKind.SPINNER:
-        return "Selettore"
+        return "Selector" if en else "Selettore"
     if kind == WidgetKind.SCROLLBAR:
-        return "Cursore"
+        return "Slider" if en else "Cursore"
     if kind == WidgetKind.DROPDOWN:
-        return "Menu a tendina"
-    return "Controllo"
+        return "Dropdown" if en else "Menu a tendina"
+    return "Control" if en else "Controllo"
 
 
 def resolve_widget_label(

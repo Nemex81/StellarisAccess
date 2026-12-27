@@ -13,6 +13,7 @@ from . import overlay_flow as _overlay_flow
 from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity
 from .galaxy_atlas import GalaxySnapshot
 from .help_catalog import format_global_help_text
+from .i18n import tr
 from .models import ProbeSnapshot, ProviderStatus
 from .navigation import NavigationState
 from .reason_labels import translate_reason_it
@@ -24,7 +25,7 @@ from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
 from .views.event_view import format_event_announcement
 from .views.fleet_view import format_fleet_orders_summary
-from .views.government_view import EMPIRE_MENU_ENTRIES
+from .views.government_view import EMPIRE_MENU_ENTRIES, get_empire_menu_entries
 from .views.ingame_hud_view import (
     build_ingame_hud_view,
     format_alerts_summary,
@@ -260,7 +261,7 @@ class AccessibilityController:
             header = f"{header}, {view.subtitle}"
         item = self._nav.current_item()
         if item is None:
-            return f"{header}. Nessun controllo disponibile."
+            return f"{header}. {tr('Nessun controllo disponibile.', 'No controls available.')}"
         desc = item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)
         return f"{header}. {desc}"
 
@@ -268,11 +269,7 @@ class AccessibilityController:
         view = self._nav.current_view
         item = self._nav.current_item()
         if view is None or item is None:
-            return self._speech.say(
-                "Nessun controllo attivo disponibile.",
-                priority=priority,
-                dedup_key="no_item",
-            )
+            return self._speech.say(tr("Nessun controllo attivo disponibile.", "No active control available."), priority=priority, dedup_key="no_item")
         return self._speech.say(
             item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position),
             priority=priority,
@@ -300,17 +297,9 @@ class AccessibilityController:
                 self._reset_atlas_state()
                 self._nav.clear()
                 if snap.status == ProviderStatus.SCHEMA_MISMATCH:
-                    self._speech.say(
-                        "Versione di Stellaris non compatibile con lo schema attuale. Comandi nativi preservati.",
-                        priority=SpeechPriority.CRITICAL,
-                        dedup_key=err_key,
-                    )
+                    self._speech.say(tr("Versione di Stellaris non compatibile con lo schema attuale. Comandi nativi preservati.", "Stellaris version is incompatible with the current schema. Native controls preserved."), priority=SpeechPriority.CRITICAL, dedup_key=err_key)
                 elif snap.status == ProviderStatus.READ_ERROR:
-                    self._speech.say(
-                        "Lettura memoria Stellaris non disponibile. Comandi nativi preservati.",
-                        priority=SpeechPriority.STATUS,
-                        dedup_key=err_key,
-                    )
+                    self._speech.say(tr("Lettura memoria Stellaris non disponibile. Comandi nativi preservati.", "Stellaris memory read unavailable. Native controls preserved."), priority=SpeechPriority.STATUS, dedup_key=err_key)
                 self._log(f"Provider non pronto: {err_key}")
             return snap
 
@@ -401,7 +390,7 @@ class AccessibilityController:
                     i.item_id for i in hud_view.items if i.item_id.startswith("hud:msg:")
                 }
                 if new_alerts:
-                    alert_msg = f"Nuovo avviso: {new_alerts[0].label}."
+                    alert_msg = tr(f"Nuovo avviso: {new_alerts[0].label}.", f"New alert: {new_alerts[0].label}.")
                     self._feed_history.record("alert", alert_msg, self._clock())
                     if self._feed_verbosity.allows("alert"):
                         self._speech.say(
@@ -411,7 +400,7 @@ class AccessibilityController:
                             dedup_key=f"hud_alert:{new_alerts[0].item_id}:{new_alerts[0].label}",
                         )
                 if new_msgs:
-                    msg_txt = f"Nuova notifica: {new_msgs[0].label}."
+                    msg_txt = tr(f"Nuova notifica: {new_msgs[0].label}.", f"New notification: {new_msgs[0].label}.")
                     self._feed_history.record("message", msg_txt, self._clock())
                     if self._feed_verbosity.allows("message"):
                         self._speech.say(
@@ -522,21 +511,21 @@ class AccessibilityController:
     def read_hud_time(self) -> None:
         hud = self._resolve_hud_view()
         if hud is None:
-            self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
+            self._speech.say(tr("Non sei nell'HUD di partita.", "You are not on the in-game HUD."), priority=SpeechPriority.USER_ACTION)
             return
         self._speech.say(format_time_summary(hud), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def read_hud_resources(self) -> None:
         hud = self._resolve_hud_view()
         if hud is None:
-            self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
+            self._speech.say(tr("Non sei nell'HUD di partita.", "You are not on the in-game HUD."), priority=SpeechPriority.USER_ACTION)
             return
         self._speech.say(format_resources_summary(hud), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def read_hud_alerts(self) -> None:
         hud = self._resolve_hud_view()
         if hud is None:
-            self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
+            self._speech.say(tr("Non sei nell'HUD di partita.", "You are not on the in-game HUD."), priority=SpeechPriority.USER_ACTION)
             return
         self._speech.say(format_alerts_summary(hud), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
@@ -544,7 +533,7 @@ class AccessibilityController:
         """Read structured empire budget with upfront deficit flags (Alt+I)."""
         hud = self._resolve_hud_view()
         if hud is None:
-            self._speech.say("Non sei nell'HUD di partita.", priority=SpeechPriority.USER_ACTION)
+            self._speech.say(tr("Non sei nell'HUD di partita.", "You are not on the in-game HUD."), priority=SpeechPriority.USER_ACTION)
             return
         msg = format_empire_budget_summary(hud)
         self._telemetry.record_command("read_empire_budget", view_id="maingui", detail=msg[:160])
@@ -575,7 +564,7 @@ class AccessibilityController:
             toggle_view_ids=("market_view", "monthly_trade_view"),
             sidebar_path="maingui/sidebar/market_button",
             fallback_y=580,
-            label_it="Il Mercato Interno",
+            label_it=tr("Il Mercato Interno", "The Internal Market"),
             cmd_name="open_market_view",
         )
 
@@ -585,7 +574,7 @@ class AccessibilityController:
             toggle_view_ids=("fleet_manager_view",),
             sidebar_path="maingui/sidebar/fleet_manager_button",
             fallback_y=420,
-            label_it="Il Gestore Flotte",
+            label_it=tr("Il Gestore Flotte", "The Fleet Manager"),
             cmd_name="open_fleet_manager_view",
         )
 
@@ -595,7 +584,7 @@ class AccessibilityController:
             toggle_view_ids=("expansion_planner_view",),
             sidebar_path="maingui/sidebar/expansion_planner_button",
             fallback_y=380,
-            label_it="Il Pianificatore Espansione",
+            label_it=tr("Il Pianificatore Espansione", "The Expansion Planner"),
             cmd_name="open_expansion_planner_view",
         )
 
@@ -658,21 +647,13 @@ class AccessibilityController:
         """Toggle centralized runtime logger between LIGHT and DEBUG levels."""
         new_level = self._telemetry.toggle_level()
         if new_level is None:
-            self._speech.say(
-                "Logger runtime non configurato in questa sessione.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            self._speech.say(tr("Logger runtime non configurato in questa sessione.", "Runtime logger not configured in this session."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return None
-        label = "Debug completo" if new_level == "debug" else "Leggero standard"
+        label = tr("Debug completo", "Full debug") if new_level == "debug" else tr("Leggero standard", "Standard light")
         self._settings = self._settings.with_field("log_level", new_level)
         if self._on_setting_changed is not None:
             self._on_setting_changed("log_level", new_level)
-        self._speech.say(
-            f"Log runtime: {label}.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        self._speech.say(tr(f"Log runtime: {label}.", f"Runtime log: {label}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         self._telemetry.record_command("toggle_log_level", detail=new_level)
         return new_level
 
@@ -710,9 +691,9 @@ class AccessibilityController:
             if updated.value and updated.value != before_val:
                 self._speech.say(f"{updated.label}: {updated.value}", priority=SpeechPriority.USER_ACTION)
             else:
-                self._speech.say(f"{updated.label}: {updated.value or 'invariato'}", priority=SpeechPriority.USER_ACTION)
+                self._speech.say(f"{updated.label}: {updated.value or tr('invariato', 'unchanged')}", priority=SpeechPriority.USER_ACTION)
         elif kind == "activate" and updated.kind == VirtualItemKind.CHECKBOX:
-            state = "selezionata" if updated.checked else "non selezionata"
+            state = tr("selezionata", "checked") if updated.checked else tr("non selezionata", "unchecked")
             self._speech.say(f"{updated.label}, {state}.", priority=SpeechPriority.USER_ACTION)
 
     def on_async_action_done(self, ok: bool, reason: str) -> None:
@@ -726,7 +707,8 @@ class AccessibilityController:
         self._pending_before_val = ""
         self._log(f"async_done kind={kind or 'unknown'} ok={ok} reason={reason}")
         if not ok:
-            self._speech.say(f"Azione non eseguita: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION)
+            err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+            self._speech.say(tr(f"Azione non eseguita: {err_txt}.", f"Action failed: {err_txt}."), priority=SpeechPriority.USER_ACTION)
             return
         self.poll_once()
         after_view_id = self._nav.current_view.view_id if self._nav.current_view is not None else ""
@@ -748,7 +730,7 @@ class AccessibilityController:
 
     def toggle_enabled(self) -> bool:
         self._enabled = not self._enabled
-        msg = "StellarisAccess attivo." if self._enabled else "StellarisAccess sospeso."
+        msg = tr("StellarisAccess attivo.", "StellarisAccess enabled.") if self._enabled else tr("StellarisAccess sospeso.", "StellarisAccess suspended.")
         self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
         return self._enabled
 
@@ -824,7 +806,7 @@ class AccessibilityController:
         if item is None:
             self._speech.say(self._announce_view_header(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
-        sec_part = f", sezione {item.section}" if item.section else ""
+        sec_part = tr(f", sezione {item.section}", f", section {item.section}") if item.section else ""
         msg = f"{view.title}{sec_part}: {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}"
         self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
@@ -834,17 +816,13 @@ class AccessibilityController:
         if self._on_setting_changed is not None:
             self._on_setting_changed("feed_verbosity", self._feed_verbosity.value)
         self._telemetry.record_command("cycle_feed_verbosity", detail=self._feed_verbosity.value)
-        self._speech.say(
-            f"Profilo annunci automatici: {self._feed_verbosity.label_it}.",
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
-        )
+        self._speech.say(tr(f"Profilo annunci automatici: {self._feed_verbosity.label}.", f"Automatic announcements profile: {self._feed_verbosity.label}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return self._feed_verbosity
 
     def navigate_history(self, action: str) -> None:
         res = self._feed_history.navigate(action)
         if res is None:
-            self._speech.say("Cronologia annunci vuota.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            self._speech.say(tr("Cronologia annunci vuota.", "Announcement history is empty."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         text, _pos, _total = res
         self._speech.say(text, priority=SpeechPriority.USER_ACTION, interrupt=True)
@@ -880,10 +858,7 @@ class AccessibilityController:
         allowed = item.prev_enabled if direction < 0 else item.next_enabled
         if not item.enabled or not allowed or pt is None:
             self._speech.beep(260.0, 40, volume=26)
-            self._speech.say(
-                "Limite raggiunto o opzione disabilitata.",
-                priority=SpeechPriority.USER_ACTION,
-            )
+            self._speech.say(tr("Limite raggiunto o opzione disabilitata.", "Limit reached or option disabled."), priority=SpeechPriority.USER_ACTION)
             return
         before_val = item.value
         clicks = max(1, min(15, int(steps)))
@@ -975,7 +950,7 @@ class AccessibilityController:
                 self._close_empire_menu(announce=True)
                 return
             key = item.item_id.rsplit(":", 1)[1]
-            entry = next((e for e in EMPIRE_MENU_ENTRIES if e[0] == key), None)
+            entry = next((e for e in get_empire_menu_entries() if e[0] == key), None)
             if entry is not None:
                 _k, label, _desc, sb_path, fy = entry
                 self._close_empire_menu(announce=False)
@@ -994,24 +969,15 @@ class AccessibilityController:
             if not item.enabled:
                 self._speech.beep(260.0, 40, volume=26)
                 if item.item_id.startswith("atlas:hl:unknown:"):
-                    self._speech.say(
-                        "Sistema sconosciuto nascosto dalla nebbia di guerra.",
-                        priority=SpeechPriority.USER_ACTION,
-                    )
+                    self._speech.say(tr("Sistema sconosciuto nascosto dalla nebbia di guerra.", "Unknown system hidden by fog of war."), priority=SpeechPriority.USER_ACTION)
                 else:
-                    self._speech.say(
-                        f"{item.label}, disabilitato.",
-                        priority=SpeechPriority.USER_ACTION,
-                    )
+                    self._speech.say(tr(f"{item.label}, disabilitato.", f"{item.label}, disabled."), priority=SpeechPriority.USER_ACTION)
                 return
             self._activate_atlas_item(item.item_id)
             return
         if not item.enabled:
             self._speech.beep(260.0, 40, volume=26)
-            self._speech.say(
-                f"{item.label}, disabilitato.",
-                priority=SpeechPriority.USER_ACTION,
-            )
+            self._speech.say(tr(f"{item.label}, disabilitato.", f"{item.label}, disabled."), priority=SpeechPriority.USER_ACTION)
             return
         if item.kind in (VirtualItemKind.SPIN_OPTION, VirtualItemKind.SLIDER):
             self._adjust_adjustable(1, steps=1)
@@ -1027,10 +993,8 @@ class AccessibilityController:
                 detail=f"vk=0x{vk:X} ok={ok} reason={reason}",
             )
             if not ok:
-                self._speech.say(
-                    f"Cambio scheda non riuscito: {translate_reason_it(reason) or 'operazione non riuscita'}.",
-                    priority=SpeechPriority.USER_ACTION,
-                )
+                err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+                self._speech.say(tr(f"Cambio scheda non riuscito: {err_txt}.", f"Tab switch failed: {err_txt}."), priority=SpeechPriority.USER_ACTION)
                 return
             self._speech.beep(660.0, 20, volume=24)
             if reason != "dispatched_async":
@@ -1041,10 +1005,7 @@ class AccessibilityController:
                 self._announce_current_item(SpeechPriority.USER_ACTION)
                 return
             self._log(f"activate skip no_target: item={item.item_id} label={item.label!r}")
-            self._speech.say(
-                f"Coordinate non disponibili per {item.label}.",
-                priority=SpeechPriority.USER_ACTION,
-            )
+            self._speech.say(tr(f"Coordinate non disponibili per {item.label}.", f"Coordinates unavailable for {item.label}."), priority=SpeechPriority.USER_ACTION)
             return
         if item.clipped:
             scroll_fn = getattr(self._executor, "scroll_client", None)
@@ -1060,18 +1021,10 @@ class AccessibilityController:
                 if ok_s:
                     if reason_s != "dispatched_async":
                         self.poll_once()
-                    self._speech.say(
-                        "Voce fuori vista: elenco fatto scorrere. Premi di nuovo Invio per attivare.",
-                        priority=SpeechPriority.USER_ACTION,
-                        interrupt=True,
-                    )
+                    self._speech.say(tr("Voce fuori vista: elenco fatto scorrere. Premi di nuovo Invio per attivare.", "Item off screen: list scrolled. Press Enter again to activate."), priority=SpeechPriority.USER_ACTION, interrupt=True)
                     return
             self._speech.beep(260.0, 40, volume=26)
-            self._speech.say(
-                f"{item.label} è fuori dall'area visibile dell'elenco. Scorri prima l'elenco.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            )
+            self._speech.say(tr(f"{item.label} è fuori dall'area visibile dell'elenco. Scorri prima l'elenco.", f"{item.label} is outside the visible list area. Scroll the list first."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         ok, reason = self._executor.click_client(item.target_point.x, item.target_point.y)
         self._telemetry.record_command(
@@ -1082,10 +1035,8 @@ class AccessibilityController:
             detail=f"kind={item.kind.value} pt=({item.target_point.x},{item.target_point.y}) ok={ok} reason={reason}",
         )
         if not ok:
-            self._speech.say(
-                f"Attivazione rifiutata: {translate_reason_it(reason) or 'operazione non riuscita'}.",
-                priority=SpeechPriority.USER_ACTION,
-            )
+            err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+            self._speech.say(tr(f"Attivazione rifiutata: {err_txt}.", f"Activation rejected: {err_txt}."), priority=SpeechPriority.USER_ACTION)
             return
         self._speech.beep(660.0, 20, volume=24)
         if reason == "dispatched_async":
@@ -1135,13 +1086,9 @@ class AccessibilityController:
             )
             if restored is not None:
                 self._nav.apply_view(restored)
-                self._speech.say(
-                    f"Chiuso Outliner. {self._announce_view_header(restored)}",
-                    priority=SpeechPriority.WINDOW_CHANGE,
-                    interrupt=True,
-                )
+                self._speech.say(tr(f"Chiuso Outliner. {self._announce_view_header(restored)}", f"Outliner closed. {self._announce_view_header(restored)}"), priority=SpeechPriority.WINDOW_CHANGE, interrupt=True)
             else:
-                self._speech.say("Chiuso Outliner.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                self._speech.say(tr("Chiuso Outliner.", "Outliner closed."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return True
         if view.view_id == "context_orders":
             vp = self._last_snapshot.viewport if self._last_snapshot is not None else None
@@ -1167,10 +1114,8 @@ class AccessibilityController:
                 detail=f"dismiss_pt=({cx},{cy}) ok={ok} reason={reason}",
             )
             if not ok:
-                self._speech.say(
-                    f"Impossibile chiudere Menu Ordini: {translate_reason_it(reason) or 'operazione non riuscita'}.",
-                    priority=SpeechPriority.USER_ACTION,
-                )
+                err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+                self._speech.say(tr(f"Impossibile chiudere Menu Ordini: {err_txt}.", f"Cannot close Orders Menu: {err_txt}."), priority=SpeechPriority.USER_ACTION)
                 return True
             if reason == "dispatched_async":
                 self._pending_action_kind = "go_back"
@@ -1222,14 +1167,15 @@ class AccessibilityController:
             vp_h = int(vp.viewport_height) if vp is not None and vp.viewport_height > 0 else 720
             bx, by = max(8, min(vp_w - 8, 8)), max(8, min(vp_h - 8, vp_h - 8))
             self._executor.click_client(bx, by)
-            self._speech.say("Fine modifica testo.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            self._speech.say(tr("Fine modifica testo.", "Exited text editing."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             self._telemetry.record_command("exit_editbox", view_id=view.view_id)
             return True
         def _click_close(target_item, err_prefix: str) -> bool:
             ok, reason = self._executor.click_client(target_item.target_point.x, target_item.target_point.y)
             self._telemetry.record_command("go_back", view_id=view.view_id, item_id=target_item.item_id, detail=f"ok={ok} reason={reason}")
             if not ok:
-                self._speech.say(f"{err_prefix}: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION)
+                err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+                self._speech.say(f"{err_prefix}: {err_txt}.", priority=SpeechPriority.USER_ACTION)
                 return True
             if reason == "dispatched_async":
                 self._pending_action_kind, self._pending_item_id, self._pending_before_val = "go_back", target_item.item_id, ""
@@ -1240,19 +1186,19 @@ class AccessibilityController:
             for target_id in _smart_close_map[view.view_id]:
                 cbtn = next((i for i in view.items if i.item_id == target_id and i.enabled and i.target_point is not None), None)
                 if cbtn is not None:
-                    return _click_close(cbtn, f"Impossibile chiudere {view.title}")
+                    return _click_close(cbtn, tr(f"Impossibile chiudere {view.title}", f"Cannot close {view.title}"))
         gen_close = next(
             (i for i in view.items if (i.item_id == "generic:action:close" or i.item_id.endswith((":action:close", ":side:close"))) and i.enabled and i.target_point is not None),
             None,
         )
         if gen_close is not None and view.view_id not in ("monthly_trade_view", "market_view", "planet_view", "technology_view", "start_screen"):
-            return _click_close(gen_close, f"Impossibile chiudere {view.title}")
+            return _click_close(gen_close, tr(f"Impossibile chiudere {view.title}", f"Cannot close {view.title}"))
         _special_close = {
-            "monthly_trade_view": (("monthly_trade:cancel",), "Impossibile annullare scambio mensile"),
-            "market_view": (("market:close",), "Impossibile chiudere il mercato"),
-            "planet_view": (("planet:sidebar:close", "planet:action:close"), "Impossibile chiudere la schermata pianeta"),
-            "technology_view": (("tech:select:close", "tech:researched:close", "tech:action:close"), "Impossibile chiudere il pannello tecnologia"),
-            "start_screen": (("start_screen:close",), "Impossibile chiudere schermata iniziale"),
+            "monthly_trade_view": (("monthly_trade:cancel",), tr("Impossibile annullare scambio mensile", "Cannot cancel monthly trade")),
+            "market_view": (("market:close",), tr("Impossibile chiudere il mercato", "Cannot close the market")),
+            "planet_view": (("planet:sidebar:close", "planet:action:close"), tr("Impossibile chiudere la schermata pianeta", "Cannot close planet view")),
+            "technology_view": (("tech:select:close", "tech:researched:close", "tech:action:close"), tr("Impossibile chiudere il pannello tecnologia", "Cannot close technology panel")),
+            "start_screen": (("start_screen:close",), tr("Impossibile chiudere schermata iniziale", "Cannot close start screen")),
         }
         if view.view_id in _special_close:
             ids, err_lbl = _special_close[view.view_id]
@@ -1364,10 +1310,10 @@ class AccessibilityController:
         )
         if ok:
             self._speech.beep(660.0, 20, volume=24)
-            self._speech.say("Cursore spostato fuori area.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            self._speech.say(tr("Cursore spostato fuori area.", "Cursor parked off controls."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         else:
             self._speech.beep(260.0, 40, volume=26)
-            self._speech.say("Spostamento cursore non disponibile.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            self._speech.say(tr("Spostamento cursore non disponibile.", "Cursor parking unavailable."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return ok
 
     def park_cursor_if_on_edge(self) -> bool:
@@ -1390,7 +1336,7 @@ class AccessibilityController:
         """Read native Stellaris tooltip via Smart Hover (NVDA+D / Alt+Shift+D / Numpad *)."""
         tt_reader = getattr(self._provider, "read_active_tooltip", None)
         if tt_reader is None:
-            self._speech.say("Lettura tooltip non disponibile in questa sessione.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            self._speech.say(tr("Lettura tooltip non disponibile in questa sessione.", "Tooltip reading unavailable in this session."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         item = self._nav.current_item()
         avoid = (item.target_point.x, item.target_point.y) if (item is not None and item.target_point is not None) else None
@@ -1407,7 +1353,7 @@ class AccessibilityController:
                 self._telemetry.record_command("read_tooltip", item_id=item.item_id if item else "", detail=f"len={len(text)}")
                 self._speech.say(text, priority=SpeechPriority.USER_ACTION, interrupt=True)
             else:
-                self._speech.say("Nessun tooltip disponibile per questo controllo.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+                self._speech.say(tr("Nessun tooltip disponibile per questo controllo.", "No tooltip available for this control."), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
         if item is None or item.target_point is None:
             _speak_tooltip()
@@ -1420,14 +1366,10 @@ class AccessibilityController:
                 if ok_s:
                     if reason_s != "dispatched_async":
                         self.poll_once()
-                    self._speech.say(
-                        "Controllo fuori vista: elenco fatto scorrere. Ripeti il comando per leggere il suggerimento.",
-                        priority=SpeechPriority.USER_ACTION,
-                        interrupt=True,
-                    )
+                    self._speech.say(tr("Controllo fuori vista: elenco fatto scorrere. Ripeti il comando per leggere il suggerimento.", "Control off screen: list scrolled. Repeat the command to read the tooltip."), priority=SpeechPriority.USER_ACTION, interrupt=True)
                     return
             self._speech.beep(260.0, 40, volume=26)
-            self._speech.say("Controllo fuori dall'area visibile dell'elenco. Scorri prima l'elenco.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            self._speech.say(tr("Controllo fuori dall'area visibile dell'elenco. Scorri prima l'elenco.", "Control is outside the visible list area. Scroll the list first."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         hover_fn = getattr(self._executor, "hover_client", None)
         if hover_fn is None:
@@ -1437,14 +1379,11 @@ class AccessibilityController:
             item.target_point.x,
             item.target_point.y,
             wait_s=self._settings.tooltip_wait_ms / 1000.0,
-            on_ready=lambda h_ok, _r: _speak_tooltip() if h_ok else self._speech.say(
-                "Impossibile leggere il tooltip: finestra Stellaris non in primo piano.",
-                priority=SpeechPriority.USER_ACTION,
-                interrupt=True,
-            ),
+            on_ready=lambda h_ok, _r: _speak_tooltip() if h_ok else self._speech.say(tr("Impossibile leggere il tooltip: finestra Stellaris non in primo piano.", "Cannot read tooltip: Stellaris window is not in the foreground."), priority=SpeechPriority.USER_ACTION, interrupt=True),
         )
         if not ok:
-            self._speech.say(f"Impossibile leggere il suggerimento: {translate_reason_it(reason) or 'operazione non riuscita'}.", priority=SpeechPriority.USER_ACTION, interrupt=True)
+            err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+            self._speech.say(tr(f"Impossibile leggere il suggerimento: {err_txt}.", f"Cannot read tooltip: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def read_summary(self) -> None:
         _hud_readout_flow.read_summary(self)
@@ -1453,7 +1392,7 @@ class AccessibilityController:
         self._speech.silence()
 
     def read_help(self) -> None:
-        self._speech.say(HELP_TEXT_IT, priority=SpeechPriority.USER_ACTION, interrupt=True)
+        self._speech.say(format_global_help_text(), priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def save_diagnostic_snapshot(self, output_dir: Path) -> Path | None:
         return _hud_readout_flow.save_diagnostic_snapshot(self, output_dir)

@@ -2221,7 +2221,11 @@ class OldGuiMemoryProvider:
                                         if sp_name.upper().startswith("GFX_"):
                                             label = self._get_loc().resolve_alert(sp_name)
                 if not label:
-                    label = f"Avviso attivo {alert_idx}"
+                    try:
+                        from ..stellaris_core.i18n import tr as _tr
+                    except ImportError:
+                        from stellaris_core.i18n import tr as _tr
+                    label = _tr(f"Avviso attivo {alert_idx}", f"Active alert {alert_idx}")
             else:
                 msg_idx += 1
                 msg_key = ""
@@ -2230,7 +2234,14 @@ class OldGuiMemoryProvider:
                     raw_key = read_std_string(self._reader, parent_obj + msg_key_off, max_len=min(128, max_len))
                     if raw_key:
                         msg_key = self._get_loc().resolve_message_key(raw_key)
-                label = msg_key if msg_key else f"Notifica {msg_idx}"
+                if msg_key:
+                    label = msg_key
+                else:
+                    try:
+                        from ..stellaris_core.i18n import tr as _tr
+                    except ImportError:
+                        from stellaris_core.i18n import tr as _tr
+                    label = _tr(f"Notifica {msg_idx}", f"Notification {msg_idx}")
             out.append(
                 RawWidgetNode(
                     address=node.address,
@@ -2857,10 +2868,33 @@ class OldGuiMemoryProvider:
                 return name
         return ""
 
+    _RESOURCE_SPRITE_LABELS_EN: dict[str, str] = {
+        "GFX_resource_energy": "Energy", "GFX_resource_minerals": "Minerals",
+        "GFX_resource_food": "Food", "GFX_resource_physics_research": "Physics Research",
+        "GFX_resource_society_research": "Society Research",
+        "GFX_resource_engineering_research": "Engineering Research",
+        "GFX_resource_alloys": "Alloys", "GFX_resource_consumer_goods": "Consumer Goods",
+        "GFX_resource_trade": "Trade", "GFX_resource_unity": "Unity",
+        "GFX_resource_influence": "Influence", "GFX_resource_volatile_motes": "Volatile Motes",
+        "GFX_resource_exotic_gases": "Exotic Gases", "GFX_resource_rare_crystals": "Rare Crystals",
+        "GFX_resource_sr_living_metal": "Living Metal", "GFX_resource_sr_zro": "Zro",
+        "GFX_resource_sr_dark_matter": "Dark Matter", "GFX_resource_nanites": "Nanites",
+        "GFX_resource_minor_artifacts": "Minor Artifacts", "GFX_resource_astral_threads": "Astral Threads",
+        "GFX_resource_biomass": "Biomass", "GFX_resource_physics": "Physics Research",
+        "GFX_resource_society": "Society Research", "GFX_resource_engineering": "Engineering Research",
+        "GFX_resource_trade_value": "Trade Value",
+    }
+
     def _humanize_resource_sprite(self, sprite_name: str) -> tuple[str, str]:
-        if sprite_name in self._RESOURCE_SPRITE_LABELS_IT:
-            return (sprite_name, self._RESOURCE_SPRITE_LABELS_IT[sprite_name])
-        return (sprite_name, "Risorsa")
+        try:
+            from ..stellaris_core.i18n import is_english as _is_en
+        except ImportError:
+            from stellaris_core.i18n import is_english as _is_en
+        en = _is_en()
+        table = self._RESOURCE_SPRITE_LABELS_EN if en else self._RESOURCE_SPRITE_LABELS_IT
+        if sprite_name in table:
+            return (sprite_name, table[sprite_name])
+        return (sprite_name, "Resource" if en else "Risorsa")
 
     def read_system_map_bodies(self) -> tuple[bool, str, tuple[SystemBodyMapIcon, ...]]:
         """Read live celestial body map icons inside the active Stellaris system view (read-only)."""
