@@ -1284,6 +1284,7 @@ class OldGuiMemoryProvider:
                 "the_tempest_invocator_relic_view", "savegame_view", "loadgame_view",
                 "advisor_window", "tutorial_mission_window", "tutorial_mission_window_docked",
                 "musicplayer", "bottombar_help_menu",
+                "gotobox", "ambient_object_view",
             ):
                 tier = 1
             else:

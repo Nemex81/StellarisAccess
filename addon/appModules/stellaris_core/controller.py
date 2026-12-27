@@ -177,6 +177,7 @@ class AccessibilityController:
         self._system_bodies_return_view: VirtualView | None = None
         self._system_bodies_system_name: str = ""
         self._last_console_open: bool = False
+        self._last_exit_edit_key: tuple[str, str] | None = None
 
     @staticmethod
     def _parse_verbosity(value: str) -> FeedVerbosity:
@@ -362,6 +363,8 @@ class AccessibilityController:
             return snap
 
         view_changed, _item_changed = self._nav.apply_view(view)
+        if not self.is_editing_text() or view_changed:
+            self._last_exit_edit_key = None
         if view_changed:
             if self._settings.auto_park_enabled:
                 self._safe_park_cursor(force=False)
@@ -752,9 +755,13 @@ class AccessibilityController:
             if fv is not None:
                 self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
 
-    def is_editing_text(self) -> bool:
+    def is_editing_text(self, *, allow_gotobox_nav: bool = False) -> bool:
         if self._last_console_open:
             return True
+        if allow_gotobox_nav:
+            view = self._nav.current_view
+            if view is not None and view.view_id == "gotobox":
+                return False
         item = self._nav.current_item()
         return bool(item is not None and item.kind == VirtualItemKind.EDITBOX and item.focused)
 
@@ -1190,19 +1197,31 @@ class AccessibilityController:
             "popup_dialog": ("popup:decline",),
             "savegame_view": ("generic:action:close",),
             "ship_designer_view": ("generic:action:close",),
+            "gotobox": ("gotobox:close",),
             "discoveries_view": ("discoveries:action:close",),
         }
         if self._last_console_open:
             return False
         if self.is_editing_text():
-            vp = self._last_snapshot.viewport if self._last_snapshot is not None else None
-            vp_w = int(vp.viewport_width) if vp is not None and vp.viewport_width > 0 else 1280
-            vp_h = int(vp.viewport_height) if vp is not None and vp.viewport_height > 0 else 720
-            bx, by = max(8, min(vp_w - 8, 8)), max(8, min(vp_h - 8, vp_h - 8))
-            self._executor.click_client(bx, by)
-            self._speech.say(tr("Fine modifica testo.", "Exited text editing."), priority=SpeechPriority.USER_ACTION, interrupt=True)
-            self._telemetry.record_command("exit_editbox", view_id=view.view_id)
-            return True
+            if view.view_id == "gotobox":
+                self._last_exit_edit_key = None
+            else:
+                cur_item = self._nav.current_item()
+                edit_key = (view.view_id, cur_item.item_id if cur_item is not None else "")
+                if self._last_exit_edit_key == edit_key:
+                    self._last_exit_edit_key = None
+                else:
+                    self._last_exit_edit_key = edit_key
+                    vp = self._last_snapshot.viewport if self._last_snapshot is not None else None
+                    vp_w = int(vp.viewport_width) if vp is not None and vp.viewport_width > 0 else 1280
+                    vp_h = int(vp.viewport_height) if vp is not None and vp.viewport_height > 0 else 720
+                    bx, by = max(8, min(vp_w - 8, 8)), max(8, min(vp_h - 8, vp_h - 8))
+                    self._executor.click_client(bx, by)
+                    self._speech.say(tr("Fine modifica testo.", "Exited text editing."), priority=SpeechPriority.USER_ACTION, interrupt=True)
+                    self._telemetry.record_command("exit_editbox", view_id=view.view_id)
+                    return True
+        else:
+            self._last_exit_edit_key = None
         def _click_close(target_item, err_prefix: str) -> bool:
             ok, reason = self._executor.click_client(target_item.target_point.x, target_item.target_point.y)
             self._telemetry.record_command("go_back", view_id=view.view_id, item_id=target_item.item_id, detail=f"ok={ok} reason={reason}")

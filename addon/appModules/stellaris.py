@@ -121,21 +121,21 @@ class AppModule(appModuleHandler.AppModule):
         super().terminate()
         try: _purge_submodules()
         except Exception: pass
-    def _handle_or_pass(self, gesture, fn, *, respect_edit: bool = True, nav_ready: bool = False) -> None:
+    def _handle_or_pass(self, gesture, fn, *, respect_edit: bool = True, nav_ready: bool = False, allow_gotobox_nav: bool = False) -> None:
         if not self._controller.enabled: gesture.send(); return
         self._has_app_focus = True; self._sync_focus(); self._start_timer()
         if nav_ready:
             if not self._controller.ensure_view_ready(): return
         elif self._controller.navigation.current_view is None: self._controller.poll_once()
-        if respect_edit and self._controller.is_editing_text(): gesture.send(); return
+        if respect_edit and self._controller.is_editing_text(allow_gotobox_nav=allow_gotobox_nav): gesture.send(); return
         fn()
     def _handle_slot(self, g, *, save: bool) -> None:
         key = str(getattr(g, "mainKeyName", ""))
         if key and key[-1].isdigit() and 1 <= int(key[-1]) <= 9: self._handle_or_pass(g, lambda: self._controller.handle_bookmark_slot(int(key[-1]), save=save), respect_edit=False)
     @script(gestures=["kb:upArrow", "kb:numpad8"], description=_("Previous item (safe loop)"))
-    def script_navPrev(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_prev, nav_ready=True)
+    def script_navPrev(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_prev, nav_ready=True, allow_gotobox_nav=True)
     @script(gestures=["kb:downArrow", "kb:numpad2"], description=_("Next item (safe loop)"))
-    def script_navNext(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_next, nav_ready=True)
+    def script_navNext(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_next, nav_ready=True, allow_gotobox_nav=True)
     @script(gestures=["kb:home", "kb:end"], description=_("First or last item on screen"))
     def script_navEdge(self, g) -> None:
         fn = self._controller.navigate_first if str(getattr(g, "mainKeyName", "")).lower() == "home" else self._controller.navigate_last
@@ -149,9 +149,9 @@ class AppModule(appModuleHandler.AppModule):
     @script(gestures=["kb:pageUp", "kb:shift+rightArrow"], description=_("Fast adjust forward or jump 5 items"))
     def script_adjustCoarseNext(self, g) -> None: self._handle_or_pass(g, self._controller.adjust_coarse_next, nav_ready=True)
     @script(gestures=["kb:tab", "kb:numpad9"], description=_("Next section"))
-    def script_nextSection(self, g) -> None: self._handle_or_pass(g, self._controller.next_section, nav_ready=True)
+    def script_nextSection(self, g) -> None: self._handle_or_pass(g, self._controller.next_section, nav_ready=True, allow_gotobox_nav=True)
     @script(gestures=["kb:shift+tab", "kb:numpad7"], description=_("Previous section"))
-    def script_prevSection(self, g) -> None: self._handle_or_pass(g, self._controller.prev_section, nav_ready=True)
+    def script_prevSection(self, g) -> None: self._handle_or_pass(g, self._controller.prev_section, nav_ready=True, allow_gotobox_nav=True)
     @script(gestures=["kb:enter", "kb:numpadEnter", "kb:space"], description=_("Activate control (Space pauses in game)"))
     def script_activate(self, g) -> None:
         if str(getattr(g, "mainKeyName", "")).lower() == "space" and self._controller.should_passthrough_space(): g.send(); return
