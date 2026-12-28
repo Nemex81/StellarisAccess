@@ -146,6 +146,8 @@ def build_starbase_view(
                     section=sec_side,
                     target_point=target,
                     raw_path=row[0].container_path,
+                    announce_value=bool(val),
+                    hint=tr("Invio avvia o costruisce questa opzione della base stellare.", "Enter builds or applies this starbase option.") if (target is not None and (btn.enabled and not btn.clipped if btn is not None else True)) else "",
                 )
             )
         side_close = _find(side_widgets, ("close",), "starbase_side_view", WidgetKind.BUTTON)
@@ -262,6 +264,8 @@ def build_starbase_view(
                     section=sec_modules,
                     target_point=btn.rect.client_center if (btn and btn.rect) else None,
                     raw_path=row[0].container_path,
+                    announce_value=bool(val),
+                    hint=tr("Invio apre il pannello di costruzione o sostituzione per questo slot.", "Enter opens the build or replace panel for this slot.") if (btn and btn.rect and btn.rect.client_center and btn.enabled and not btn.clipped) else "",
                 )
             )
 
@@ -301,6 +305,14 @@ def build_starbase_view(
                     section=sec_queue if is_queue else sec_shipyard,
                     target_point=pick.rect.client_center if (pick and pick.rect) else None,
                     raw_path=row[0].container_path,
+                    announce_value=bool(val),
+                    hint=(
+                        tr("Invio annulla questa voce in coda.", "Enter cancels this queued item.")
+                        if (is_queue and cancel_btn is not None)
+                        else tr("Voce già in coda di costruzione.", "Item already in build queue.")
+                        if is_queue
+                        else tr("Invio avvia la costruzione di questa nave.", "Enter queues construction of this ship.")
+                    ) if (pick and pick.rect and pick.rect.client_center and pick.enabled and not pick.clipped) else "",
                 )
             )
     elif no_constr_nd is not None and _clean(no_constr_nd.text):
@@ -349,6 +361,15 @@ def build_starbase_view(
                     section=sec_actions,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
+                    hint=(
+                        tr("Passa alla base stellare precedente (Alt Freccia Sinistra).", "Switches to the previous starbase (Alt Left Arrow).")
+                        if bname == "previous_starbase"
+                        else tr("Passa alla base stellare successiva (Alt Freccia Destra).", "Switches to the next starbase (Alt Right Arrow).")
+                        if bname == "next_starbase"
+                        else tr("Chiude la finestra base stellare (Escape).", "Closes the starbase window (Escape).")
+                        if bname == "close"
+                        else tr("Invio attiva questa azione sulla base stellare.", "Enter activates this starbase action.")
+                    ) if (btn.enabled and not btn.clipped) else "",
                 )
             )
 
@@ -364,6 +385,7 @@ def build_starbase_view(
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key="starbase_view:side" if side_widgets else "starbase_view:main",
     )
 
 

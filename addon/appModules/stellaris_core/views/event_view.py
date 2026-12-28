@@ -90,6 +90,7 @@ def build_event_view(
                 section=sec_opts,
                 target_point=opt.rect.client_center if opt.rect is not None else None,
                 raw_path=opt.container_path,
+                hint=tr("Invio sceglie questa opzione dell'evento.", "Enter selects this event option.") if opt.enabled else "",
             )
         )
 
@@ -122,6 +123,11 @@ def build_event_view(
                     section=sec_actions,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
+                    hint=(
+                        tr("Chiude questo evento (Escape).", "Closes this event (Escape).")
+                        if btn_name in ("close", "close_button", "cancel_button")
+                        else tr("Invio attiva questa azione dell'evento.", "Enter activates this event action.")
+                    ) if btn.enabled else "",
                 )
             )
     for w in vis:
@@ -138,6 +144,7 @@ def build_event_view(
                     section=sec_actions,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
+                    hint=tr("Invio o Spazio silenzia o riattiva la voce nativa.", "Enter or Space mutes or unmutes native dialogue voice.") if w.enabled else "",
                 )
             )
 

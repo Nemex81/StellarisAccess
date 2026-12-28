@@ -160,6 +160,15 @@ def build_fleet_view(
                     section=sec_actions,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
+                    hint=(
+                        tr("Chiude la scheda flotta (Escape).", "Closes fleet view (Escape).")
+                        if btn_name == "close"
+                        else tr("Centra la visuale su questa flotta.", "Centers the camera on this fleet.")
+                        if btn_name == "focus_on"
+                        else tr("Apre il Gestore Flotte per rinforzare o modificare i modelli.", "Opens Fleet Manager to reinforce or edit designs.")
+                        if btn_name == "open_fleet_manager"
+                        else ""
+                    ) if (btn.enabled and not btn.clipped) else "",
                     **clip_kwargs(btn),
                 )
             )
@@ -178,15 +187,25 @@ def build_fleet_view(
 
     # Process non-header order rows before header duplicates
     ordered_vis = sorted(vis, key=lambda w: (1 if "/header/orders/" in w.container_path.lower() else 0))
+    id_counts: dict[str, int] = {}
+    items_auto: list[VirtualItem] = []
+    items_quick: list[VirtualItem] = []
+    items_ships: list[VirtualItem] = []
+
+    def _stable_id(base: str) -> str:
+        c = id_counts.get(base, 0) + 1
+        id_counts[base] = c
+        return base if c == 1 else f"{base}#{c}"
+
     for idx, w in enumerate(ordered_vis):
         if w.container_path in seen_paths or is_decorative_widget(w):
             continue
         pl = w.container_path.lower()
         nl = w.name.strip().lower()
         if w.kind == WidgetKind.CHECKBOX and w.rect and w.rect.client_center:
-            items.append(
+            items_auto.append(
                 VirtualItem(
-                    item_id=f"fleet:chk:{idx}:{nl}",
+                    item_id=_stable_id(f"fleet:chk:{nl}"),
                     label=resolve_widget_label(w, fallback_index=idx + 1),
                     value="",
                     kind=VirtualItemKind.CHECKBOX,
@@ -196,6 +215,7 @@ def build_fleet_view(
                     section=sec_auto,
                     target_point=w.rect.client_center,
                     raw_path=w.container_path,
+                    hint=tr("Invio o Spazio attiva o disattiva questa automazione flotta.", "Enter or Space toggles this fleet automation option.") if (w.enabled and not w.clipped) else "",
                     **clip_kwargs(w),
                 )
             )
@@ -222,7 +242,7 @@ def build_fleet_view(
                         )
                     else:
                         lbl = resolve_widget_label(w, fallback_index=idx + 1)
-                    items.append(
+                    items_ships.append(
                         VirtualItem(
                             item_id=f"fleet:ship:{sidx}:{nl}",
                             label=lbl,
@@ -234,6 +254,7 @@ def build_fleet_view(
                             section=sec_ships,
                             target_point=w.rect.client_center,
                             raw_path=w.container_path,
+                            hint=tr("Apre i dettagli di questa nave.", "Opens details for this ship.") if (nl == "inspect" and w.enabled and not w.clipped) else "",
                             **clip_kwargs(w),
                         )
                     )
@@ -246,9 +267,10 @@ def build_fleet_view(
                 if "/header/orders/" in pl and okey in seen_orders:
                     continue
                 seen_orders.add(okey)
-                items.append(
+                is_destr = nl == "disband" or any(k in lbl.lower() for k in ("sciogli", "disband", "elimina", "delete"))
+                items_quick.append(
                     VirtualItem(
-                        item_id=f"fleet:order:{idx}:{nl}",
+                        item_id=_stable_id(f"fleet:order:{nl}"),
                         label=lbl,
                         value="",
                         kind=VirtualItemKind.BUTTON,
@@ -258,10 +280,15 @@ def build_fleet_view(
                         section=sec_quick,
                         target_point=w.rect.client_center,
                         raw_path=w.container_path,
+                        hint=tr("Esegue questo ordine rapido; per altri ordini usa Alt Shift Invio sul sistema.", "Issues this quick order; use Alt Shift Enter on targets for context orders.") if (w.enabled and not w.clipped and not is_destr) else "",
                         **clip_kwargs(w),
                     )
                 )
                 seen_paths.add(w.container_path)
+
+    items.extend(items_auto)
+    items.extend(items_quick)
+    items.extend(items_ships)
 
     sections: list[str] = []
     for item in items:

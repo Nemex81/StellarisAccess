@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
 from .generic_view_builder import build_structured_items, clean_inline
@@ -81,6 +83,7 @@ def build_ship_subview(
 
         auto_chk = next((w for w in vis if w.kind == WidgetKind.CHECKBOX and w.name.lower() == "auto_design"), None)
         has_sections = any("/sections/" in w.container_path.lower() for w in vis)
+        sec_notices = tr("Avvisi Progetto", "Design Notices")
         if auto_chk is not None and auto_chk.checked is True:
             items.append(
                 VirtualItem(
@@ -94,7 +97,7 @@ def build_ship_subview(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section=sec_info,
+                    section=sec_notices,
                     target_point=None,
                 )
             )
@@ -108,7 +111,7 @@ def build_ship_subview(
                     enabled=True,
                     checked=None,
                     focused=False,
-                    section=sec_info,
+                    section=sec_notices,
                     target_point=None,
                 )
             )
@@ -150,11 +153,36 @@ def build_ship_subview(
                 section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
+                hint=tr(f"Chiude {title} (Escape).", f"Closes {title} (Escape).") if (close_btn.enabled and not close_btn.clipped) else "",
             )
         )
 
-    sections: list[str] = []
+    _destr_tokens = ("elimina", "delete", "distruggi", "destroy", "sciogli", "disband", "cancella", "demolisci", "demolish")
+    enriched: list[VirtualItem] = []
     for it in items:
+        upd: dict[str, object] = {}
+        is_dd_hint = it.kind == VirtualItemKind.BUTTON and (
+            ":dd:" in it.item_id or (":row:" in it.item_id and "dropdown" in (it.raw_path or "").lower())
+        )
+        if it.kind == VirtualItemKind.BUTTON and it.value and not it.announce_value:
+            upd["announce_value"] = True
+        low_l = it.label.lower()
+        is_destr = any(k in low_l for k in _destr_tokens)
+        if not it.hint and it.enabled and not it.clipped and not is_destr:
+            if it.kind == VirtualItemKind.TAB:
+                upd["hint"] = tr("Invio apre questa scheda navale.", "Enter opens this naval tab.")
+            elif is_dd_hint:
+                upd["hint"] = tr("Invio apre o seleziona un valore dall'elenco.", "Enter opens or selects a value from this list.")
+            elif it.kind == VirtualItemKind.CHECKBOX:
+                upd["hint"] = tr("Invio o Spazio attiva o disattiva questa opzione.", "Enter or Space toggles this option.")
+            elif it.kind == VirtualItemKind.EDITBOX:
+                upd["hint"] = tr("Campo modificabile: Invio entra in modifica testo.", "Editable field: Enter starts text editing.")
+            elif it.kind == VirtualItemKind.BUTTON and not it.item_id.endswith(":action:close"):
+                upd["hint"] = tr("Invio attiva questo controllo.", "Enter activates this control.")
+        enriched.append(replace(it, **upd) if upd else it)
+
+    sections: list[str] = []
+    for it in enriched:
         if it.section not in sections:
             sections.append(it.section)
     design_name_nd = next(
@@ -167,14 +195,14 @@ def build_ship_subview(
     sub = (
         clean_inline(design_name_nd.text)
         if design_name_nd is not None
-        else next((it.label for it in items if it.kind == VirtualItemKind.TEXT and it.label and ":info:" not in it.item_id), "")
+        else next((it.label for it in enriched if it.kind == VirtualItemKind.TEXT and it.label and ":info:" not in it.item_id), "")
     )[:80]
     return VirtualView(
         view_id=vid,
         title=title,
         subtitle=sub,
         sections=tuple(sections),
-        items=tuple(items),
+        items=tuple(enriched),
         escape_closes=True,
     )
 

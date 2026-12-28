@@ -3,6 +3,14 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.8.4] — 2026-12-28 (Fase 6 Lotto 4: Eventi, Ricerca Scientifica, Flotte, Gestore Flotte, Progettista Navi, Basi Stellari e Combattimento)
+
+### Aggiunto e Migliorato
+- **Ricerca Scientifica (`technology_view.py`)**: aggiunto `focus_key` separato (`overview`, `select`, `researched`), stato `checked` booleano sulle schede `tech:res_tab:*` e hint bilingui con guardia `enabled`.
+- **Flotte e Gestore Flotte (`fleet_view.py`, `fleet_manager_view.py`)**: emesso `"Ordini Rapidi"` prima di `"Navi della Flotta"`, stabilizzati gli ID di `fleet:chk:*` e `fleet:order:*`, aggiunto `focus_key` separato per il pannello aggiunta modelli, `announce_value=True` su modelli/template e hint sicuri (senza mascherare `disband`).
+- **Progettista Navi e Basi Stellari (`ship_designer_view.py`, `starbase_view.py`)**: spostati gli avvisi in `"Avvisi Progetto"` per non bloccare `Tab` sulle statistiche, aggiunto `focus_key` separato sul pannello laterale di `starbase_view`, `announce_value=True` su slot/moduli/code e hint `Alt+Sinistra`/`Alt+Destra`.
+- **Eventi e Combattimento (`event_view.py`, `combat_view.py`)**: aggiunti hint bilingui con guardia `enabled`, prefisso `Alleati`/`Nemici` sulle perdite in `combat_stats_view` quando noto dal percorso e hint sicuri sulla ritirata FTL.
+
 ## [1.8.3] — 2026-12-28 (Fase 6 Lotto 3: Pianeta 4.6.2 + 9 Sotto-Finestre, Mercato, Scambi Mensili, Espansione, Colonizzazione e Reinsediamento)
 
 ### Aggiunto e Migliorato

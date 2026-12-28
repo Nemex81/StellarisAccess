@@ -85,7 +85,13 @@ def build_combat_view(
     ):
         btn = _find(vis, bname, "", WidgetKind.BUTTON)
         if btn is not None and btn.rect and btn.rect.client_center:
-            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or lbl_fb, value="", kind=VirtualItemKind.BUTTON, enabled=bool(btn.enabled), checked=None, focused=bool(btn.focused), section=sec_actions, target_point=btn.rect.client_center, raw_path=btn.container_path))
+            hint_txt = ""
+            if btn.enabled:
+                if bname == "focus_on":
+                    hint_txt = tr("Centra la visuale sulla battaglia.", "Centers the camera on the battle.")
+                elif bname == "close":
+                    hint_txt = tr("Chiude la finestra combattimento (Escape).", "Closes the combat window (Escape).")
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or lbl_fb, value="", kind=VirtualItemKind.BUTTON, enabled=bool(btn.enabled), checked=None, focused=bool(btn.focused), section=sec_actions, target_point=btn.rect.client_center, raw_path=btn.container_path, hint=hint_txt))
 
     sections: list[str] = []
     for item in items:
@@ -126,7 +132,14 @@ def build_combat_stats_view(
         if w.kind == WidgetKind.TEXT and w.name.lower() == "fleet_name" and _clean(w.text):
             items.append(VirtualItem(item_id=f"combat_stats:fleet:{idx}", label=_clean(w.text), value="", kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=tr("Flotte Coinvolte", "Fleets Involved"), target_point=None, raw_path=w.container_path))
         elif w.kind == WidgetKind.TEXT and w.name.lower() == "ship_count_lost" and _clean(w.text):
-            items.append(VirtualItem(item_id=f"combat_stats:lost:{idx}", label=tr("Navi perse", "Ships lost"), value=_clean(w.text), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=tr("Perdite", "Losses"), target_point=None, raw_path=w.container_path))
+            pl = w.container_path.lower()
+            if "/right/" in pl or "enemy" in pl or "defender" in pl:
+                lost_lbl = tr("Navi nemiche perse", "Enemy ships lost")
+            elif "/left/" in pl or "ally" in pl or "attacker" in pl:
+                lost_lbl = tr("Navi alleate perse", "Allied ships lost")
+            else:
+                lost_lbl = tr("Navi perse", "Ships lost")
+            items.append(VirtualItem(item_id=f"combat_stats:lost:{idx}", label=lost_lbl, value=_clean(w.text), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=tr("Perdite", "Losses"), target_point=None, raw_path=w.container_path))
 
     sec_rep = tr("Azioni Rapporto", "Report Actions")
     for bname, iid, lbl_fb in (
@@ -135,7 +148,12 @@ def build_combat_stats_view(
     ):
         btn = _find(vis, bname, "", WidgetKind.BUTTON)
         if btn is not None and btn.rect and btn.rect.client_center:
-            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or lbl_fb, value="", kind=VirtualItemKind.BUTTON, enabled=bool(btn.enabled), checked=None, focused=bool(btn.focused), section=sec_rep, target_point=btn.rect.client_center, raw_path=btn.container_path))
+            hint_txt = (
+                tr("Centra la visuale sul luogo della battaglia.", "Centers the camera on the battle site.")
+                if bname == "focus"
+                else tr("Chiude il rapporto battaglia (Escape).", "Closes the battle report (Escape).")
+            ) if btn.enabled else ""
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or lbl_fb, value="", kind=VirtualItemKind.BUTTON, enabled=bool(btn.enabled), checked=None, focused=bool(btn.focused), section=sec_rep, target_point=btn.rect.client_center, raw_path=btn.container_path, hint=hint_txt))
 
     sections: list[str] = []
     for item in items:
@@ -155,7 +173,7 @@ def format_combat_summary(view: VirtualView) -> str:
     """Return concise linear bilingual (IT/EN) readout for Numpad Divide or Alt+C on combat views."""
     vals = {i.item_id: i.value for i in view.items if i.value}
     if view.view_id == "combat_stats_view":
-        lost = [i.value for i in view.items if i.item_id.startswith("combat_stats:lost:") and i.value]
+        lost = [f"{i.label}: {i.value}" for i in view.items if i.item_id.startswith("combat_stats:lost:") and i.value]
         parts = [tr(f"Rapporto Battaglia: {view.subtitle}.", f"Battle Report: {view.subtitle}.")]
         if lost:
             parts.append(tr("Perdite: ", "Losses: ") + ", ".join(lost) + ".")

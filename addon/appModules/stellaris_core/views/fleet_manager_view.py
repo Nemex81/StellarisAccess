@@ -139,6 +139,8 @@ def build_fleet_manager_view(
                     section=sec_add,
                     target_point=target,
                     raw_path=row[0].container_path,
+                    announce_value=bool(texts[1:]),
+                    hint=tr("Invio aggiunge questo modello alla flotta selezionata.", "Enter adds this design to the selected fleet.") if (target is not None and (btn.enabled if btn else True)) else "",
                 )
             )
         side_close = _find(side_vis, "close", "", WidgetKind.BUTTON)
@@ -155,6 +157,7 @@ def build_fleet_manager_view(
                     section=sec_add,
                     target_point=side_close.rect.client_center,
                     raw_path=side_close.container_path,
+                    hint=tr("Chiude il pannello aggiunta modelli (Escape).", "Closes the add designs panel (Escape).") if (side_close.enabled and not side_close.clipped) else "",
                 )
             )
 
@@ -267,6 +270,8 @@ def build_fleet_manager_view(
                 section=sec_templates,
                 target_point=target,
                 raw_path=row[0].container_path,
+                announce_value=bool(texts[1:]),
+                hint=tr("Invio seleziona questa flotta per gestirne modelli e rinforzi.", "Enter selects this fleet to manage designs and reinforcements.") if (target is not None and (btn.enabled if btn else True)) else "",
             )
         )
 
@@ -410,6 +415,17 @@ def build_fleet_manager_view(
                     section=sec_actions,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
+                    hint=(
+                        tr("Chiude il Gestore Flotte (Escape).", "Closes Fleet Manager (Escape).")
+                        if bname == "close"
+                        else tr("Apre il pannello per aggiungere modelli nave alla flotta.", "Opens the panel to add ship designs to this fleet.")
+                        if bname == "add_ship_design"
+                        else tr("Ordina la costruzione dei rinforzi mancanti per questa flotta.", "Orders missing reinforcements for this fleet.")
+                        if bname == "reinforce"
+                        else tr("Invio attiva questa azione sulla flotta selezionata.", "Enter activates this action on the selected fleet.")
+                        if bname != "disband"
+                        else ""
+                    ) if (btn.enabled and not btn.clipped) else "",
                 )
             )
 
@@ -424,6 +440,7 @@ def build_fleet_manager_view(
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key="fleet_manager_view:side" if side_vis else "fleet_manager_view:main",
     )
 
 

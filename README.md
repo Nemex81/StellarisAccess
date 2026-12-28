@@ -1,6 +1,9 @@
-# StellarisAccess v1.8.3 (Fase 6 Lotto 3: Pianeta, Mercato, Espansione, Colonizzazione e Reinsediamento)
+# StellarisAccess v1.8.4 (Fase 6 Lotto 4: Eventi, Ricerca, Flotte, Gestore, Progettista, Basi e Combattimento)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.8.4
+- **Revisione `7` moduli militari/ricerca/eventi**: memoria focus separata (`focus_key`) in `technology_view`, `fleet_manager_view` e `starbase_view`; stato `checked` su `tech:res_tab:*`; `"Ordini Rapidi"` prima di `"Navi della Flotta"` e ID stabili in `fleet_view`; avvisi progettista isolati in `"Avvisi Progetto"` (`ship_designer_view`); `announce_value=True` su modelli/moduli/code; prefisso `Alleati`/`Nemici` su `combat_stats_view`; hint bilingui con guardie `enabled`/`clipped`/distruttive.
 
 ## Novita' v1.8.3
 - **Revisione `4` moduli economici/planetari**: memoria focus separata per ciascuno dei `9` pannelli laterali di `planet_view` (`focus_key`) con raggruppamento `/row_\d+` e spostamento istruzioni `planet:queue:*` in `hint`; `announce_value=True` su `market:res:*` e stato `checked` su `monthly_trade:buy`/`sell`; `announce_value=True` e `clip_kwargs` su `exp:planet:*`/`col:source:*` con descrizione conferma colonizzazione in `hint`; `announce_value=True` sui `DROPDOWN` e hint contestuali in `resettlement_economy_views.py`.
@@ -60,7 +63,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.3`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.4`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer

@@ -110,6 +110,7 @@ def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
                 section=tr("Tecnologie Disponibili", "Available Technologies"),
                 target_point=pt,
                 raw_path=(btn_node or name_node).container_path if (btn_node or name_node) else "",
+                hint=tr("Invio avvia la ricerca di questa tecnologia.", "Enter starts researching this technology.") if bool(pt is not None and (btn_node.enabled if btn_node is not None else True)) else "",
             )
         )
 
@@ -136,6 +137,7 @@ def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
                 section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
+                hint=tr("Torna alla panoramica ricerca (Escape).", "Returns to research overview (Escape).") if close_btn.enabled else "",
             )
         )
 
@@ -153,6 +155,7 @@ def _build_select_subview(vis: list[RawWidgetNode]) -> VirtualView:
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key="technology_view:select",
     )
 
 
@@ -199,11 +202,12 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
                         value="",
                         kind=VirtualItemKind.TAB,
                         enabled=bool(w.enabled),
-                        checked=None,
+                        checked=low.endswith("_active"),
                         focused=bool(w.focused or low.endswith("_active")),
                         section=sec_tabs,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
+                        hint=tr("Invio filtra le tecnologie ricercate per questo ramo.", "Enter filters researched technologies for this branch.") if w.enabled else "",
                     )
                 )
     rows: dict[int, dict[str, list[RawWidgetNode]]] = {}
@@ -252,6 +256,7 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
                 section=sec_actions,
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
+                hint=tr("Torna alla panoramica ricerca (Escape).", "Returns to research overview (Escape).") if close_btn.enabled else "",
             )
         )
     sections: list[str] = []
@@ -266,6 +271,7 @@ def _build_researched_subview(vis: list[RawWidgetNode]) -> VirtualView:
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key="technology_view:researched",
     )
 
 
@@ -361,6 +367,7 @@ def build_technology_view(
                         section=area_name,
                         target_point=change_btn.rect.client_center if change_btn.rect is not None else None,
                         raw_path=change_btn.container_path,
+                        hint=tr("Apre le opzioni per sostituire la ricerca attiva in questo ramo.", "Opens options to replace active research in this branch.") if change_btn.enabled else "",
                     )
                 )
         elif choose_btn is not None:
@@ -376,6 +383,7 @@ def build_technology_view(
                     section=area_name,
                     target_point=choose_btn.rect.client_center if choose_btn.rect is not None else None,
                     raw_path=choose_btn.container_path,
+                    hint=tr("Apre la lista tecnologie disponibili per questo ramo.", "Opens available technologies for this branch.") if choose_btn.enabled else "",
                 )
             )
 
@@ -393,6 +401,7 @@ def build_technology_view(
                     section=area_name,
                     target_point=auto_btn.rect.client_center,
                     raw_path=auto_btn.container_path,
+                    hint=tr("Attiva o disattiva la ricerca automatica per questo ramo.", "Toggles auto-research for this branch.") if auto_btn.enabled else "",
                 )
             )
 
@@ -425,6 +434,13 @@ def build_technology_view(
                     section=sec_actions,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
+                    hint=(
+                        tr("Apre l'elenco delle tecnologie già completate.", "Opens the list of completed technologies.")
+                        if btn_name == "researched"
+                        else tr("Apre le politiche di ricerca dell'impero.", "Opens empire research policies.")
+                        if btn_name == "policies"
+                        else tr("Chiude la finestra ricerca (Escape).", "Closes the research window (Escape).")
+                    ) if btn.enabled else "",
                 )
             )
 
@@ -441,6 +457,7 @@ def build_technology_view(
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key="technology_view:overview",
     )
 
 
