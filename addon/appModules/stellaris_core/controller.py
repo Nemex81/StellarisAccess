@@ -1195,6 +1195,7 @@ class AccessibilityController:
             return True
         _smart_close_map: dict[str, tuple[str, ...]] = {
             "starbase_view": ("starbase:side:close", "starbase:action:close"),
+            "fleet_view": ("fleet:btn:close",),
             "fleet_manager_view": ("fm:side:close", "fm:action:close"),
             "expansion_planner_view": ("exp:action:close",),
             "colonize_planet_view": ("col:action:close",),

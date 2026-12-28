@@ -136,6 +136,7 @@ class RawWidgetNode:
             "rect": self.rect.to_dict() if self.rect is not None else None,
             "container_path": self.container_path,
             "paired_text_name": self.paired_text_name,
+            "sprite_name": self.sprite_name,
         }
 
 

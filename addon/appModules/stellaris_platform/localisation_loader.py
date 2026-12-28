@@ -30,13 +30,13 @@ _RELEVANT_PREFIXES = (
     "FLEET_NAME_", "SHIP_NAME_", "EMPIRE_NAME_", "ORDINAL_",
     "NOTIFICATION_", "SHIP_", "CONSTRUCTION_",
     "building_", "district_", "tech_", "edicts_", "policy_",
-    "tradition_", "tr_", "ap_", "decision_", "ethic_", "civic_", "trait_",
+    "tradition_", "tr_", "ap_", "decision_", "ethic_", "civic_", "leader_trait_", "trait_",
 )
 _RELEVANT_SUFFIXES = (".title", "_title", "_instant", "_TITLE", "_MESSAGE", "_desc")
 _WS_RE = re.compile(r"\s+")
 _VAR_PATTERN = re.compile(r"\$([A-Za-z0-9_.\-]+)\$")
 _VDF_PATH_RE = re.compile(r'"path"\s+"([^"]+)"')
-_KNOWN_KEY_PREFIXES = ("NAME_", "pc_", "sc_", "r_", "relic_", "astral_action_", "specimen_", "tr_", "ethic_", "civic_", "trait_")
+_KNOWN_KEY_PREFIXES = ("NAME_", "pc_", "sc_", "r_", "relic_", "astral_action_", "specimen_", "tr_", "ethic_", "civic_", "leader_trait_", "trait_", "building_")
 _FLEET_FALLBACK_RE = re.compile(r"^[A-Z0-9]+_(?:SHIP|FLEET)_")
 _TEMPLATE_DEFAULTS = {
     "PLANET_NAME_FORMAT": "<PARENT> <NUMERAL>",

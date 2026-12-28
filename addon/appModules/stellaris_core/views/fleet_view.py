@@ -138,7 +138,7 @@ def build_fleet_view(
         ("cancel_fleet_automation", ""),
         ("assign_character_button", ""),
         ("rename_button", ""),
-        ("inspect", ""),
+        ("inspect", "/top/"),
         ("open_diplomacy", ""),
         ("open_espionage", ""),
         ("focus_on", "/top/"),
@@ -166,14 +166,27 @@ def build_fleet_view(
 
     # Fleet orders/actions bar, automation checkboxes, and ship rows.
     seen_paths = {i.raw_path for i in items if i.raw_path}
-    for idx, w in enumerate(vis):
+    seen_orders: set[tuple[str, bool]] = set()
+    _non_order_names = {"header_button", "flag", "rename_leader", "rename_button", "focus_on", "deselect", "close"}
+    _ship_row_re = re.compile(r"/ships/row_(\d+)/", re.IGNORECASE)
+    ship_names: dict[int, str] = {}
+    for w in vis:
+        if w.kind == WidgetKind.TEXT and w.text.strip():
+            sm = _ship_row_re.search(w.container_path)
+            if sm and w.name.lower() in ("ship_name", "name"):
+                ship_names.setdefault(int(sm.group(1)), _clean(w.text))
+
+    # Process non-header order rows before header duplicates
+    ordered_vis = sorted(vis, key=lambda w: (1 if "/header/orders/" in w.container_path.lower() else 0))
+    for idx, w in enumerate(ordered_vis):
         if w.container_path in seen_paths or is_decorative_widget(w):
             continue
         pl = w.container_path.lower()
+        nl = w.name.strip().lower()
         if w.kind == WidgetKind.CHECKBOX and w.rect and w.rect.client_center:
             items.append(
                 VirtualItem(
-                    item_id=f"fleet:chk:{idx}:{w.name.lower()}",
+                    item_id=f"fleet:chk:{idx}:{nl}",
                     label=resolve_widget_label(w, fallback_index=idx + 1),
                     value="",
                     kind=VirtualItemKind.CHECKBOX,
@@ -188,18 +201,61 @@ def build_fleet_view(
             )
             seen_paths.add(w.container_path)
         elif w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center:
+            if nl in _non_order_names:
+                continue
             if any(tok in pl for tok in ("/orders/", "/actions/", "/bottom/", "/ships/", "/fleets/")):
-                sec = sec_ships if "/ships/" in pl else sec_quick
+                sm = _ship_row_re.search(pl)
+                if sm is not None:
+                    sidx = int(sm.group(1))
+                    sname = ship_names.get(sidx, "")
+                    if nl == "disband":
+                        lbl = (
+                            tr(f"Sciogli nave {sname}", f"Disband ship {sname}")
+                            if sname
+                            else tr(f"Sciogli nave {sidx + 1}", f"Disband ship {sidx + 1}")
+                        )
+                    elif nl == "inspect":
+                        lbl = (
+                            tr(f"Ispeziona nave {sname}", f"Inspect ship {sname}")
+                            if sname
+                            else tr(f"Ispeziona nave {sidx + 1}", f"Inspect ship {sidx + 1}")
+                        )
+                    else:
+                        lbl = resolve_widget_label(w, fallback_index=idx + 1)
+                    items.append(
+                        VirtualItem(
+                            item_id=f"fleet:ship:{sidx}:{nl}",
+                            label=lbl,
+                            value="",
+                            kind=VirtualItemKind.BUTTON,
+                            enabled=bool(w.enabled),
+                            checked=None,
+                            focused=bool(w.focused),
+                            section=sec_ships,
+                            target_point=w.rect.client_center,
+                            raw_path=w.container_path,
+                            **clip_kwargs(w),
+                        )
+                    )
+                    seen_paths.add(w.container_path)
+                    continue
+                if "/top/" in pl and nl in ("disband", "inspect"):
+                    continue
+                lbl = resolve_widget_label(w, fallback_index=idx + 1)
+                okey = (lbl.lower(), bool(w.enabled))
+                if "/header/orders/" in pl and okey in seen_orders:
+                    continue
+                seen_orders.add(okey)
                 items.append(
                     VirtualItem(
-                        item_id=f"fleet:order:{idx}:{w.name.lower()}",
-                        label=resolve_widget_label(w, fallback_index=idx + 1),
+                        item_id=f"fleet:order:{idx}:{nl}",
+                        label=lbl,
                         value="",
                         kind=VirtualItemKind.BUTTON,
                         enabled=bool(w.enabled),
                         checked=None,
                         focused=bool(w.focused),
-                        section=sec,
+                        section=sec_quick,
                         target_point=w.rect.client_center,
                         raw_path=w.container_path,
                         **clip_kwargs(w),

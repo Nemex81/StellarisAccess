@@ -309,6 +309,60 @@ _SPRITE_LABELS_IT: dict[str, str] = {
     "fleet_action_passive": "Assetto passivo",
     "fleet_action_aggressive": "Assetto aggressivo",
     "fleet_action_evasive": "Assetto evasivo",
+    "fleet_order_move": "Sposta flotta",
+    "fleet_order_stop": "Ferma flotta",
+    "fleet_order_return": "Rientra alla base",
+    "fleet_order_attack": "Attacca",
+    "fleet_order_survey": "Rileva sistema",
+    "fleet_order_research": "Ricerca progetto",
+    "fleet_order_assist_research": "Assisti ricerca",
+    "fleet_order_special_project": "Progetto speciale",
+    "fleet_order_auto_explore": "Esplorazione automatica",
+    "fleet_order_auto_construct": "Costruzione automatica",
+    "fleet_order_automate": "Automatizza flotta",
+    "fleet_order_colonize": "Colonizza",
+    "fleet_order_build_mining_station": "Costruisci stazione mineraria",
+    "fleet_order_build_research_station": "Costruisci stazione di ricerca",
+    "fleet_order_build_observation_station": "Costruisci stazione di osservazione",
+    "fleet_order_build_starbase_station": "Costruisci avamposto stellare",
+    "fleet_order_build_military_station": "Costruisci stazione militare",
+    "fleet_order_build_megastructure": "Costruisci megastruttura",
+    "fleet_order_build_wormhole_station": "Costruisci stazione wormhole",
+    "fleet_order_build_terraforming_station": "Costruisci stazione di terraformazione",
+    "fleet_order_land_armies": "Sbarca armate",
+    "fleet_order_merge": "Unisci flotte",
+    "fleet_order_shipyard": "Vai al cantiere",
+    "fleet_order_set_home_base": "Imposta base natale",
+    "fleet_order_stance_aggressive": "Assetto aggressivo",
+    "fleet_order_stance_evasive": "Assetto evasivo",
+    "fleet_order_stance_passive": "Assetto passivo",
+    "fleet_order_follow_friendlies": "Segui flotte alleate",
+    "fleet_order_rally_armies": "Raduna armate",
+    "fleet_order_mia_jump": "Salto di emergenza",
+    "fleet_order_ground_support_selective": "Bombardamento selettivo",
+    "fleet_order_ground_support_indiscriminate": "Bombardamento indiscriminato",
+    "fleet_order_ground_support_armageddon": "Bombardamento Armageddon",
+    "fleet_order_ground_support_raiding": "Incursione orbitale",
+    "fleet_order_ground_support_pox": "Bombardamento virale",
+    "fleet_action_reinforce": "Rinforza flotta",
+    "fleet_action_toggle_cloak": "Attiva o disattiva occultamento",
+    "fleet_action_upgrade_station": "Potenzia base stellare",
+    "fleet_action_astral_jump": "Salto astrale",
+    "fleet_action_quantum_catapult": "Catapulta quantica",
+    "fleet_action_active_reconnaissance": "Ricognizione attiva",
+    "fleet_action_assist_detection": "Assisti rilevamento",
+    "fleet_action_deselect": "Deseleziona",
+    "fleet_action_new": "Nuova flotta",
+    "fleet_action_turn_into_merc": "Crea enclave mercenaria",
+    "fleet_task_passive_observation": "Osservazione passiva",
+    "fleet_task_indoctrination": "Indottrinamento",
+    "fleet_task_covert_infiltration": "Infiltrazione segreta",
+    "fleet_task_covert_infiltration_action": "Infiltrazione segreta",
+    "fleet_task_technological_enlightenment_action": "Illuminazione tecnologica",
+    "fleet_task_specimen_collection": "Raccolta campioni",
+    "fleet_task_planetfall": "Discesa sul pianeta",
+    "fleet_task_planetfall_action": "Discesa sul pianeta",
+    "fleetview_inspect_army": "Ispeziona armata",
     "ship_designer": "Progettista Navi",
     "settings": "Impostazioni",
     "close": "Chiudi",
@@ -321,6 +375,7 @@ _SPRITE_LABELS_IT: dict[str, str] = {
     "refresh": "Aggiorna",
     "zoom": "Centra",
     "focus": "Centra",
+    "focus_on": "Centra",
     "goto": "Vai a",
     "sort": "Ordina",
     "filter": "Filtra",
@@ -585,12 +640,65 @@ _SPRITE_LABELS_EN: dict[str, str] = {
     "fleet_action_land": "Land armies", "fleet_action_embark": "Embark armies",
     "fleet_action_home": "Home base", "fleet_action_passive": "Passive stance",
     "fleet_action_aggressive": "Aggressive stance", "fleet_action_evasive": "Evasive stance",
+    "fleet_order_move": "Move fleet", "fleet_order_stop": "Stop fleet",
+    "fleet_order_return": "Return to base", "fleet_order_attack": "Attack",
+    "fleet_order_survey": "Survey system", "fleet_order_research": "Research project",
+    "fleet_order_assist_research": "Assist research",
+    "fleet_order_special_project": "Special project",
+    "fleet_order_auto_explore": "Auto explore", "fleet_order_auto_construct": "Auto construct",
+    "fleet_order_automate": "Automate fleet", "fleet_order_colonize": "Colonize",
+    "fleet_order_build_mining_station": "Build mining station",
+    "fleet_order_build_research_station": "Build research station",
+    "fleet_order_build_observation_station": "Build observation station",
+    "fleet_order_build_starbase_station": "Build starbase outpost",
+    "fleet_order_build_military_station": "Build military station",
+    "fleet_order_build_megastructure": "Build megastructure",
+    "fleet_order_build_wormhole_station": "Build wormhole station",
+    "fleet_order_build_terraforming_station": "Build terraforming station",
+    "fleet_order_land_armies": "Land armies", "fleet_order_merge": "Merge fleets",
+    "fleet_order_shipyard": "Go to shipyard", "fleet_order_set_home_base": "Set home base",
+    "fleet_order_stance_aggressive": "Aggressive stance",
+    "fleet_order_stance_evasive": "Evasive stance",
+    "fleet_order_stance_passive": "Passive stance",
+    "fleet_order_follow_friendlies": "Follow allied fleets",
+    "fleet_order_rally_armies": "Rally armies", "fleet_order_mia_jump": "Emergency jump",
+    "fleet_order_ground_support_selective": "Selective bombardment",
+    "fleet_order_ground_support_indiscriminate": "Indiscriminate bombardment",
+    "fleet_order_ground_support_armageddon": "Armageddon bombardment",
+    "fleet_order_ground_support_raiding": "Raiding bombardment",
+    "fleet_order_ground_support_pox": "Pox bombardment",
+    "fleet_action_reinforce": "Reinforce fleet",
+    "fleet_action_toggle_cloak": "Toggle cloak",
+    "fleet_action_upgrade_station": "Upgrade starbase",
+    "fleet_action_astral_jump": "Astral jump",
+    "fleet_action_quantum_catapult": "Quantum catapult",
+    "fleet_action_active_reconnaissance": "Active reconnaissance",
+    "fleet_action_assist_detection": "Assist detection",
+    "fleet_action_deselect": "Deselect", "fleet_action_new": "New fleet",
+    "fleet_action_turn_into_merc": "Form mercenary enclave",
+    "fleet_task_passive_observation": "Passive observation",
+    "fleet_task_indoctrination": "Indoctrination",
+    "fleet_task_covert_infiltration": "Covert infiltration",
+    "fleet_task_covert_infiltration_action": "Covert infiltration",
+    "fleet_task_technological_enlightenment_action": "Technological enlightenment",
+    "fleet_task_specimen_collection": "Specimen collection",
+    "fleet_task_planetfall": "Planetfall",
+    "fleet_task_planetfall_action": "Planetfall",
+    "fleetview_inspect_army": "Inspect army",
     "ship_designer": "Ship Designer", "settings": "Settings", "close": "Close",
     "plus": "Increase", "minus": "Decrease", "add": "Add", "remove": "Remove",
     "delete": "Delete", "rename": "Rename", "refresh": "Refresh",
-    "zoom": "Focus", "focus": "Focus", "goto": "Go to", "sort": "Sort",
+    "zoom": "Focus", "focus": "Focus", "focus_on": "Focus", "goto": "Go to", "sort": "Sort",
     "filter": "Filter", "search": "Search", "locked": "Locked", "unlocked": "Unlocked",
 }
+
+
+_SORTED_SPRITE_LABELS_IT: tuple[tuple[str, str], ...] = tuple(
+    sorted(_SPRITE_LABELS_IT.items(), key=lambda kv: len(kv[0]), reverse=True)
+)
+_SORTED_SPRITE_LABELS_EN: tuple[tuple[str, str], ...] = tuple(
+    sorted(_SPRITE_LABELS_EN.items(), key=lambda kv: len(kv[0]), reverse=True)
+)
 
 
 def _translate_widget_name(name: str) -> str:
@@ -616,13 +724,41 @@ def _translate_sprite(sprite_name: str) -> str:
     for prefix in ("button_", "icon_", "btn_", "topbar_", "outliner_"):
         if stem.startswith(prefix):
             stem = stem[len(prefix) :]
+    # Normalize internal '_button_' (e.g. fleet_order_button_survey -> fleet_order_survey)
+    stem = stem.replace("_button_", "_")
     en = is_english()
     sp_table = _SPRITE_LABELS_EN if en else _SPRITE_LABELS_IT
+    # Exact match BEFORE stripping _on/_off/_selected (preserves keys like focus_on)
     if stem in sp_table:
         return sp_table[stem]
-    for key, label in sp_table.items():
+    status_suffix = ""
+    changed = True
+    while changed:
+        changed = False
+        for tail in ("_large", "_small"):
+            if stem.endswith(tail):
+                stem = stem[: -len(tail)]
+                changed = True
+        if stem in sp_table:
+            return sp_table[stem] + status_suffix
+        if stem.endswith("_selected") and not status_suffix:
+            stem = stem[: -len("_selected")]
+            status_suffix = " (selected)" if en else " (attivo)"
+            changed = True
+        elif stem.endswith("_on") and not status_suffix:
+            stem = stem[: -len("_on")]
+            status_suffix = " (on)" if en else " (attivo)"
+            changed = True
+        elif stem.endswith("_off") and not status_suffix:
+            stem = stem[: -len("_off")]
+            status_suffix = " (off)" if en else " (disattivo)"
+            changed = True
+    if stem in sp_table:
+        return sp_table[stem] + status_suffix
+    sorted_items = _SORTED_SPRITE_LABELS_EN if en else _SORTED_SPRITE_LABELS_IT
+    for key, label in sorted_items:
         if stem.endswith(key) or key == stem:
-            return label
+            return label + status_suffix
     parts = [p for p in stem.split("_") if p and not p.isdigit()]
     if not parts:
         return ""

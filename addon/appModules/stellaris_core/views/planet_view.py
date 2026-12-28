@@ -13,6 +13,15 @@ from .models import VirtualItem, VirtualItemKind, VirtualView
 _WS_RE = re.compile(r"\s+")
 _GRID_ROW_RE = re.compile(r"/(main_districts_grid_box|districts_grid_box)/row_(\d+)/", re.IGNORECASE)
 _BLDG_ROW_RE = re.compile(r"/(buildings_grid_box|zone_buildings_grid_box|buildings_grid|blockers_grid)/row_(\d+)/", re.IGNORECASE)
+_ZONE_BLDG_RE = re.compile(
+    r"/(main_districts_grid_box|districts_grid_box)/row_(\d+)/(zones_grid_box/row_\d+|zone)/buildings_box/row_(\d+)/",
+    re.IGNORECASE,
+)
+_ZONE_INFO_RE = re.compile(
+    r"/(main_districts_grid_box|districts_grid_box)/row_(\d+)/(zones_grid_box/row_\d+|zone)/([^/]+)$",
+    re.IGNORECASE,
+)
+_TRAILING_DOT_ZERO_RE = re.compile(r"\.0$")
 _SLB_ROW_RE = re.compile(r"/row_(\d+)/", re.IGNORECASE)
 
 _RESOURCE_NAMES_IT: dict[str, str] = {
@@ -438,6 +447,8 @@ def build_planet_view(
     ):
         val = _find_text(vis, widget_name)
         if val:
+            if widget_name == "planet_housing_amount":
+                val = _TRAILING_DOT_ZERO_RE.sub("", val)
             items.append(
                 VirtualItem(
                     item_id=item_id,
@@ -496,8 +507,166 @@ def build_planet_view(
             )
         )
 
+    is_uncolonizable = any("/uncolonizable_planet_window/" in w.container_path.lower() for w in vis) and not any(
+        "/colonizable_planet_window/" in w.container_path.lower() for w in vis
+    )
+    if is_uncolonizable:
+        pr_title = _find_text(vis, "planetary_resources_title", "/uncolonizable_planet_window/") or tr("Risorse planetarie", "Planetary resources")
+        pr_amt = _find_text(vis, "planetary_resources_amount", "/uncolonizable_planet_window/")
+        if pr_amt:
+            items.append(
+                VirtualItem(
+                    item_id="planet:stat:planetary_resources",
+                    label=pr_title,
+                    value=pr_amt,
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section=sec_status,
+                    target_point=None,
+                )
+            )
+        pdesc = _find_text(vis, "planet_desc", "/uncolonizable_planet_window/")
+        if pdesc:
+            items.append(
+                VirtualItem(
+                    item_id="planet:stat:desc",
+                    label=tr("Descrizione", "Description"),
+                    value=pdesc,
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section=sec_status,
+                    target_point=None,
+                )
+            )
+
     # 3. Districts and buildings (summary tab)
     items.extend(_build_district_items(vis))
+    # 4.6.2 zone titles, zone info buttons, and multi-zone buildings_box slots
+    zone_titles: dict[tuple[str, int, str], str] = {}
+    zone_info_btns: dict[tuple[str, int, str], RawWidgetNode] = {}
+    zone_bldg_groups: dict[tuple[str, int, str, int], list[RawWidgetNode]] = {}
+    for w in vis:
+        zm = _ZONE_BLDG_RE.search(w.container_path)
+        if zm:
+            zkey = (zm.group(1).lower(), int(zm.group(2)), zm.group(3).lower(), int(zm.group(4)))
+            zone_bldg_groups.setdefault(zkey, []).append(w)
+            continue
+        zim = _ZONE_INFO_RE.search(w.container_path)
+        if zim:
+            zk = (zim.group(1).lower(), int(zim.group(2)), zim.group(3).lower())
+            wn = zim.group(4).lower()
+            if w.kind == WidgetKind.TEXT and wn in ("zone_title", "zone_unavailable") and _clean(w.text):
+                if zk not in zone_titles or wn == "zone_title":
+                    zone_titles[zk] = _clean(w.text)
+            elif w.kind == WidgetKind.BUTTON and wn == "zone_info_button":
+                zone_info_btns[zk] = w
+
+    zones_seen: set[tuple[str, int, str]] = set()
+    for zk in sorted(set(zone_titles) | set(zone_info_btns) | {(k[0], k[1], k[2]) for k in zone_bldg_groups}):
+        zlabel = zone_titles.get(zk, "")
+        zbtn = zone_info_btns.get(zk)
+        if zk not in zones_seen and (zlabel or zbtn is not None):
+            zones_seen.add(zk)
+            if zbtn is not None and zbtn.rect and zbtn.rect.client_center:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:zone:{zk[0]}:{zk[1]}:{_slug(zk[2])}",
+                        label=zlabel or _clean(zbtn.text) or tr("Zona distretto", "District zone"),
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(zbtn.enabled),
+                        checked=None,
+                        focused=bool(zbtn.focused),
+                        section=sec_dist,
+                        target_point=zbtn.rect.client_center,
+                        raw_path=zbtn.container_path,
+                        **clip_kwargs(zbtn),
+                    )
+                )
+            elif zlabel:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:zone_txt:{zk[0]}:{zk[1]}:{_slug(zk[2])}",
+                        label=tr(f"Zona: {zlabel}", f"Zone: {zlabel}"),
+                        value="",
+                        kind=VirtualItemKind.TEXT,
+                        enabled=True,
+                        checked=None,
+                        focused=False,
+                        section=sec_dist,
+                        target_point=None,
+                    )
+                )
+        for zbkey in sorted(k for k in zone_bldg_groups if (k[0], k[1], k[2]) == zk):
+            snodes = zone_bldg_groups[zbkey]
+            slot_idx = zbkey[3]
+            open_btn = next((w for w in snodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "open_building_button"), None)
+            upg_btn = next((w for w in snodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "upgrade_building"), None)
+            ic_node = next((w for w in snodes if w.kind == WidgetKind.ICON and w.name.lower() == "building_icon"), None)
+            ruined = any(w.kind == WidgetKind.ICON and w.name.lower() == "ruined_building_icon" and w.visible for w in snodes)
+            disabled_ic = any(w.kind == WidgetKind.ICON and w.name.lower() == "disabled_building" and w.visible for w in snodes)
+            b_name_raw = _clean(ic_node.text) if (ic_node is not None and ic_node.text.strip()) else ""
+            b_name = b_name_raw or tr("Slot edificio vuoto", "Empty building slot")
+            state_tags: list[str] = []
+            if ruined:
+                state_tags.append(tr("rovinato", "ruined"))
+            if disabled_ic:
+                state_tags.append(tr("disattivato", "disabled"))
+            prefix_z = f"{zlabel}: " if zlabel else ""
+            slot_lbl = f"{prefix_z}{b_name} ({slot_idx + 1})"
+            if state_tags:
+                slot_lbl += f", {', '.join(state_tags)}"
+            if open_btn is not None and open_btn.rect and open_btn.rect.client_center:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:bldg_slot:{zbkey[0]}:{zbkey[1]}:{_slug(zbkey[2])}:{slot_idx}",
+                        label=slot_lbl,
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(open_btn.enabled),
+                        checked=None,
+                        focused=bool(open_btn.focused),
+                        section=sec_dist,
+                        target_point=open_btn.rect.client_center,
+                        raw_path=open_btn.container_path,
+                        **clip_kwargs(open_btn),
+                    )
+                )
+            elif b_name:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:bldg_slot_txt:{zbkey[0]}:{zbkey[1]}:{_slug(zbkey[2])}:{slot_idx}",
+                        label=slot_lbl,
+                        value="",
+                        kind=VirtualItemKind.TEXT,
+                        enabled=True,
+                        checked=None,
+                        focused=False,
+                        section=sec_dist,
+                        target_point=None,
+                    )
+                )
+            if upg_btn is not None and upg_btn.rect and upg_btn.rect.client_center and upg_btn.enabled and b_name_raw:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:bldg_upg:{zbkey[0]}:{zbkey[1]}:{_slug(zbkey[2])}:{slot_idx}",
+                        label=tr(f"Aggiorna {b_name}", f"Upgrade {b_name}"),
+                        value="",
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=True,
+                        checked=None,
+                        focused=bool(upg_btn.focused),
+                        section=sec_dist,
+                        target_point=upg_btn.rect.client_center,
+                        raw_path=upg_btn.container_path,
+                        **clip_kwargs(upg_btn),
+                    )
+                )
+
     bldg_groups: dict[tuple[str, int], list[RawWidgetNode]] = {}
     for w in vis:
         bm = _BLDG_ROW_RE.search(w.container_path)
@@ -621,9 +790,24 @@ def build_planet_view(
                 )
 
     # 5. Other visible tabs (Management / Population / Armies / Corporate)
+    army_chk_labels: dict[str, str] = {}
+    paired_army_txts: set[str] = set()
+    deploy_txt = _find_text(vis, "deploy_in_orbit_text", "/armies_window/")
+    builder_txt = _find_text(vis, "include_in_army_builder_text", "/armies_window/")
+    has_deploy_chk = any(w.kind == WidgetKind.CHECKBOX and w.name.lower() == "deploy_in_orbit_checkbox" and "/armies_window/" in w.container_path.lower() for w in vis)
+    has_builder_chk = any(w.kind == WidgetKind.CHECKBOX and w.name.lower() == "army_builder_checkbox" and "/armies_window/" in w.container_path.lower() for w in vis)
+    army_chk_labels["deploy_in_orbit_checkbox"] = deploy_txt or tr("Schiera in orbita", "Deploy in orbit")
+    army_chk_labels["army_builder_checkbox"] = builder_txt or tr("Includi nel costruttore armate", "Include in army builder")
+    if deploy_txt and has_deploy_chk:
+        paired_army_txts.add("deploy_in_orbit_text")
+    if builder_txt and has_builder_chk:
+        paired_army_txts.add("include_in_army_builder_text")
+
     for idx_t, w in enumerate(vis):
         path_low = w.container_path.lower()
         if not any(t in path_low for t in ("/management_window/", "/population_window/", "/armies_window/", "/corporate_window/")):
+            continue
+        if w.kind == WidgetKind.TEXT and "/armies_window/" in path_low and w.name.lower() in paired_army_txts:
             continue
         if w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center:
             lbl = _clean(w.text) or resolve_widget_label(w, fallback_index=idx_t + 1)
@@ -643,7 +827,7 @@ def build_planet_view(
                 )
             )
         elif w.kind == WidgetKind.CHECKBOX and w.rect and w.rect.client_center:
-            lbl = _clean(w.text) or resolve_widget_label(w, fallback_index=idx_t + 1)
+            lbl = _clean(w.text) or army_chk_labels.get(w.name.lower(), "") or resolve_widget_label(w, fallback_index=idx_t + 1)
             items.append(
                 VirtualItem(
                     item_id=f"planet:tabchk:{_slug(w.name)}:{w.address & 0xFFFF:x}",
@@ -700,6 +884,8 @@ def build_planet_view(
         ("go_to_observation_post", tr("Apri stazione di osservazione", "Open observation post")),
         ("colonize_button", tr("Colonizza", "Colonize")),
     ):
+        if is_uncolonizable and act_name == "colony_rename_button":
+            continue
         abtn = _find_btn(vis, act_name)
         if abtn is not None and abtn.rect and abtn.rect.client_center:
             if not any(i.raw_path == abtn.container_path for i in items):

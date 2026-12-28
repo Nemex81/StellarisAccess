@@ -517,22 +517,50 @@ class OldGuiMemoryProvider:
             elif state_val == 0:
                 checked = False
             else:
-                frame_off_s = self._schema["cgraphics_object"].get("sprite_frame")
-                if gfx_node is not None and is_valid_user_ptr(gfx_node) and frame_off_s:
-                    frame = read_u16(self._reader, gfx_node + parse_int(frame_off_s))
-                    checked = (frame == 2) if frame in (1, 2) else None
+                checked = None
+            if gfx_node is not None and is_valid_user_ptr(gfx_node):
+                tile_vt_rva = self._schema.get("vtables_rva", {}).get("CCorneredTileSprite")
+                gfx_vt = read_u64(self._reader, gfx_node)
+                is_cornered_tile = bool(tile_vt_rva and gfx_vt == module_base + parse_int(tile_vt_rva))
+                if is_cornered_tile:
+                    # On CCorneredTileSprite, +0x160 stores int32 height, NOT CSpriteType*.
+                    tile_size = read_cornered_tile_size(
+                        self._reader,
+                        gfx_node,
+                        module_base,
+                        self._schema,
+                    )
+                    rect = compute_widget_rect(
+                        self._reader,
+                        gfx_node,
+                        viewport,
+                        self._schema,
+                        override_size=tile_size,
+                        centered_cartesian=True,
+                        cartesian_top_anchored=True,
+                    )
                 else:
-                    checked = None
-            if gfx_node is not None:
-                sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
-                rect = compute_widget_rect(
-                    self._reader,
-                    gfx_node,
-                    viewport,
-                    self._schema,
-                    override_size=sprite_size,
-                    centered_cartesian=True,
-                )
+                    sp_ptr = read_u64(
+                        self._reader,
+                        gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]),
+                    )
+                    if sp_ptr is not None and is_valid_user_ptr(sp_ptr):
+                        sp_name_off = parse_int(widgets_cfg.get("icon", {}).get("sprite_name_offset", "0x18"))
+                        sprite_name = read_std_string(self._reader, sp_ptr + sp_name_off, max_len=80) or ""
+                    if checked is None:
+                        frame_off_s = self._schema["cgraphics_object"].get("sprite_frame")
+                        if frame_off_s:
+                            frame = read_u16(self._reader, gfx_node + parse_int(frame_off_s))
+                            checked = (frame == 2) if frame in (1, 2) else None
+                    sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
+                    rect = compute_widget_rect(
+                        self._reader,
+                        gfx_node,
+                        viewport,
+                        self._schema,
+                        override_size=sprite_size,
+                        centered_cartesian=True,
+                    )
 
         elif kind == WidgetKind.EDITBOX:
             ecfg = widgets_cfg["edit_box"]
@@ -563,21 +591,50 @@ class OldGuiMemoryProvider:
             gfx_off = parse_int(ic_cfg.get("graphics_node", "0x188"))
             gfx_node = read_u64(self._reader, widget_ptr + gfx_off)
             if gfx_node is not None and is_valid_user_ptr(gfx_node):
-                sp = read_u64(self._reader, gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]))
-                if sp is not None and is_valid_user_ptr(sp):
-                    name_off = parse_int(ic_cfg.get("sprite_name_offset", "0x18"))
-                    sn = read_std_string(self._reader, sp + name_off, max_len=80) or ""
-                    if sn:
-                        sprite_name = sn
-                sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
-                rect = compute_widget_rect(
-                    self._reader,
-                    gfx_node,
-                    viewport,
-                    self._schema,
-                    override_size=sprite_size,
-                    centered_cartesian=True,
-                )
+                if widget_name.lower() == "agenda_progress_bar":
+                    # On progressbartype, skip +0x160 sprite_type_ptr / +0xE0 num_frames entirely.
+                    frame_off_s = self._schema["cgraphics_object"].get("sprite_frame")
+                    if frame_off_s:
+                        frame = read_u16(self._reader, gfx_node + parse_int(frame_off_s))
+                        if frame is not None and 0 <= frame <= 100:
+                            text = f"{frame}%"
+                    rect = compute_widget_rect(
+                        self._reader,
+                        gfx_node,
+                        viewport,
+                        self._schema,
+                        override_size=None,
+                        centered_cartesian=True,
+                    )
+                else:
+                    sp = read_u64(self._reader, gfx_node + parse_int(self._schema["cgraphics_object"]["sprite_type_ptr"]))
+                    if sp is not None and is_valid_user_ptr(sp):
+                        name_off = parse_int(ic_cfg.get("sprite_name_offset", "0x18"))
+                        sn = read_std_string(self._reader, sp + name_off, max_len=80) or ""
+                        if sn:
+                            sprite_name = sn
+                    if widget_name.lower() == "building_icon" and sprite_name.lower().startswith("gfx_building_") and sprite_name.lower() != "gfx_building_unknown":
+                        b_slug = sprite_name[4:].lower()
+                        raw_human = b_slug[len("building_") :].replace("_", " ").strip().lower()
+                        resolved = ""
+                        if self._loc is not None:
+                            try:
+                                resolved = self._loc.resolve(b_slug)
+                            except Exception:
+                                resolved = ""
+                        if resolved and resolved.lower() != b_slug and resolved.lower() != raw_human:
+                            text = clean_stellaris_text(resolved)
+                        elif raw_human:
+                            text = raw_human.capitalize()
+                    sprite_size = read_sprite_size(self._reader, gfx_node, self._schema)
+                    rect = compute_widget_rect(
+                        self._reader,
+                        gfx_node,
+                        viewport,
+                        self._schema,
+                        override_size=sprite_size,
+                        centered_cartesian=True,
+                    )
 
         elif kind == WidgetKind.SCROLLBAR:
             sb_cfg = widgets_cfg.get("scrollbar", {})
@@ -1038,7 +1095,16 @@ class OldGuiMemoryProvider:
                 path_low = container_path.lower()
                 want_icons = any(
                     tok in path_low
-                    for tok in ("discoveries_view", "relic", "astral", "specimen", "vivarium", "leader_view")
+                    for tok in (
+                        "discoveries_view",
+                        "relic",
+                        "astral",
+                        "specimen",
+                        "vivarium",
+                        "leader_view",
+                        "buildings_box",
+                        "council_agenda_container",
+                    )
                 )
                 if not want_icons:
                     continue
@@ -1067,6 +1133,28 @@ class OldGuiMemoryProvider:
                         continue
                 if col_name == "containerWindowType":
                     child_path = f"{container_path}/{child_name}" if child_name else container_path
+                    if (
+                        effective_visible
+                        and child_name.lower() == "on_hover_container"
+                        and "council_view" in container_path.lower()
+                        and child_ptr not in visited
+                    ):
+                        cw_sub_h = parse_int(cw_cfg["gui_object_offset"])
+                        go_vis_h = parse_int(self._schema["cgui_object"]["visible"])
+                        if read_u8(self._reader, child_ptr + cw_sub_h + go_vis_h) == 0:
+                            visited.add(child_ptr)
+                            local_widgets.extend(
+                                self._read_council_hover_names(
+                                    hover_win_ptr=child_ptr,
+                                    hover_path=child_path,
+                                    gui_ptr=gui_ptr,
+                                    module_base=module_base,
+                                    viewport=viewport,
+                                    focused_addr=focused_addr,
+                                    zmap=zmap,
+                                )
+                            )
+                            continue
                     child_containers.append((child_ptr, child_path))
                 else:
                     if len(out_widgets) + len(local_widgets) >= max_widgets:
@@ -1301,7 +1389,7 @@ class OldGuiMemoryProvider:
                         raw_key = cand_key
                 if raw_key:
                     body = raw_key
-                    for pfx in ("ethic_", "civic_", "trait_"):
+                    for pfx in ("leader_trait_", "ethic_", "civic_", "trait_"):
                         if body.startswith(pfx):
                             body = body[len(pfx) :]
                             break
@@ -1351,6 +1439,56 @@ class OldGuiMemoryProvider:
                     idx += 1
             cur = read_u64(self._reader, cur + node_next_off)
         return results
+
+    def _read_council_hover_names(
+        self,
+        hover_win_ptr: int,
+        hover_path: str,
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+    ) -> list[RawWidgetNode]:
+        """Read only non-empty counselor name texts from hidden council_view on_hover_container."""
+        if not self._is_valid_container(hover_win_ptr, gui_ptr, module_base):
+            return []
+        cw_cfg = self._schema["ccontainer_window"]
+        tx_col = cw_cfg["collections"].get("instantTextBoxType")
+        if not isinstance(tx_col, dict):
+            return []
+        ptrs = read_carray_ptrs(self._reader, hover_win_ptr + parse_int(tx_col["objects"]), self._schema)
+        names = read_carray_cstrings(self._reader, hover_win_ptr + parse_int(tx_col["names"]), self._schema)
+        if not ptrs or names is None:
+            return []
+        out: list[RawWidgetNode] = []
+        for child_ptr, child_name in zip(ptrs, names):
+            if child_name.lower() not in ("name_with_title_text", "name_without_title_text"):
+                continue
+            if not is_valid_user_ptr(child_ptr):
+                continue
+            raw_text = self._read_instant_text_box_string(child_ptr)
+            cleaned = clean_stellaris_text(raw_text) if raw_text else ""
+            if not cleaned:
+                continue
+            out.append(
+                RawWidgetNode(
+                    address=child_ptr,
+                    name=child_name,
+                    kind=WidgetKind.TEXT,
+                    text=cleaned,
+                    visible=True,
+                    enabled=True,
+                    transparent=True,
+                    checked=None,
+                    focused=False,
+                    covered=False,
+                    z_index=zmap.get(child_ptr, -1),
+                    rect=None,
+                    container_path=f"{hover_path}/{child_name}",
+                )
+            )
+        return out
 
     def _build_window_snapshot(
         self,

@@ -76,10 +76,25 @@ def _clean(value: str) -> str:
     return _WS_RE.sub(" ", txt).strip()
 
 
+_NAME_TO_KEY: tuple[tuple[str, str], ...] = tuple(
+    sorted(
+        {(label.lower(), key) for key, label in _RESOURCE_NAMES_IT.items()}
+        | {(label.lower(), key) for key, label in _RESOURCE_NAMES_EN.items()},
+        key=lambda pair: len(pair[0]),
+        reverse=True,
+    )
+)
+
+
 def _extract_resource_key(raw_text: str) -> str:
-    m = _ICON_KEY_RE.search(raw_text or "")
+    txt = raw_text or ""
+    m = _ICON_KEY_RE.search(txt)
     if m:
         return m.group(1).lower()
+    low = txt.lower()
+    for name_low, key in _NAME_TO_KEY:
+        if name_low in low:
+            return key
     return ""
 
 
@@ -187,9 +202,16 @@ def build_market_view(
         amt_node = next((w for w in nodes if w.kind == WidgetKind.TEXT and w.name.lower() == "resource_amount"), None)
         tile_node = next((w for w in nodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "tile"), None)
         key = _extract_resource_key(amt_node.text if amt_node else "")
+        if not key and ridx < len(_DEFAULT_TRADABLE_ORDER):
+            key = _DEFAULT_TRADABLE_ORDER[ridx]
         res_name = _resource_label(key, ridx)
         raw_clean = _clean(amt_node.text) if amt_node else ""
-        stock = raw_clean.replace(res_name, "").strip() if raw_clean else ""
+        stock = raw_clean
+        if stock:
+            stock = re.sub(re.escape(res_name), "", stock, flags=re.IGNORECASE).strip()
+            for alt_lbl, alt_key in _NAME_TO_KEY:
+                if alt_key == key:
+                    stock = re.sub(re.escape(alt_lbl), "", stock, flags=re.IGNORECASE).strip()
         is_sel = bool(tile_node and tile_node.checked)
         if is_sel:
             selected_label = res_name

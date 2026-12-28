@@ -151,10 +151,10 @@ def _build_gov_family_view(
 
 def _council_tabs() -> tuple[tuple[str, tuple[str, ...], str], ...]:
     return (
-        ("gov:tab:council", ("tab_council",), tr("Consiglio", "Council")),
-        ("gov:tab:edicts", ("tab_edicts_and_policies", "tab_edicts_policies"), tr("Editti e Politiche", "Edicts and Policies")),
-        ("gov:tab:factions", ("tab_factions",), tr("Fazioni", "Factions")),
-        ("gov:tab:ideologies", ("tab_ideologies",), tr("Ideologie", "Ideologies")),
+        ("gov:tab:council", ("tab_council", "tab_council_active"), tr("Consiglio", "Council")),
+        ("gov:tab:edicts", ("tab_edicts_and_policies", "tab_edicts_policies", "tab_edicts_and_policies_active", "tab_edicts_policies_active"), tr("Editti e Politiche", "Edicts and Policies")),
+        ("gov:tab:factions", ("tab_factions", "tab_factions_active"), tr("Fazioni", "Factions")),
+        ("gov:tab:ideologies", ("tab_ideologies", "tab_ideologies_active"), tr("Ideologie", "Ideologies")),
     )
 
 
@@ -177,7 +177,290 @@ def _sitlog_tabs() -> tuple[tuple[str, tuple[str, ...], str], ...]:
 
 
 def build_council_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_gov_family_view(snapshot, window, view_id="council_view", title=tr("Consiglio di Governo", "Government Council"), tab_specs=_council_tabs(), side_close_names=("close_agenda_button", "close_council_unlock_button"), main_section=tr("Consiglio e Agende", "Council and Agendas"))
+    """Dedicated linear parser for council_view (role, counselor name, traits, agenda, edict fund)."""
+    title = tr("Consiglio di Governo", "Government Council")
+    win = window if window is not None else snapshot.active_window()
+    if win is None:
+        return VirtualView("council_view", title, "", (), (), escape_closes=True)
+    vis = [w for w in win.widgets if w.visible and not w.covered]
+    items: list[VirtualItem] = []
+
+    sec_tabs = tr("Schede", "Tabs")
+    sec_agenda = tr("Consiglio e Agende", "Council and Agendas")
+    sec_councilors = tr("Consiglieri", "Councilors")
+    sec_edicts = tr("Editti Attivi", "Active Edicts")
+    sec_side = tr("Pannello Secondario", "Secondary Panel")
+
+    sc_btn = _find_btn(vis, ("close_agenda_button", "close_council_unlock_button"))
+    if sc_btn is not None and sc_btn.rect and sc_btn.rect.client_center:
+        items.append(
+            VirtualItem(
+                item_id="gov:side:close",
+                label=tr("Chiudi pannello agenda o sblocco", "Close agenda or unlock panel"),
+                value="",
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(sc_btn.enabled),
+                checked=None,
+                focused=False,
+                section=sec_side,
+                target_point=sc_btn.rect.client_center,
+                raw_path=sc_btn.container_path,
+            )
+        )
+
+    _add_tabs(items, vis, _council_tabs(), sec_tabs)
+
+    # First TEXT items: preserve government_name inside first 4 TEXT for format_government_summary compatibility
+    gov_node = next((w for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "government_name" and _clean(w.text)), None)
+    gov_name = _clean(gov_node.text) if gov_node else ""
+    if gov_name:
+        items.append(
+            VirtualItem(
+                item_id="gov:council:name",
+                label=gov_name,
+                value="",
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_agenda,
+                target_point=None,
+                raw_path=gov_node.container_path if gov_node else "",
+            )
+        )
+
+    # Sidebar ethics (from COverlappingElementsBox)
+    ethics_vals = [
+        _clean(w.text)
+        for w in vis
+        if w.kind == WidgetKind.TEXT and "/council_sidebar_small/ethics/" in w.container_path.lower() and _clean(w.text)
+    ]
+    if ethics_vals:
+        items.append(
+            VirtualItem(
+                item_id="gov:council:ethics",
+                label=tr("Etica", "Ethics"),
+                value=", ".join(ethics_vals),
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_agenda,
+                target_point=None,
+            )
+        )
+
+    # Agenda container
+    agenda_name = next((_clean(w.text) for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "agenda_name" and _clean(w.text)), "")
+    no_agenda_txt = next((_clean(w.text) for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "no_agenda_selected_text" and _clean(w.text)), "")
+    prog_txt = next(
+        (
+            _clean(w.text)
+            for w in vis
+            if w.kind == WidgetKind.ICON and w.name.lower() == "agenda_progress_bar" and _clean(w.text)
+        ),
+        "",
+    )
+    if agenda_name:
+        ag_val = tr(f"avanzamento {prog_txt}", f"progress {prog_txt}") if prog_txt else ""
+        items.append(
+            VirtualItem(
+                item_id="gov:council:agenda",
+                label=tr(f"Agenda: {agenda_name}", f"Agenda: {agenda_name}"),
+                value=ag_val,
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_agenda,
+                target_point=None,
+            )
+        )
+    elif no_agenda_txt:
+        items.append(
+            VirtualItem(
+                item_id="gov:council:agenda_none",
+                label=no_agenda_txt,
+                value="",
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_agenda,
+                target_point=None,
+            )
+        )
+
+    for btn_name, btn_id, btn_lbl in (
+        ("activate_council_agenda_button", "gov:btn:agenda_activate", tr("Attiva agenda del Consiglio", "Activate council agenda")),
+        ("early_activate_council_agenda_button", "gov:btn:agenda_early", tr("Attiva agenda in anticipo", "Activate agenda early")),
+        ("council_agenda_button", "gov:btn:agenda_open", tr("Seleziona agenda del Consiglio", "Select council agenda")),
+        ("select_council_agenda_button", "gov:btn:agenda_select", tr("Scegli agenda del Consiglio", "Choose council agenda")),
+    ):
+        abtn = next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() == btn_name and w.rect and w.rect.client_center), None)
+        if abtn is not None:
+            items.append(
+                VirtualItem(
+                    item_id=btn_id,
+                    label=_clean(abtn.text) or btn_lbl,
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(abtn.enabled),
+                    checked=None,
+                    focused=bool(abtn.focused),
+                    section=sec_agenda,
+                    target_point=abtn.rect.client_center,
+                    raw_path=abtn.container_path,
+                )
+            )
+
+    # Active edicts & edict fund
+    edict_fund = next((_clean(w.text) for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "edict_fund" and _clean(w.text)), "")
+    if edict_fund:
+        items.append(
+            VirtualItem(
+                item_id="gov:council:edict_fund",
+                label=tr("Fondo Editti", "Edict Fund"),
+                value=edict_fund,
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_edicts,
+                target_point=None,
+            )
+        )
+    no_edicts = next((_clean(w.text) for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "no_edicts_active_text" and _clean(w.text)), "")
+    if no_edicts:
+        items.append(
+            VirtualItem(
+                item_id="gov:council:no_edicts",
+                label=no_edicts,
+                value="",
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_edicts,
+                target_point=None,
+            )
+        )
+    open_edicts_btn = _find_btn(vis, ("no_active_edicts_button",))
+    if open_edicts_btn is not None and open_edicts_btn.rect and open_edicts_btn.rect.client_center:
+        items.append(
+            VirtualItem(
+                item_id="gov:btn:open_edicts",
+                label=_clean(open_edicts_btn.text) or tr("Apri gli Editti", "Open Edicts"),
+                value="",
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(open_edicts_btn.enabled),
+                checked=None,
+                focused=bool(open_edicts_btn.focused),
+                section=sec_edicts,
+                target_point=open_edicts_btn.rect.client_center,
+                raw_path=open_edicts_btn.container_path,
+            )
+        )
+
+    # Group councilors (ruler_container + council_positions_grid/row_N)
+    c_row_re = re.compile(r"/council_positions_grid/row_(\d+)/", re.IGNORECASE)
+    c_groups: dict[str, list[RawWidgetNode]] = {}
+    for w in vis:
+        pl = w.container_path.lower()
+        if "/ruler_container/" in pl:
+            c_groups.setdefault("ruler", []).append(w)
+        else:
+            rm = c_row_re.search(pl)
+            if rm:
+                c_groups.setdefault(f"row_{rm.group(1)}", []).append(w)
+
+    ordered_keys = sorted(c_groups.keys(), key=lambda k: (0 if k == "ruler" else 1, int(k.split("_")[1]) if "_" in k else 0))
+    for gkey in ordered_keys:
+        gnodes = c_groups[gkey]
+        role = next((_clean(w.text) for w in gnodes if w.kind == WidgetKind.TEXT and w.name.lower() == "councilor_title" and _clean(w.text)), "")
+        cname_node = next(
+            (
+                w
+                for w in gnodes
+                if w.kind == WidgetKind.TEXT and w.name.lower() in ("name_with_title_text", "name_without_title_text") and _clean(w.text)
+            ),
+            None,
+        )
+        cname = _clean(cname_node.text) if cname_node else ""
+        if role and cname and cname_node and cname_node.name.lower() == "name_with_title_text" and cname.lower().startswith(role.lower() + " "):
+            cname = cname[len(role) :].strip()
+        traits = [
+            _clean(w.text)
+            for w in gnodes
+            if w.kind == WidgetKind.TEXT and "/traits_overlapping_box/" in w.container_path.lower() and _clean(w.text)
+        ]
+        if role or cname or traits:
+            lbl = role or tr("Consigliere", "Councilor")
+            val_parts = [p for p in (cname, tr(f"tratti: {', '.join(traits)}", f"traits: {', '.join(traits)}") if traits else "") if p]
+            items.append(
+                VirtualItem(
+                    item_id=f"gov:councilor:{gkey}",
+                    label=lbl,
+                    value=", ".join(val_parts),
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section=sec_councilors,
+                    target_point=None,
+                )
+            )
+        assign_btn = next((w for w in gnodes if w.kind == WidgetKind.BUTTON and w.name.lower() == "assign_character_button" and w.rect and w.rect.client_center), None)
+        if assign_btn is not None:
+            a_lbl = tr(f"Assegna consigliere ({role})", f"Assign councilor ({role})") if role else tr("Assegna consigliere", "Assign councilor")
+            items.append(
+                VirtualItem(
+                    item_id=f"gov:btn:assign_{gkey}",
+                    label=a_lbl,
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(assign_btn.enabled),
+                    checked=None,
+                    focused=bool(assign_btn.focused),
+                    section=sec_councilors,
+                    target_point=assign_btn.rect.client_center,
+                    raw_path=assign_btn.container_path,
+                )
+            )
+        ren_btn = next(
+            (
+                w
+                for w in gnodes
+                if w.kind == WidgetKind.BUTTON and w.name.lower() in ("rename_council_position", "rename_leader_title") and w.rect and w.rect.client_center
+            ),
+            None,
+        )
+        if ren_btn is not None:
+            r_lbl = tr(f"Rinomina carica ({role})", f"Rename position ({role})") if role else (_clean(ren_btn.text) or tr("Rinomina carica", "Rename position"))
+            items.append(
+                VirtualItem(
+                    item_id=f"gov:btn:rename_{gkey}",
+                    label=r_lbl,
+                    value="",
+                    kind=VirtualItemKind.BUTTON,
+                    enabled=bool(ren_btn.enabled),
+                    checked=None,
+                    focused=bool(ren_btn.focused),
+                    section=sec_councilors,
+                    target_point=ren_btn.rect.client_center,
+                    raw_path=ren_btn.container_path,
+                )
+            )
+
+    _add_close(items, vis, "gov:action:close", tr(f"Chiudi {title}", f"Close {title}"), ("close", "close_button"))
+    return VirtualView(
+        view_id="council_view",
+        title=title,
+        subtitle=gov_name,
+        sections=_dedup_sections(items),
+        items=tuple(items),
+        escape_closes=True,
+    )
 
 
 def build_government_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
@@ -202,7 +485,11 @@ def build_empire_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = N
 
 def format_government_summary(view: VirtualView) -> str:
     """Return concise linear bilingual (IT/EN) readout for Numpad Divide on government views."""
-    texts = [i.label for i in view.items if i.kind == VirtualItemKind.TEXT and i.label][:4]
+    texts = [
+        f"{i.label}: {i.value}" if i.value else i.label
+        for i in view.items
+        if i.kind == VirtualItemKind.TEXT and i.label
+    ][:4]
     btns = sum(1 for i in view.items if i.kind == VirtualItemKind.BUTTON and i.item_id.startswith("gov:btn:"))
     head = f"{view.title}."
     if texts:
