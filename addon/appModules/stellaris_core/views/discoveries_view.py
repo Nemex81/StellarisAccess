@@ -88,7 +88,7 @@ def build_discoveries_view(
                 item_id=f"discoveries:tab:{key}",
                 label=default_label,
                 value=tr("attiva", "active") if is_active else tr(f"scorciatoia {hotkey}", f"shortcut {hotkey}"),
-                kind=VirtualItemKind.BUTTON,
+                kind=VirtualItemKind.TAB,
                 enabled=bool(node.enabled) if node is not None else True,
                 checked=is_active,
                 focused=bool(node.focused) if node is not None else False,

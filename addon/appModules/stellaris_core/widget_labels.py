@@ -274,6 +274,32 @@ _WIDGET_NAME_LABELS_IT: dict[str, str] = {
     "notification_checkbox": "Notifiche messaggi",
     "custom_tab_checkbox": "Scheda personalizzata Outliner",
     "planet_display_mode_spinner": "Modalità visualizzazione pianeti",
+    "empire_relations": "Ordina per relazioni",
+    "planets": "Ordina per pianeti",
+    "power": "Ordina per potenza",
+    "alliance_federation": "Alleanza o Federazione",
+    "ideology": "Ordina per ideologie",
+    "war_status": "Stato guerra",
+    "war_status_fow": "Stato guerra",
+    "selected_empire_flag": "Bandiera impero selezionato",
+    "flag": "Bandiera",
+    "close_patron_view": "Chiudi vista Patrono",
+    "species_name_button": "Ordina per nome specie",
+    "traits_button": "Ordina per tratti",
+    "planet_button": "Ordina per pianeta",
+    "population_button": "Ordina per popolazione",
+    "trait_points_button": "Punti tratto",
+    "trait_picks_button": "Slot tratto",
+    "rights_button": "Diritti",
+    "set_default_rights_button": "Imposta diritti predefiniti",
+    "expand_all_button": "Espandi tutto",
+    "selected_species_home_planet_type_button": "Tipo mondo natale",
+    "species_selection": "Selezione specie",
+    "set_default": "Imposta predefinito",
+    "species_info_borders": "Informazioni specie",
+    "edit_sector": "Modifica settore",
+    "delete_sector": "Elimina settore",
+    "create_vassal": "Crea vassallo",
 }
 
 _SPRITE_LABELS_IT: dict[str, str] = {
@@ -619,6 +645,32 @@ _WIDGET_NAME_LABELS_EN: dict[str, str] = {
     "notification_checkbox": "Message notifications",
     "custom_tab_checkbox": "Custom Outliner tab",
     "planet_display_mode_spinner": "Planet display mode",
+    "empire_relations": "Sort by relations",
+    "planets": "Sort by planets",
+    "power": "Sort by power",
+    "alliance_federation": "Alliance or Federation",
+    "ideology": "Sort by ideologies",
+    "war_status": "War status",
+    "war_status_fow": "War status",
+    "selected_empire_flag": "Selected empire flag",
+    "flag": "Flag",
+    "close_patron_view": "Close Patron view",
+    "species_name_button": "Sort by species name",
+    "traits_button": "Sort by traits",
+    "planet_button": "Sort by planet",
+    "population_button": "Sort by population",
+    "trait_points_button": "Trait points",
+    "trait_picks_button": "Trait picks",
+    "rights_button": "Rights",
+    "set_default_rights_button": "Set default rights",
+    "expand_all_button": "Expand all",
+    "selected_species_home_planet_type_button": "Home planet type",
+    "species_selection": "Species selection",
+    "set_default": "Set default",
+    "species_info_borders": "Species information",
+    "edit_sector": "Edit sector",
+    "delete_sector": "Delete sector",
+    "create_vassal": "Create vassal",
 }
 
 _SPRITE_LABELS_EN: dict[str, str] = {
@@ -716,8 +768,8 @@ def _translate_widget_name(name: str) -> str:
     return ""
 
 
-def _translate_sprite(sprite_name: str) -> str:
-    raw = sprite_name.strip().lower()
+def _translate_sprite(sprite_name: str | None) -> str:
+    raw = (sprite_name or "").strip().lower()
     if not raw:
         return ""
     stem = raw[4:] if raw.startswith("gfx_") else raw

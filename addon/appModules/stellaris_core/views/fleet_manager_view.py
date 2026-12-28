@@ -13,10 +13,10 @@ _ICON_PREFIX_RE = re.compile(
     r"\b(?:fleet_template_size|military_power|ship_stats_hitpoints|ship_stats_armor|ship_stats_shield)\s*",
     re.IGNORECASE,
 )
-_TAB_SPECS: tuple[tuple[str, str, str, str], ...] = (
-    ("fm:tab:fleet_manager", "fleet_manager_tab", "Gestore Flotte", "Fleet Manager"),
-    ("fm:tab:ship_designer", "ship_designer_tab", "Progettista Navi", "Ship Designer"),
-    ("fm:tab:creature_designer", "creature_designer_tab", "Progettista Creature", "Creature Designer"),
+_TAB_SPECS: tuple[tuple[str, tuple[str, ...], str, str], ...] = (
+    ("fm:tab:fleet_manager", ("fleet_manager_tab_active", "fleet_manager_tab", "fleet_manager_tab_inactive"), "Gestore Flotte", "Fleet Manager"),
+    ("fm:tab:ship_designer", ("ship_designer_tab_active", "ship_designer_tab", "ship_designer_tab_inactive"), "Progettista Navi", "Ship Designer"),
+    ("fm:tab:creature_designer", ("creature_designer_tab_active", "creature_designer_tab", "creature_designer_tab_inactive"), "Progettista Creature", "Creature Designer"),
 )
 _ACTION_LABELS_IT: dict[str, str] = {
     "reinforce": "Rinforza Flotta",
@@ -151,23 +151,45 @@ def build_fleet_manager_view(
     main_vis = [w for w in vis if "fleet_manager_side_view" not in w.container_path.lower()]
 
     # 2. Tabs (Z / X / C)
-    for iid, bname, it_lbl, en_lbl in _TAB_SPECS:
-        btn = _find(main_vis, bname, "", WidgetKind.BUTTON)
+    tab_cands: list[tuple[str, RawWidgetNode, str, str]] = []
+    for iid, names, it_lbl, en_lbl in _TAB_SPECS:
+        btn = None
+        for cand_name in names:
+            btn = _find(main_vis, cand_name, "", WidgetKind.BUTTON)
+            if btn is not None:
+                break
         if btn is not None:
-            items.append(
-                VirtualItem(
-                    item_id=iid,
-                    label=_clean(btn.text) or tr(it_lbl, en_lbl),
-                    value="",
-                    kind=VirtualItemKind.BUTTON,
-                    enabled=True,
-                    checked=None,
-                    focused=False,
-                    section=sec_tabs,
-                    target_point=btn.rect.client_center if btn.rect else None,
-                    raw_path=btn.container_path,
-                )
+            tab_cands.append((iid, btn, it_lbl, en_lbl))
+    any_explicit_active = any(
+        b.name.lower().endswith("_active")
+        or ("_active" in (b.sprite_name or "").lower() and "inactive" not in (b.sprite_name or "").lower())
+        for _iid, b, _it, _en in tab_cands
+    )
+    for iid, btn, it_lbl, en_lbl in tab_cands:
+        nl = btn.name.lower()
+        sp = (btn.sprite_name or "").lower()
+        if nl.endswith("_active") or ("_active" in sp and "inactive" not in sp):
+            is_act = True
+        elif nl.endswith("_inactive") or "inactive" in sp:
+            is_act = False
+        elif not any_explicit_active and iid == "fm:tab:fleet_manager":
+            is_act = True
+        else:
+            is_act = False
+        items.append(
+            VirtualItem(
+                item_id=iid,
+                label=_clean(btn.text) or tr(it_lbl, en_lbl),
+                value=tr("attiva", "active") if is_act else "",
+                kind=VirtualItemKind.TAB,
+                enabled=bool(btn.enabled),
+                checked=is_act,
+                focused=bool(btn.focused),
+                section=sec_tabs,
+                target_point=btn.rect.client_center if btn.rect else None,
+                raw_path=btn.container_path,
             )
+        )
 
     # 3. Capacity and global reinforcement
     nav_cap_nd = _find(main_vis, "naval_capacity_text", "", WidgetKind.TEXT)
@@ -269,14 +291,63 @@ def build_fleet_manager_view(
                 )
             )
 
-    for idx, row in enumerate(_group_rows(main_vis, "fleet_composition_grid")):
+    comp_row_re = re.compile(r"^(.*?fleet_composition_grid/(?:[^/]+/)*row_\d+)/", re.IGNORECASE)
+    comp_groups: dict[str, list[RawWidgetNode]] = {}
+    comp_order: list[str] = []
+    for w in main_vis:
+        pl = w.container_path.lower()
+        if "fleet_composition_grid/" not in pl:
+            continue
+        m_cg = comp_row_re.search(w.container_path)
+        if m_cg:
+            key = m_cg.group(1)
+        else:
+            tail = pl.split("fleet_composition_grid/", 1)[1]
+            if "/" not in tail:
+                continue
+            key = w.container_path.rsplit("/", 1)[0]
+        if key not in comp_groups:
+            comp_groups[key] = []
+            comp_order.append(key)
+        comp_groups[key].append(w)
+
+    for idx, rkey in enumerate(comp_order):
+        row = comp_groups[rkey]
+        size_nd = _find(row, "size", "", WidgetKind.TEXT)
         name_nd = _find(row, "name", "", WidgetKind.TEXT)
+        autogen_nd = _find(row, "auto_gen", "", WidgetKind.TEXT)
         cnt_nd = _find(row, "ship_count", "", WidgetKind.TEXT)
+        tpl_cnt_nd = _find(row, "template_count", "", WidgetKind.TEXT)
+        pwr_nd = _find(row, "offensive_power", "", WidgetKind.TEXT)
         dec_btn = _find(row, "decrease_button", "", WidgetKind.BUTTON)
         inc_btn = _find(row, "increase_button", "", WidgetKind.BUTTON)
         texts = [_clean(w.text) for w in row if w.kind == WidgetKind.TEXT and _clean(w.text)]
-        lbl = _clean(name_nd.text) if name_nd else (texts[0] if texts else tr(f"Modello {idx + 1}", f"Design {idx + 1}"))
-        val = _clean(cnt_nd.text) if cnt_nd else (", ".join(texts[1:]) if len(texts) > 1 else "")
+        size_txt = _clean(size_nd.text) if size_nd else ""
+        name_txt = _clean(name_nd.text) if name_nd else ""
+        if size_txt and name_txt and size_txt.lower() not in name_txt.lower():
+            lbl = f"{size_txt} - {name_txt}"
+        elif name_txt:
+            lbl = name_txt
+        elif size_txt:
+            lbl = size_txt
+        elif tpl_cnt_nd is not None and _clean(tpl_cnt_nd.text):
+            lbl = tr("Modelli in flotta", "Templates in fleet")
+        else:
+            non_num = next((t for t in texts if not re.match(r"^\d+(?:/\d+)?$", t)), "")
+            lbl = non_num or (texts[0] if texts else tr(f"Modello {idx + 1}", f"Design {idx + 1}"))
+        val_parts: list[str] = []
+        cnt_txt = _clean(cnt_nd.text) if cnt_nd else (_clean(tpl_cnt_nd.text) if tpl_cnt_nd else "")
+        if cnt_txt:
+            val_parts.append(cnt_txt)
+        elif not name_nd and not size_nd and len(texts) > 1:
+            val_parts.extend(texts[1:])
+        ag_txt = _clean(autogen_nd.text) if autogen_nd else ""
+        if ag_txt:
+            val_parts.append(ag_txt)
+        pwr_txt = _clean(pwr_nd.text) if pwr_nd else ""
+        if pwr_txt:
+            val_parts.append(tr(f"potenza {pwr_txt}", f"power {pwr_txt}"))
+        val = ", ".join(val_parts)
         has_spin = (
             (dec_btn is not None and dec_btn.rect and dec_btn.rect.client_center)
             or (inc_btn is not None and inc_btn.rect and inc_btn.rect.client_center)

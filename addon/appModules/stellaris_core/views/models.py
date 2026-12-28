@@ -45,6 +45,7 @@ class VirtualItem:
     clipped: bool = False
     scroll_container_point: ScreenPoint | None = None
     scroll_direction: int = 0
+    announce_value: bool = False
 
     def describe(self, index: int, total: int, *, include_position: bool = True) -> str:
         """Format a concise, linear bilingual (IT/EN) NVDA announcement."""
@@ -62,6 +63,9 @@ class VirtualItem:
 
         if self.kind == VirtualItemKind.BUTTON:
             role = "button" if en else "pulsante"
+            val = (self.value or "").strip() if self.announce_value else ""
+            if val:
+                return f"{label}, {val}, {role}{disabled_note}{pos}"
             return f"{label}, {role}{disabled_note}{pos}"
         if self.kind == VirtualItemKind.TAB:
             role = "tab" if en else "scheda"

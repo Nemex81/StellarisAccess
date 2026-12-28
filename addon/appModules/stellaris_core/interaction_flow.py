@@ -74,6 +74,8 @@ def right_click_current(ctrl: AccessibilityController) -> None:
         )
         return
     pt = item.target_point
+    if ctrl._system_bodies_mode and item.item_id.startswith("sysbody:"):
+        ctrl._close_system_bodies_overlay(announce=False)
     ok, reason = rc_fn(pt.x, pt.y)
     ctrl._telemetry.record_command(
         "right_click_current",

@@ -28,7 +28,9 @@ def build_system_bodies_view(
     system_node: StarSystemNode | None = None,
 ) -> VirtualView:
     """Fuse live system-view map icons with fog-of-war-safe GalaxySnapshot body metadata."""
-    display_sys = (system_name or (system_node.name if system_node is not None else "")).strip() or tr("Sistema Attivo", "Active System")
+    raw_sys_name = (system_name or (system_node.name if system_node is not None else "")).strip()
+    has_sys_name = bool(raw_sys_name)
+    display_sys = raw_sys_name or tr("Sistema Attivo", "Active System")
     body_meta = {}
     if system_node is not None and not system_node.bodies_hidden_by_intel:
         for b in system_node.bodies:
@@ -96,6 +98,7 @@ def build_system_bodies_view(
                 section=section,
                 target_point=icon.target_point,
                 raw_path=f"mapicons/{icon.name}",
+                announce_value=True,
             )
             target_list = opp_items if is_opp else other_items
             target_list.append(btn)
@@ -112,6 +115,7 @@ def build_system_bodies_view(
                         section=section,
                         target_point=icon.anomaly_point,
                         raw_path=f"mapicons/{icon.name}/anomaly",
+                        announce_value=True,
                     )
                 )
             if icon.arch_site_point is not None:
@@ -127,6 +131,7 @@ def build_system_bodies_view(
                         section=section,
                         target_point=icon.arch_site_point,
                         raw_path=f"mapicons/{icon.name}/arch_site",
+                        announce_value=True,
                     )
                 )
             if icon.special_project_point is not None:
@@ -142,6 +147,7 @@ def build_system_bodies_view(
                         section=section,
                         target_point=icon.special_project_point,
                         raw_path=f"mapicons/{icon.name}/special_project",
+                        announce_value=True,
                     )
                 )
         else:
@@ -158,6 +164,7 @@ def build_system_bodies_view(
                     section=tr("Corpi Fuori Vista", "Off-Screen Bodies"),
                     target_point=None,
                     raw_path=f"mapicons/{icon.name}",
+                    announce_value=True,
                 )
             )
 
@@ -184,11 +191,19 @@ def build_system_bodies_view(
                     section=tr("Corpi Fuori Vista", "Off-Screen Bodies"),
                     target_point=None,
                     raw_path="",
+                    announce_value=True,
                 )
             )
 
     on_screen_count = sum(1 for i in map_icons if i.on_screen and i.target_point is not None)
     summary_parts = [tr(f"{on_screen_count} corpi inquadrati", f"{on_screen_count} visible bodies")]
+    if on_screen_count == 0:
+        summary_parts.append(
+            tr(
+                "allontana lo zoom o sposta la camera, poi premi Aggiorna elenco corpi, oppure premi E o apri l'Atlante con Alt G",
+                "zoom out or move the camera, then press Refresh body list, or press E or open the Atlas with Alt G",
+            )
+        )
     if total_unexploited:
         summary_parts.append(tr(f"{total_unexploited} depositi non sfruttati", f"{total_unexploited} unexploited deposits"))
     if total_anomalies:
@@ -197,10 +212,15 @@ def build_system_bodies_view(
         summary_parts.append(tr(f"{len(offscreen_items)} fuori vista", f"{len(offscreen_items)} off screen"))
 
     sec_actions = tr("Azioni Sistema", "System Actions")
+    summary_label = (
+        tr(f"Sistema {display_sys}", f"System {display_sys}")
+        if has_sys_name
+        else tr("Sistema Attivo", "Active System")
+    )
     items: list[VirtualItem] = [
         VirtualItem(
             item_id="sysbody:summary",
-            label=tr(f"Sistema {display_sys}", f"System {display_sys}"),
+            label=summary_label,
             value=", ".join(summary_parts),
             kind=VirtualItemKind.TEXT,
             enabled=True,
@@ -226,9 +246,14 @@ def build_system_bodies_view(
         if item.section not in sections:
             sections.append(item.section)
 
+    title = (
+        tr(f"Corpi Celesti di {display_sys}", f"Celestial Bodies in {display_sys}")
+        if has_sys_name
+        else tr("Corpi Celesti del Sistema Attivo", "Celestial Bodies in Active System")
+    )
     return VirtualView(
         view_id="system_bodies",
-        title=tr(f"Corpi Celesti di {display_sys}", f"Celestial Bodies in {display_sys}"),
+        title=title,
         subtitle=", ".join(summary_parts),
         sections=tuple(sections),
         items=tuple(items),

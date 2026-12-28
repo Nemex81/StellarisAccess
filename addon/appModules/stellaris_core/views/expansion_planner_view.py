@@ -89,9 +89,10 @@ def build_expansion_planner_view(
             )
 
     # 2. Habitable planet rows
-    planet_rows = _group_rows(vis, "expansion_target_entry")
+    planet_vis = [w for w in vis if w.name.lower() != "list_bg"]
+    planet_rows = _group_rows(planet_vis, "expansion_target_entry")
     if not planet_rows:
-        planet_rows = _group_rows(vis, "/list/")
+        planet_rows = _group_rows(planet_vis, "/list/")
     for idx, row in enumerate(planet_rows):
         name_nd = _find(row, "planet_name", "", WidgetKind.TEXT)
         cls_nd = _find(row, "planet_class", "", WidgetKind.TEXT)
@@ -113,11 +114,12 @@ def build_expansion_planner_view(
             details.append(tr(f"distanza {_clean(dist_nd.text)}", f"distance {_clean(dist_nd.text)}"))
         if rare_nd and _clean(rare_nd.text) and _clean(rare_nd.text) != "0":
             details.append(tr(f"{_clean(rare_nd.text)} depositi rari", f"{_clean(rare_nd.text)} rare deposits"))
-        btn = (
-            _find(row, "bg", "", WidgetKind.BUTTON)
-            or _find(row, "background", "", WidgetKind.BUTTON)
-            or _find(row, "zoom_to_planet", "", WidgetKind.BUTTON)
-        )
+        cand_btns = [
+            _find(row, "zoom_to_planet", "", WidgetKind.BUTTON),
+            _find(row, "bg", "", WidgetKind.BUTTON),
+            _find(row, "background", "", WidgetKind.BUTTON),
+        ]
+        btn = next((b for b in cand_btns if b is not None and b.enabled), None) or next((b for b in cand_btns if b is not None), None)
         target = btn.rect.client_center if (btn and btn.rect and btn.rect.client_center) else None
         if target is None and name_nd and name_nd.rect and name_nd.rect.client_center:
             target = name_nd.rect.client_center

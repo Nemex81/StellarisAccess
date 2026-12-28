@@ -52,7 +52,7 @@ def _build_dip_view(
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
 
-    exclude = {"close", "close_button"}
+    exclude = {"close", "close_button", "cancel_button", "filters"}
     for iid, names, fb_lbl in tab_specs:
         exclude.update(n.lower() for n in names)
         btn = _find_btn(vis, names)
@@ -63,7 +63,7 @@ def _build_dip_view(
                     item_id=iid,
                     label=_clean(btn.text) or fb_lbl,
                     value=tr("attiva", "active") if is_act else "",
-                    kind=VirtualItemKind.BUTTON,
+                    kind=VirtualItemKind.TAB,
                     enabled=True,
                     checked=is_act,
                     focused=False,
@@ -73,9 +73,25 @@ def _build_dip_view(
                 )
             )
 
+    filtered_vis = [
+        w
+        for w in vis
+        if not (
+            w.kind == WidgetKind.DROPDOWN
+            and not w.enabled
+            and not _clean(w.text)
+            and not any(
+                c.container_path.lower().startswith(w.container_path.lower() + "/")
+                and c.kind == WidgetKind.BUTTON
+                and c.enabled
+                for c in vis
+            )
+        )
+    ]
+
     items.extend(
         build_structured_items(
-            vis,
+            filtered_vis,
             prefix="dip",
             exclude_names=exclude,
             section_edit=tr("Campi di Testo", "Text Fields"),

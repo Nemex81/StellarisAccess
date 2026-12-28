@@ -411,17 +411,42 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
                             ctrl._speech.say(tr(f"Impossibile selezionare {body.name}: {err_txt}.", f"Cannot select {body.name}: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
                         return
             close_atlas_overlay(ctrl, announce=False)
-            gotobox_fn = getattr(ctrl._executor, "open_gotobox_and_type", None)
-            if gotobox_fn is not None:
-                ok, reason = gotobox_fn(node.name)
+            snap_cur = ctrl._last_snapshot
+            gotobox_open = bool(
+                snap_cur is not None
+                and (
+                    snap_cur.active_window_name == "gotobox"
+                    or any(w.name == "gotobox" and w.visible and w.active for w in snap_cur.windows)
+                )
+            )
+            if gotobox_open:
+                ok, reason = True, "already_open"
             else:
-                ok, reason = ctrl._executor.send_key_vk(VK_F)
+                gotobox_fn = getattr(ctrl._executor, "open_gotobox_and_type", None)
+                if gotobox_fn is not None:
+                    ok, reason = gotobox_fn(node.name)
+                else:
+                    ok, reason = ctrl._executor.send_key_vk(VK_F)
             ctrl._telemetry.record_command(
                 "atlas_body_center_system",
                 detail=f"sys={node.name} body={body.name} ok={ok} reason={reason}",
             )
             if ok:
-                ctrl._speech.say(tr(f"Ricerca rapida aperta per {node.name}. Entra nel sistema con E e premi Alt B per selezionare {body.name}.", f"Quick search opened for {node.name}. Enter the system with E and press Alt B to select {body.name}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
+                if reason == "dispatched_async":
+                    ctrl._pending_action_kind = "open_gotobox"
+                    ctrl._pending_item_id = ""
+                    ctrl._pending_before_val = ""
+                    ctrl._pending_before_checked = None
+                else:
+                    ctrl.poll_once()
+                ctrl._speech.say(
+                    tr(
+                        f"Ricerca rapida aperta per {node.name}. Freccia giù sui risultati, Invio per centrare, poi E e Alt B per selezionare {body.name}. Escape per chiudere.",
+                        f"Quick search opened for {node.name}. Down arrow for results, Enter to center, then E and Alt B to select {body.name}. Escape to close.",
+                    ),
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
             else:
                 err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
                 ctrl._speech.say(tr(f"Impossibile centrare {node.name}: {err_txt}.", f"Cannot center on {node.name}: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
@@ -435,14 +460,39 @@ def activate_atlas_item(ctrl: AccessibilityController, item_id: str) -> None:
         if node is None:
             return
         close_atlas_overlay(ctrl, announce=False)
-        gotobox_fn = getattr(ctrl._executor, "open_gotobox_and_type", None)
-        if gotobox_fn is not None:
-            ok, reason = gotobox_fn(node.name)
+        snap_cur = ctrl._last_snapshot
+        gotobox_open = bool(
+            snap_cur is not None
+            and (
+                snap_cur.active_window_name == "gotobox"
+                or any(w.name == "gotobox" and w.visible and w.active for w in snap_cur.windows)
+            )
+        )
+        if gotobox_open:
+            ok, reason = True, "already_open"
         else:
-            ok, reason = ctrl._executor.send_key_vk(VK_F)
+            gotobox_fn = getattr(ctrl._executor, "open_gotobox_and_type", None)
+            if gotobox_fn is not None:
+                ok, reason = gotobox_fn(node.name)
+            else:
+                ok, reason = ctrl._executor.send_key_vk(VK_F)
         ctrl._telemetry.record_command("atlas_center_system", detail=f"sys={sid} name={node.name!r} ok={ok} reason={reason}")
         if ok:
-            ctrl._speech.say(tr(f"Ricerca rapida aperta per {node.name}.", f"Quick search opened for {node.name}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
+            if reason == "dispatched_async":
+                ctrl._pending_action_kind = "open_gotobox"
+                ctrl._pending_item_id = ""
+                ctrl._pending_before_val = ""
+                ctrl._pending_before_checked = None
+            else:
+                ctrl.poll_once()
+            ctrl._speech.say(
+                tr(
+                    f"Ricerca rapida aperta per {node.name}. Freccia giù sui risultati, Invio per centrare, Escape per chiudere.",
+                    f"Quick search opened for {node.name}. Down arrow for results, Enter to center, Escape to close.",
+                ),
+                priority=SpeechPriority.USER_ACTION,
+                interrupt=True,
+            )
         else:
             err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
             ctrl._speech.say(tr(f"Impossibile aprire ricerca rapida per {node.name}: {err_txt}.", f"Cannot open quick search for {node.name}: {err_txt}."), priority=SpeechPriority.USER_ACTION, interrupt=True)

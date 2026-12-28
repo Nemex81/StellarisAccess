@@ -165,9 +165,11 @@ def build_starbase_view(
                 )
             )
 
+    main_vis = [w for w in vis if "starbase_side_view" not in w.container_path.lower()]
+
     # 2. Native tabs (Z / X / C / V)
     for item_id, names, it_lbl, en_lbl in _TAB_SPECS:
-        btn = _find(vis, names, "", WidgetKind.BUTTON)
+        btn = _find(main_vis, names, "", WidgetKind.BUTTON)
         if btn is not None:
             is_active = btn.name.lower().endswith("_active")
             lbl = _clean(btn.text) or tr(it_lbl, en_lbl)
@@ -176,7 +178,7 @@ def build_starbase_view(
                     item_id=item_id,
                     label=lbl,
                     value=tr("attiva", "active") if is_active else "",
-                    kind=VirtualItemKind.BUTTON,
+                    kind=VirtualItemKind.TAB,
                     enabled=True,
                     checked=is_active,
                     focused=False,
@@ -187,15 +189,23 @@ def build_starbase_view(
             )
 
     # 3. Core status
-    sb_name_nd = _find(vis, ("name",), "starbase_view", WidgetKind.TEXT)
-    class_nd = _find(vis, ("current_class_name",), "", WidgetKind.TEXT)
-    next_nd = _find(vis, ("next_class_name",), "", WidgetKind.TEXT)
-    mod_cap_nd = _find(vis, ("module_capacity",), "", WidgetKind.TEXT)
-    def_cap_nd = _find(vis, ("defense_platform_capacity",), "", WidgetKind.TEXT)
-    sensor_nd = _find(vis, ("sensor_range_value",), "", WidgetKind.TEXT)
-    hl_det_nd = _find(vis, ("hyperlane_detection_value",), "", WidgetKind.TEXT)
-    cloak_nd = _find(vis, ("cloaking",), "", WidgetKind.TEXT)
-    no_constr_nd = _find(vis, ("no_constructions",), "", WidgetKind.TEXT)
+    sb_name_candidates = [
+        w
+        for w in main_vis
+        if w.kind == WidgetKind.TEXT
+        and w.name.lower() == "name"
+        and "starbase_view" in w.container_path.lower()
+        and not any(tok in w.container_path.lower() for tok in ("modules_grid", "buildings_grid", "entries_list", "build_queue"))
+    ]
+    sb_name_nd = sb_name_candidates[0] if sb_name_candidates else _find(main_vis, ("name",), "starbase_view", WidgetKind.TEXT)
+    class_nd = _find(main_vis, ("current_class_name",), "", WidgetKind.TEXT)
+    next_nd = _find(main_vis, ("next_class_name",), "", WidgetKind.TEXT)
+    mod_cap_nd = _find(main_vis, ("module_capacity",), "", WidgetKind.TEXT)
+    def_cap_nd = _find(main_vis, ("defense_platform_capacity",), "", WidgetKind.TEXT)
+    sensor_nd = _find(main_vis, ("sensor_range_value",), "", WidgetKind.TEXT)
+    hl_det_nd = _find(main_vis, ("hyperlane_detection_value",), "", WidgetKind.TEXT)
+    cloak_nd = _find(main_vis, ("cloaking",), "", WidgetKind.TEXT)
+    no_constr_nd = _find(main_vis, ("no_constructions",), "", WidgetKind.TEXT)
 
     sb_name = _clean(sb_name_nd.text) if sb_name_nd else ""
     sb_class = _clean(class_nd.text) if class_nd else ""
@@ -210,6 +220,9 @@ def build_starbase_view(
         ("starbase:info:cloaking", tr("Occultamento", "Cloaking"), cloak_nd),
     ):
         val = _clean(nd.text) if nd else ""
+        if iid == "starbase:info:next" and val:
+            if val.lower().rstrip(":") in ("livello successivo", "next tier"):
+                val = ""
         if val:
             items.append(
                 VirtualItem(
@@ -231,7 +244,7 @@ def build_starbase_view(
         ("modules_grid", "starbase:module", "Slot modulo", "Module slot"),
         ("buildings_grid", "starbase:building", "Slot edificio", "Building slot"),
     ):
-        rows = _group_grid_or_list_rows(vis, (sec_tok,))
+        rows = _group_grid_or_list_rows(main_vis, (sec_tok,))
         for idx, row in enumerate(rows):
             texts = [_clean(w.text) for w in row if w.kind == WidgetKind.TEXT and _clean(w.text)]
             btn = _pick_row_button(row)
@@ -252,8 +265,18 @@ def build_starbase_view(
                 )
             )
 
-    # 5. Shipyard / build queue entries
-    queue_rows = _group_grid_or_list_rows(vis, ("build_queue", "entries_list"))
+    # 5. Shipyard / build queue entries (exclude build_queue_info/no_constructions & background)
+    queue_candidates = [
+        w
+        for w in main_vis
+        if w.name.lower() not in ("no_constructions", "build_queue_background")
+        and (
+            "build_queue_list" in w.container_path.lower()
+            or "entries_list" in w.container_path.lower()
+            or re.search(r"build_queue_info/\d+/", w.container_path.lower())
+        )
+    ]
+    queue_rows = _group_grid_or_list_rows(queue_candidates, ("build_queue_list", "entries_list", "build_queue_info"))
     if queue_rows:
         for idx, row in enumerate(queue_rows):
             texts = [_clean(w.text) for w in row if w.kind == WidgetKind.TEXT and _clean(w.text)]
@@ -297,7 +320,6 @@ def build_starbase_view(
         )
 
     # 6. Actions (exclude side view close)
-    main_vis = [w for w in vis if "starbase_side_view" not in w.container_path.lower()]
     for bname in (
         "upgrade",
         "retrofit",
@@ -312,10 +334,13 @@ def build_starbase_view(
         btn = _find(main_vis, (bname,), "", WidgetKind.BUTTON)
         if btn is not None and btn.rect and btn.rect.client_center:
             iid = "starbase:action:close" if bname == "close" else f"starbase:action:{bname}"
+            btn_lbl = _clean(btn.text)
+            if not btn_lbl or btn_lbl.endswith(":"):
+                btn_lbl = _get_action_label(bname)
             items.append(
                 VirtualItem(
                     item_id=iid,
-                    label=_clean(btn.text) or _get_action_label(bname),
+                    label=btn_lbl,
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(btn.enabled),
@@ -357,7 +382,10 @@ def format_starbase_summary(view: VirtualView) -> str:
         parts.append(tr(f"Difese: {vals['starbase:info:def_cap']}.", f"Defenses: {vals['starbase:info:def_cap']}."))
     q_count = sum(1 for i in view.items if i.item_id.startswith("starbase:queue:") and i.item_id != "starbase:queue:empty")
     if q_count:
-        parts.append(tr(f"{q_count} costruzioni in coda.", f"{q_count} items in queue."))
+        if q_count == 1:
+            parts.append(tr("1 costruzione in coda.", "1 item in queue."))
+        else:
+            parts.append(tr(f"{q_count} costruzioni in coda.", f"{q_count} items in queue."))
     elif vals.get("starbase:queue:empty"):
         parts.append(vals["starbase:queue:empty"] + ".")
     return " ".join(parts) if parts else f"{view.title}. {view.subtitle}."

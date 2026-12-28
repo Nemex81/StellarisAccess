@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import re
 
 from ..i18n import tr
@@ -129,13 +130,16 @@ def _build_generic_lt_view(
 
     exclude = {"close", "close_button"}
     for iid, names, fb_lbl in tab_specs:
-        exclude.update(n.lower() for n in names)
-        btn = _find_btn(vis, names)
-        if btn is not None:
-            is_act = btn.name.lower().endswith("_active") or btn.name.lower().endswith("_selected")
-            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.BUTTON, enabled=True, checked=is_act, focused=False, section=tr("Schede", "Tabs"), target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path))
+        nset = {n.lower() for n in names}
+        exclude.update(nset)
+        matching_btns = [w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in nset]
+        if matching_btns:
+            is_act = any(b.name.lower().endswith(("_active", "_selected")) for b in matching_btns)
+            btn = next((b for b in matching_btns if _clean(b.text)), matching_btns[0])
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.TAB, enabled=True, checked=is_act, focused=False, section=tr("Schede", "Tabs"), target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path))
 
-    items.extend(build_structured_items(vis, prefix="lt", exclude_names=exclude | {"leader_pool_close"}, section_edit=tr("Campi di Testo", "Text Fields"), section_ctrl=sec_act, section_rows=sec_act, section_text=sec_main, assign_generic_close=False, max_items=240))
+    exclude_extra = {"leader_pool_close", "selected", "selected_entry"}
+    items.extend(build_structured_items(vis, prefix="lt", exclude_names=exclude | exclude_extra, section_edit=tr("Campi di Testo", "Text Fields"), section_ctrl=sec_act, section_rows=sec_act, section_text=sec_main, assign_generic_close=False, max_items=240))
 
     close_btn = _find_btn(vis, ("close", "close_button", "leader_pool_close"))
     if close_btn is not None and close_btn.rect and close_btn.rect.client_center:
@@ -295,7 +299,7 @@ def _build_traditions_overview_view(snapshot: ProbeSnapshot, win: WindowSnapshot
                     item_id=iid,
                     label=_clean(btn.text) or fb_lbl,
                     value=tr("attiva", "active") if is_act else "",
-                    kind=VirtualItemKind.BUTTON,
+                    kind=VirtualItemKind.TAB,
                     enabled=True,
                     checked=is_act,
                     focused=False,
@@ -463,7 +467,51 @@ def build_leaders_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
         "select_leader_view": tr("Selezione Leader", "Select Leader"),
         "assign_leader_view": tr("Assegnazione Leader", "Assign Leader"),
     }
-    return _build_generic_lt_view(snapshot, win, view_id=vid, title=titles.get(vid, tr("Leader", "Leaders")), main_section=tr("Leader e Dettagli", "Leaders and Details"))
+    view = _build_generic_lt_view(snapshot, win, view_id=vid, title=titles.get(vid, tr("Leader", "Leaders")), main_section=tr("Leader e Dettagli", "Leaders and Details"))
+    if win is None or vid != "leaders_view":
+        return view
+    # Enrich generic 'Espandi dettagli leader' buttons with innermost row's leader name/role/class when available
+    vis = [w for w in win.widgets if w.visible and not w.covered]
+    row_re = re.compile(r"^(.+/(?:row|entry)_\d+)/", re.IGNORECASE)
+    row_texts: dict[str, list[str]] = {}
+    for w in vis:
+        if w.kind != WidgetKind.TEXT:
+            continue
+        txt = _clean(w.text)
+        if not txt:
+            continue
+        m = row_re.search(w.container_path)
+        if m:
+            key = m.group(1).lower()
+            bucket = row_texts.setdefault(key, [])
+            if txt not in bucket:
+                bucket.append(txt)
+            # Also attach to parent leader entry row if nested inside portrait/council/busy sub-container
+            pm = row_re.search(m.group(1))
+            if pm:
+                pbucket = row_texts.setdefault(pm.group(1).lower(), [])
+                if txt not in pbucket:
+                    pbucket.append(txt)
+    if not row_texts:
+        return view
+    new_items: list[VirtualItem] = []
+    for it in view.items:
+        if it.kind == VirtualItemKind.BUTTON and "expand_leader_button" in it.raw_path.lower():
+            m = row_re.search(it.raw_path)
+            if m:
+                rtxts = row_texts.get(m.group(1).lower(), [])
+                if rtxts:
+                    ctx = ", ".join(rtxts[:3])
+                    it = replace(it, label=f"{it.label}: {ctx}")
+        new_items.append(it)
+    return VirtualView(
+        view_id=view.view_id,
+        title=view.title,
+        subtitle=view.subtitle,
+        sections=view.sections,
+        items=tuple(new_items),
+        escape_closes=view.escape_closes,
+    )
 
 
 def build_traditions_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:

@@ -54,6 +54,12 @@ def build_gotobox_view(
         leaf = m.group(2).lower()
         rows.setdefault(ridx, {})[leaf] = w
 
+    vp_h = int(snapshot.viewport.viewport_height) if snapshot.viewport is not None else 0
+    list_node = next((w for w in vis if w.kind == WidgetKind.LIST and w.name.lower() == "list"), None)
+    scroll_pt = list_node.rect.client_center if (list_node is not None and list_node.rect is not None and list_node.rect.client_center is not None) else None
+    list_top = list_node.rect.y if (list_node is not None and list_node.rect is not None) else 0
+    list_bottom = (list_node.rect.y + list_node.rect.height) if (list_node is not None and list_node.rect is not None and list_node.rect.height > 0) else vp_h
+
     sec_results = tr("Risultati", "Results")
     seen_ids: dict[str, int] = {}
     for ridx in sorted(rows):
@@ -75,6 +81,15 @@ def build_gotobox_view(
             pt = btn_node.rect.client_center
         elif name_node is not None and name_node.rect is not None and name_node.rect.client_center is not None:
             pt = name_node.rect.client_center
+        clipped = False
+        scroll_dir = 0
+        if pt is not None and list_bottom > 0:
+            if pt.y > list_bottom:
+                clipped = True
+                scroll_dir = 1
+            elif list_top > 0 and pt.y < list_top:
+                clipped = True
+                scroll_dir = -1
         items.append(
             VirtualItem(
                 item_id=item_id,
@@ -87,6 +102,9 @@ def build_gotobox_view(
                 section=sec_results,
                 target_point=pt,
                 raw_path=(btn_node or name_node).container_path if (btn_node or name_node) else "",
+                clipped=clipped,
+                scroll_container_point=scroll_pt if clipped else None,
+                scroll_direction=scroll_dir,
             )
         )
 
@@ -112,11 +130,13 @@ def build_gotobox_view(
         if item.section not in sections:
             sections.append(item.section)
     results_count = sum(1 for i in items if i.section == sec_results)
-    subtitle = (
-        tr(f"{results_count} risultati", f"{results_count} results")
-        if results_count > 0
-        else tr("Digita un nome nel campo di ricerca", "Type a name in the search field")
-    )
+    query_txt = (edit.text or "").strip() if edit is not None else ""
+    if results_count > 0:
+        subtitle = tr(f"{results_count} risultati", f"{results_count} results")
+    elif query_txt:
+        subtitle = tr(f"Nessun risultato per {query_txt}", f"No results for {query_txt}")
+    else:
+        subtitle = tr("Digita un nome nel campo di ricerca", "Type a name in the search field")
     return VirtualView(
         view_id="gotobox",
         title=tr("Ricerca Rapida Sistemi", "Quick System Search"),

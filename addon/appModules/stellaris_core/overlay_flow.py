@@ -432,3 +432,31 @@ def activate_system_bodies_item(ctrl: AccessibilityController, item_id: str) -> 
     ctrl._speech.say(tr(f"Selezione di {label}.", f"Selecting {label}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
     if reason != "dispatched_async":
         ctrl.poll_once()
+
+
+def handle_gotobox_row_async_done(ctrl: AccessibilityController, item_id: str, before_val: str) -> bool:
+    """Close gotobox deterministically after an async click on gotobox:row:* leaves it open."""
+    cur_view = ctrl._nav.current_view
+    if cur_view is None or cur_view.view_id != "gotobox" or not item_id.startswith("gotobox:row:"):
+        return False
+    close_item = next((i for i in cur_view.items if i.item_id == "gotobox:close" and i.enabled and i.target_point is not None), None)
+    if close_item is None or close_item.target_point is None:
+        return False
+    ok_c, reason_c = ctrl._executor.click_client(close_item.target_point.x, close_item.target_point.y)
+    if not ok_c:
+        return False
+    if reason_c == "dispatched_async":
+        ctrl._pending_action_kind = "go_back"
+        ctrl._pending_item_id = close_item.item_id
+        ctrl._pending_before_val = ""
+        ctrl._pending_before_checked = None
+    else:
+        ctrl.poll_once()
+    row_item = next((i for i in cur_view.items if i.item_id == item_id), None)
+    label = (
+        row_item.label
+        if (row_item is not None and row_item.label.strip())
+        else (before_val or item_id.split(":", 2)[-1].split("#", 1)[0].replace("_", " ")).strip()
+    )
+    ctrl._speech.say(tr(f"Mappa centrata su {label}.", f"Map centered on {label}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
+    return True

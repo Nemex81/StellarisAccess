@@ -71,12 +71,19 @@ def _find_btn(vis: list[RawWidgetNode], names: tuple[str, ...]) -> RawWidgetNode
     return None
 
 
-def _add_tabs(items: list[VirtualItem], vis: list[RawWidgetNode], specs: tuple[tuple[str, tuple[str, ...], str], ...], section: str) -> None:
+def _add_tabs(
+    items: list[VirtualItem],
+    vis: list[RawWidgetNode],
+    specs: tuple[tuple[str, tuple[str, ...], str], ...],
+    section: str,
+    *,
+    active_tab_id: str | None = None,
+) -> None:
     for iid, names, fb_lbl in specs:
         btn = _find_btn(vis, names)
         if btn is not None:
-            is_act = btn.name.lower().endswith("_active")
-            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.BUTTON, enabled=True, checked=is_act, focused=False, section=section, target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path))
+            is_act = (iid == active_tab_id) if active_tab_id is not None else btn.name.lower().endswith("_active")
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.TAB, enabled=True, checked=is_act, focused=False, section=section, target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path))
 
 
 def _add_text_and_buttons(
@@ -124,6 +131,7 @@ def _build_gov_family_view(
     side_close_names: tuple[str, ...] = (),
     main_section: str = "",
     action_section: str = "",
+    active_tab_id: str | None = None,
 ) -> VirtualView:
     sec_main = main_section or tr("Informazioni e Voci", "Information and Items")
     sec_act = action_section or tr("Controlli", "Controls")
@@ -138,7 +146,7 @@ def _build_gov_family_view(
         if sc_btn is not None and sc_btn.rect and sc_btn.rect.client_center:
             items.append(VirtualItem(item_id="gov:side:close", label=tr("Chiudi pannello agenda o sblocco", "Close agenda or unlock panel"), value="", kind=VirtualItemKind.BUTTON, enabled=bool(sc_btn.enabled), checked=None, focused=False, section=tr("Pannello Secondario", "Secondary Panel"), target_point=sc_btn.rect.client_center, raw_path=sc_btn.container_path))
 
-    _add_tabs(items, vis, tab_specs, tr("Schede", "Tabs"))
+    _add_tabs(items, vis, tab_specs, tr("Schede", "Tabs"), active_tab_id=active_tab_id)
     exclude = {"close", "close_button", "close_agenda_button", "close_council_unlock_button"}
     for _iid, names, _lbl in tab_specs:
         exclude.update(n.lower() for n in names)
@@ -208,7 +216,7 @@ def build_council_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
             )
         )
 
-    _add_tabs(items, vis, _council_tabs(), sec_tabs)
+    _add_tabs(items, vis, _council_tabs(), sec_tabs, active_tab_id="gov:tab:council")
 
     # First TEXT items: preserve government_name inside first 4 TEXT for format_government_summary compatibility
     gov_node = next((w for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "government_name" and _clean(w.text)), None)
@@ -472,7 +480,7 @@ def build_edicts_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = N
 
 
 def build_factions_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
-    return _build_gov_family_view(snapshot, window, view_id="factions_view", title=tr("Fazioni Politiche", "Political Factions"), tab_specs=_council_tabs(), main_section=tr("Fazioni e Approvazione", "Factions and Approval"))
+    return _build_gov_family_view(snapshot, window, view_id="factions_view", title=tr("Fazioni Politiche", "Political Factions"), tab_specs=_council_tabs(), main_section=tr("Fazioni e Approvazione", "Factions and Approval"), active_tab_id="gov:tab:factions")
 
 
 def build_situation_log_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:

@@ -10,8 +10,12 @@ from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _PLACEHOLDER_VALUES: frozenset[str] = frozenset({"", "0", "?", "-1"})
 _ROW_PREFIX_RE = re.compile(r"^(.*?/tab_\d+)(/.*)$", re.IGNORECASE)
-_MIL_POWER_RE = re.compile(r"\bmilitary_power\b\s*", re.IGNORECASE)
-_ICON_PREFIX_RE = re.compile(r"^(?:sector_capital|capital|empire_capital)(?=[A-ZÀ-ÖØ-Ý])")
+_MIL_POWER_RE = re.compile(r"(?:\bmilitary_power\b\s*|^(?:potenza\s+militare|military\s+power)\s+)", re.IGNORECASE)
+_ICON_PREFIX_RAW_RE = re.compile(r"^(?:sector_capital|capital|empire_capital)(?=[A-ZÀ-ÖØ-Ý])")
+_ICON_PREFIX_LOC_RE = re.compile(
+    r"^(?:capitale\s+di\s+settore|capitale\s+imperiale|capitale|sector\s+capital|empire\s+capital|capital)\s+(?=\S)",
+    re.IGNORECASE,
+)
 
 
 def _clean_text(value: str) -> str:
@@ -21,7 +25,8 @@ def _clean_text(value: str) -> str:
 
 def _clean_entity_name(value: str) -> str:
     txt = _clean_text(value)
-    txt = _ICON_PREFIX_RE.sub("", txt).strip()
+    txt = _ICON_PREFIX_RAW_RE.sub("", txt).strip()
+    txt = _ICON_PREFIX_LOC_RE.sub("", txt).strip()
     return txt
 
 

@@ -46,6 +46,7 @@ from .views.market_view import format_market_summary, format_monthly_trade_summa
 from .views.models import VirtualView
 from .views.planet_view import format_planet_summary
 from .views.popup_dialog_view import format_popup_dialog_summary
+from .views.ship_designer_view import format_ship_designer_summary
 from .views.starbase_view import format_starbase_summary
 from .views.system_bodies_view import format_system_bodies_summary
 from .views.technology_view import format_technology_summary
@@ -195,9 +196,14 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
         )
         return
     rc_fn = getattr(ctrl._executor, "right_click_client", None)
-    if ctrl._system_bodies_mode and ctrl._nav.current_item() is not None:
+    if ctrl._system_bodies_mode:
         cur_item = ctrl._nav.current_item()
-        if cur_item is not None and cur_item.item_id.startswith("sysbody:body:") and cur_item.enabled and cur_item.target_point is not None:
+        if (
+            cur_item is not None
+            and cur_item.item_id.startswith(("sysbody:body:", "sysbody:anomaly:", "sysbody:arch:", "sysbody:project:"))
+            and cur_item.enabled
+            and cur_item.target_point is not None
+        ):
             if rc_fn is None:
                 ctrl._speech.say(tr("Clic destro non supportato da questo esecutore.", "Right-click is not supported by this executor."), priority=SpeechPriority.USER_ACTION, interrupt=True)
                 return
@@ -224,6 +230,16 @@ def issue_map_center_order(ctrl: AccessibilityController) -> None:
                     return
                 ctrl._speech.say(tr(f"Menu ordini su {lbl}.", f"Orders menu on {lbl}."), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
+        ctrl._speech.beep(260.0, 40, volume=26)
+        ctrl._speech.say(
+            tr(
+                "Voce non azionabile dalla vista corpi celesti. Seleziona un corpo inquadrato prima di dare ordini.",
+                "Item is not actionable in the celestial bodies view. Select a visible body before issuing orders.",
+            ),
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
     vp_w = int(snap.viewport.viewport_width)
     vp_h = int(snap.viewport.viewport_height)
     if vp_w <= 0 or vp_h <= 0:
@@ -325,6 +341,8 @@ def read_summary(ctrl: AccessibilityController) -> None:
         "monthly_trade_view": format_monthly_trade_summary,
         "starbase_view": format_starbase_summary,
         "fleet_manager_view": format_fleet_manager_summary,
+        "ship_designer_view": format_ship_designer_summary,
+        "ship_designer_creatures": format_ship_designer_summary,
         "expansion_planner_view": format_expansion_planner_summary,
         "colonize_planet_view": format_colonize_summary,
         "combat_view": format_combat_summary,

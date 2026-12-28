@@ -779,6 +779,8 @@ class AccessibilityController:
                     target = next((i for i in cur_view.items if i.item_id == item_id), None)
                 if target is not None and target.kind == VirtualItemKind.CHECKBOX and target.checked == before_checked:
                     self.poll_once()
+            if kind == "activate" and item_id.startswith("gotobox:row:") and _overlay_flow.handle_gotobox_row_async_done(self, item_id, before_val):
+                return
             self._emit_post_action_feedback(kind, item_id, before_val, before_checked=before_checked)
         elif before_view_id == "context_orders" and kind != "go_back":
             fv = self._find_fleet_view(self._last_snapshot)
@@ -1228,7 +1230,8 @@ class AccessibilityController:
             "empire_creation": ("ec:action:back",),
             "popup_dialog": ("popup:decline",),
             "savegame_view": ("generic:action:close",),
-            "ship_designer_view": ("generic:action:close",),
+            "ship_designer_view": ("ship_designer_view:action:close",),
+            "ship_designer_creatures": ("ship_designer_creatures:action:close",),
             "gotobox": ("gotobox:close",),
             "discoveries_view": ("discoveries:action:close",),
         }

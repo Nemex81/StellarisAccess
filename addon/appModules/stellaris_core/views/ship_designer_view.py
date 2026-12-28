@@ -48,12 +48,20 @@ def build_ship_subview(
 
     if vid in ("ship_designer_view", "ship_designer_creatures"):
         for tid, names, fb in (
-            ("fm:tab:fleet_manager", ("fleet_manager_tab", "fleet_manager_tab_active"), tr("Gestore Flotte", "Fleet Manager")),
-            ("fm:tab:ship_designer", ("ship_designer_tab", "ship_designer_tab_active"), tr("Progettista Navi", "Ship Designer")),
-            ("fm:tab:creature_designer", ("creature_designer_tab", "creature_designer_tab_active"), tr("Progettista Creature", "Creature Designer")),
+            ("fm:tab:fleet_manager", ("fleet_manager_tab_active", "fleet_manager_tab", "fleet_manager_tab_inactive"), tr("Gestore Flotte", "Fleet Manager")),
+            ("fm:tab:ship_designer", ("ship_designer_tab_active", "ship_designer_tab", "ship_designer_tab_inactive"), tr("Progettista Navi", "Ship Designer")),
+            ("fm:tab:creature_designer", ("creature_designer_tab_active", "creature_designer_tab", "creature_designer_tab_inactive"), tr("Progettista Creature", "Creature Designer")),
         ):
-            nset = {n.lower() for n in names}
-            tb = next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in nset), None)
+            tb = None
+            for cand in names:
+                cl = cand.lower()
+                hit = next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() == cl), None)
+                if hit is not None:
+                    if cl.endswith("_inactive") or cl.endswith("_active") or hit.enabled:
+                        tb = hit
+                        break
+                    if tb is None:
+                        tb = hit
             if tb is not None:
                 is_act = tb.name.lower().endswith("_active")
                 items.append(
@@ -62,20 +70,54 @@ def build_ship_subview(
                         label=clean_inline(tb.text) or fb,
                         value=tr("attiva", "active") if is_act else "",
                         kind=VirtualItemKind.TAB,
-                        enabled=True,
+                        enabled=bool(tb.enabled),
                         checked=is_act,
-                        focused=False,
+                        focused=bool(tb.focused),
                         section=tr("Schede", "Tabs"),
                         target_point=tb.rect.client_center if tb.rect else None,
                         raw_path=tb.container_path,
                     )
                 )
 
+        auto_chk = next((w for w in vis if w.kind == WidgetKind.CHECKBOX and w.name.lower() == "auto_design"), None)
+        has_sections = any("/sections/" in w.container_path.lower() for w in vis)
+        if auto_chk is not None and auto_chk.checked is True:
+            items.append(
+                VirtualItem(
+                    item_id=f"{vid}:info:auto_design_warning",
+                    label=tr("Avviso progettazione automatica", "Auto design notice"),
+                    value=tr(
+                        "Progettazione automatica attiva: modifica manuale ed eliminazione dei progetti automatici bloccate.",
+                        "Auto design is active: manual editing and deleting auto-generated designs are locked.",
+                    ),
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section=sec_info,
+                    target_point=None,
+                )
+            )
+        elif not has_sections:
+            items.append(
+                VirtualItem(
+                    item_id=f"{vid}:info:no_section_selected",
+                    label=tr("Nessuno slot visualizzato", "No slots shown"),
+                    value=tr("Seleziona un progetto nave dall'elenco per visualizzare sezioni e componenti.", "Select a ship design from the list to inspect sections and components."),
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section=sec_info,
+                    target_point=None,
+                )
+            )
+
     exclude = {
         "close", "close_button", "cancel", "cancel_button",
-        "fleet_manager_tab", "fleet_manager_tab_active",
-        "ship_designer_tab", "ship_designer_tab_active",
-        "creature_designer_tab", "creature_designer_tab_active",
+        "fleet_manager_tab", "fleet_manager_tab_active", "fleet_manager_tab_inactive",
+        "ship_designer_tab", "ship_designer_tab_active", "ship_designer_tab_inactive",
+        "creature_designer_tab", "creature_designer_tab_active", "creature_designer_tab_inactive",
     }
     items.extend(
         build_structured_items(
@@ -115,7 +157,18 @@ def build_ship_subview(
     for it in items:
         if it.section not in sections:
             sections.append(it.section)
-    sub = next((it.label for it in items if it.kind == VirtualItemKind.TEXT and it.label), "")[:80]
+    design_name_nd = next(
+        (w for w in vis if w.kind == WidgetKind.EDITBOX and w.name.lower() == "design_name" and clean_inline(w.text)),
+        None,
+    ) or next(
+        (w for w in vis if w.kind == WidgetKind.TEXT and w.name.lower() == "design_name" and clean_inline(w.text)),
+        None,
+    )
+    sub = (
+        clean_inline(design_name_nd.text)
+        if design_name_nd is not None
+        else next((it.label for it in items if it.kind == VirtualItemKind.TEXT and it.label and ":info:" not in it.item_id), "")
+    )[:80]
     return VirtualView(
         view_id=vid,
         title=title,
@@ -124,3 +177,17 @@ def build_ship_subview(
         items=tuple(items),
         escape_closes=True,
     )
+
+
+def format_ship_designer_summary(view: VirtualView) -> str:
+    """Return concise linear bilingual summary for Ship/Creature Designer."""
+    parts = [f"{view.title}."]
+    if view.subtitle:
+        parts.append(f"{view.subtitle}.")
+    auto_warn = next((i for i in view.items if i.item_id.endswith(":info:auto_design_warning")), None)
+    if auto_warn is not None:
+        parts.append(tr("Progettazione automatica attiva.", "Auto design active."))
+    designs = sum(1 for i in view.items if "designs_list/" in i.raw_path.lower() and i.kind == VirtualItemKind.BUTTON)
+    if designs:
+        parts.append(tr(f"{designs} progetti in elenco.", f"{designs} designs listed."))
+    return " ".join(parts)
