@@ -474,6 +474,7 @@ def build_leaders_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
     vis = [w for w in win.widgets if w.visible and not w.covered]
     row_re = re.compile(r"^(.+/(?:row|entry)_\d+)/", re.IGNORECASE)
     row_texts: dict[str, list[str]] = {}
+    row_seen: dict[str, set[str]] = {}
     for w in vis:
         if w.kind != WidgetKind.TEXT:
             continue
@@ -484,14 +485,22 @@ def build_leaders_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
         if m:
             key = m.group(1).lower()
             bucket = row_texts.setdefault(key, [])
-            if txt not in bucket:
+            seen = row_seen.setdefault(key, set())
+            tlow = txt.lower()
+            if tlow not in seen:
+                seen.add(tlow)
                 bucket.append(txt)
-            # Also attach to parent leader entry row if nested inside portrait/council/busy sub-container
+            # Promote only across non-list sub-containers (portrait/council/busy), never across item_gridbox/list
             pm = row_re.search(m.group(1))
             if pm:
-                pbucket = row_texts.setdefault(pm.group(1).lower(), [])
-                if txt not in pbucket:
-                    pbucket.append(txt)
+                tail_segs = [s.lower() for s in m.group(1)[len(pm.group(1)):].split("/") if s]
+                if not any(s in ("item_gridbox", "list") or s.endswith(("_list", "_gridbox")) for s in tail_segs):
+                    pkey = pm.group(1).lower()
+                    pbucket = row_texts.setdefault(pkey, [])
+                    pseen = row_seen.setdefault(pkey, set())
+                    if tlow not in pseen:
+                        pseen.add(tlow)
+                        pbucket.append(txt)
     if not row_texts:
         return view
     new_items: list[VirtualItem] = []
@@ -500,9 +509,14 @@ def build_leaders_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
             m = row_re.search(it.raw_path)
             if m:
                 rtxts = row_texts.get(m.group(1).lower(), [])
-                if rtxts:
-                    ctx = ", ".join(rtxts[:3])
-                    it = replace(it, label=f"{it.label}: {ctx}")
+                lbl_low = it.label.lower()
+                extra = [
+                    t
+                    for t in rtxts
+                    if not re.search(rf"(?<!\w){re.escape(t.lower())}(?!\w)", lbl_low)
+                ][:3]
+                if extra:
+                    it = replace(it, label=f"{it.label}: {', '.join(extra)}")
         new_items.append(it)
     return VirtualView(
         view_id=view.view_id,

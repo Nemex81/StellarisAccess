@@ -158,6 +158,26 @@ def _translate_icon(match: re.Match[str]) -> str:
     return " "
 
 
+_DEDUP_EXCLUDED_LOW: frozenset[str] = frozenset({"sì", "no", "yes"})
+_DEDUP_ICON_ALTS = "|".join(
+    re.escape(v)
+    for v in sorted(
+        {
+            v
+            for v in (*_INLINE_ICON_MAP.values(), *_INLINE_ICON_MAP_EN.values())
+            if len(v) >= 3 and v.lower() not in _DEDUP_EXCLUDED_LOW
+        },
+        key=len,
+        reverse=True,
+    )
+)
+_DUP_ICON_RE = re.compile(rf"(?<!\w)({_DEDUP_ICON_ALTS})(?:\s+\1)+(?!\w)", re.IGNORECASE)
+_DUP_STAT_COLON_RE = re.compile(
+    r"(?<!\w)(Scafo|Hull|Corazza|Armor|Scudi|Shields?):\s+\1:?(?!\w)",
+    re.IGNORECASE,
+)
+
+
 def clean_stellaris_text(raw: str) -> str:
     """Strip Stellaris color tags and translate inline resource icons for NVDA."""
     if not raw:
@@ -171,4 +191,6 @@ def clean_stellaris_text(raw: str) -> str:
     cleaned = _WHITESPACE_RE.sub(" ", cleaned)
     cleaned = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", cleaned)
     cleaned = _SPACE_AFTER_OPEN_RE.sub(r"\1", cleaned)
+    cleaned = _DUP_ICON_RE.sub(r"\1", cleaned)
+    cleaned = _DUP_STAT_COLON_RE.sub(r"\1:", cleaned)
     return cleaned.strip()

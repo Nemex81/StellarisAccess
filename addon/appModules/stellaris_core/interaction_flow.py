@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from .i18n import tr
 from .reason_labels import translate_reason_it
 from .speech_priority import SpeechPriority
+from .views.models import VirtualItemKind
 
 if TYPE_CHECKING:
     from .controller import AccessibilityController
@@ -162,4 +163,21 @@ def scroll_current_list(ctrl: AccessibilityController, direction: int, *, notche
         interrupt=True,
     )
     if reason != "dispatched_async":
+        ctrl.poll_once()
+
+
+def retry_checkbox_poll_if_needed(
+    ctrl: AccessibilityController,
+    item_id: str,
+    before_checked: bool | None,
+) -> None:
+    """Re-poll once when a CCheckBox returns transient None or unchanged state after click."""
+    cur_view = ctrl._nav.current_view
+    cur_item = ctrl._nav.current_item()
+    target = cur_item if (cur_item is not None and (not item_id or cur_item.item_id == item_id)) else None
+    if target is None and cur_view is not None and item_id:
+        target = next((i for i in cur_view.items if i.item_id == item_id), None)
+    if target is not None and target.kind == VirtualItemKind.CHECKBOX and (
+        target.checked is None or (before_checked is not None and target.checked == before_checked)
+    ):
         ctrl.poll_once()

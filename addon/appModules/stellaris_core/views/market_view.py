@@ -98,6 +98,29 @@ def _extract_resource_key(raw_text: str) -> str:
     return ""
 
 
+_TOTAL_PREFIX_RE = re.compile(
+    r"^(?:totale\s+acquistato|totale\s+venduto|total\s+bought|total\s+sold)\s*:?\s*",
+    re.IGNORECASE,
+)
+_TOTAL_SPLIT_RE = re.compile(
+    r"^(.*?)\s*-\s*(?:totale\s+acquistato|totale\s+venduto|total\s+bought|total\s+sold)\s*:?\s*(.+)$",
+    re.IGNORECASE,
+)
+
+
+def _clean_total_value(value: str) -> str:
+    txt = _clean(value)
+    if not txt:
+        return ""
+    m = _TOTAL_SPLIT_RE.match(txt)
+    if m:
+        res_part, rest = m.group(1).strip(), m.group(2).strip()
+        if res_part and res_part.lower() not in rest.lower():
+            return f"{res_part} {rest}"
+        return rest
+    return _TOTAL_PREFIX_RE.sub("", txt).strip()
+
+
 def _resource_label(key: str, fallback_idx: int) -> str:
     return _resource_names().get(key.lower(), tr(f"Risorsa {fallback_idx + 1}", f"Resource {fallback_idx + 1}"))
 
@@ -278,7 +301,7 @@ def build_market_view(
                 raw_path=(tile_node or amt_node).container_path if (tile_node or amt_node) else "",
             )
         )
-    total_bought = _find_text(vis, "total_bought_text")
+    total_bought = _clean_total_value(_find_text(vis, "total_bought_text"))
     if total_bought:
         items.append(
             VirtualItem(
@@ -337,7 +360,7 @@ def build_market_view(
                 raw_path=(tile_node or amt_node).container_path if (tile_node or amt_node) else "",
             )
         )
-    total_sold = _find_text(vis, "total_sold_text")
+    total_sold = _clean_total_value(_find_text(vis, "total_sold_text"))
     if total_sold:
         items.append(
             VirtualItem(

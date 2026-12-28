@@ -203,6 +203,7 @@ def build_ingame_hud_view(
     mb_win = next((w for w in snapshot.windows if (w.name == "main_bottom" or w.source == "main_bottom") and w.visible), None)
     if mb_win is not None:
         mb_seen: set[str] = set()
+        mb_id_counts: dict[str, int] = {}
         for idx_mb, mb in enumerate(mb_win.widgets):
             if not mb.visible or is_decorative_widget(mb):
                 continue
@@ -213,9 +214,13 @@ def build_ingame_hud_view(
                 if lbl_mb in mb_seen:
                     continue
                 mb_seen.add(lbl_mb)
+                base_id = f"hud:bottom:{mb.name.lower()}"
+                cnt = mb_id_counts.get(base_id, 0) + 1
+                mb_id_counts[base_id] = cnt
+                item_id = base_id if cnt == 1 else f"{base_id}#{cnt}"
                 items.append(
                     VirtualItem(
-                        item_id=f"hud:bottom:{mb.name.lower()}:{idx_mb}",
+                        item_id=item_id,
                         label=lbl_mb,
                         value="",
                         kind=VirtualItemKind.BUTTON,

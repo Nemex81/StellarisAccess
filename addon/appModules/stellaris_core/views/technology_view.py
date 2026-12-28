@@ -25,7 +25,8 @@ def _clean_unlock(value: str) -> str:
     # Strip inline Clausewitz icon identifiers only when followed by localized text.
     txt = re.sub(r"\bjob_[a-z_]+(?:\|\d+)?\b\s*", "", txt, flags=re.IGNORECASE)
     txt = re.sub(r"^(?:energy|unity|physics|society|engineering)\s+(?=[A-ZÀ-ÖØ-Ý])", "", txt)
-    txt = re.sub(r"\bunity\s+(?=Unità\b)", "", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"\bunity\s+(?=(?:Unità|Unity)\b)", "", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"\b(Unità|Unity)(?:\s+\1\b)+", r"\1", txt, flags=re.IGNORECASE)
     return _WS_RE.sub(" ", txt).strip()
 
 

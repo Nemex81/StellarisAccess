@@ -406,7 +406,16 @@ def build_planet_view(
     size = _find_text(vis, "planet_size")
     col_date = _find_text(vis, "colonization_date")
     desig = _find_text(vis, "designation_name")
-    size_clean = size.replace("Dimensioni:", "").replace("Size:", "").strip() if size else ""
+    size_clean = (
+        re.sub(
+            r"^(?:(?:dimensioni|size)\s*:?\s*|(?:dimensione\s+pianeta|planet\s+size)\s*:?\s*)+",
+            "",
+            size,
+            flags=re.IGNORECASE,
+        ).strip()
+        if size
+        else ""
+    )
     id_parts = [p for p in (colony_type, planet_class, hab, tr(f"Dimensioni {size_clean}", f"Size {size_clean}") if size_clean else "", col_date) if p]
     if id_parts:
         items.append(

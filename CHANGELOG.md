@@ -3,6 +3,15 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.7.2] — 2026-12-28 (Fase 5 Lotti 1–5: Bonifica Completa Playtest Cieco)
+
+### Corretto
+- **Lotto 1 — Ricerca Scientifica, Tradizioni e Opzioni Outliner**: ripristinati i 3 slot ricerca in `technology_view`, corretto il sottotitolo di `Scegli Tecnologia`, distinte `traditions_alt` e `traditions_view` con perk localizzati e 8 slot ascensione numerati, e ripristinata la vista `outliner_options_window`.
+- **Lotto 2 — Nuova Partita (`game_setup`) e `start_screen`**: convertita la lista imperi in `BUTTON` reali con clipping Y, corretti DLC/scrollbar/`Tipo di Crisi: Casuale`/`Vicini Avanzati`/`Precursori`, stato attivo delle schede (`VirtualItemKind.TAB`), lettura `COverlappingElementsBox` (`ethics`/`civics`/`traits`), rimosso il bleed `hud:bottom:` da `start_screen` e spostati `savegame_view`/`loadgame_view` a `tier=2`.
+- **Lotto 3 — Flotte, Pianeta `4.6.2`, Mercato e Consiglio di Governo**: esposto `sprite_name` in diagnostica, tradotti tutti gli ordini rapidi di `fleet_view` (incl. `Crea enclave mercenaria`) e `Escape` dedicato, supportati gli slot edifici multi-zona `4.6.2` e la scheda `Armate` su `planet_view`, ripristinati i nomi reali delle 5 risorse in `market_view`, e introdotto il parser dedicato di `council_view` con tratti `leader_trait_*` localizzati, avanzamento agenda e `Fondo Editti`.
+- **Lotto 4 — Outliner, Atlante/`gotobox`/`system_bodies`, Viste Impero, `starbase_view` e `TAB` uniformi**: ripuliti i prefissi localizzati post `DT-1` in `outliner_view`, aggiunta chiusura deterministica `gotobox` e guardie su `system_bodies` con `announce_value` opt-in e hint `0` corpi, rimossi `Pulsante N` e leak in `galaxy_view`/`leaders_view`/`species_view`/`expansion_planner_view`/`fleet_manager_view`/`ship_designer_view`, corretto il conteggio coda e il pulsante `Potenzia Base Stellare` in `starbase_view`, e uniformate tutte le schede a `VirtualItemKind.TAB` con `active_tab_id`.
+- **Lotto 5 — Deduplica Testuale, Retry `CCheckBox` e ID Stabili `hud:bottom:`**: aggiunta deduplica allowlist sicura IT/EN in `text_cleaner.py` e rimozione prefissi duplicati in `technology_view`, `fleet_view`, `fleet_manager_view`, `planet_view`, `market_view` e `leaders_view`; estratto `retry_checkbox_poll_if_needed` in `interaction_flow.py` (retry singolo su `checked is None` transitorio senza alterare il contratto fail-closed di `oldgui_reader.py`, riducendo `controller.py` a `1485/1500` righe); stabilizzati gli ID `hud:bottom:<nome>` con suffisso `#{cnt}` solo in caso di collisione.
+
 ## [1.7.1] — 2026-12-27 (Editti e Politiche dedicata, Fix Caselle di Controllo, Gotobox e Barra Inferiore)
 
 ### Aggiunto

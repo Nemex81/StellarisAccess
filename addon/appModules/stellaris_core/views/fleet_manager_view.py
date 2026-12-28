@@ -51,9 +51,19 @@ def _get_action_label(bname: str) -> str:
     return table.get(bname, bname)
 
 
+_STAT_VALUE_PREFIX_RE = re.compile(
+    r"^(?:(?:fleet_template_size|fleet_size|navy_size|naval_capacity|military_power|ship_stats_hitpoints|ship_stats_armor|ship_stats_shield|capacit[àa]\s+navale|naval\s+capacity|dimensione\s+flotta|fleet\s+size|potenza\s+militare|military\s+power|scafo|hull|corazza|armor|scudi|shields?)(?::\s*|\s+))+",
+    re.IGNORECASE,
+)
+
+
 def _clean(value: str) -> str:
     txt = _WS_RE.sub(" ", (value or "").replace("\xa0", " ")).strip()
     return _ICON_PREFIX_RE.sub("", txt).strip()
+
+
+def _clean_stat_value(value: str) -> str:
+    return _STAT_VALUE_PREFIX_RE.sub("", _clean(value)).strip()
 
 
 def _find(
@@ -198,7 +208,7 @@ def build_fleet_manager_view(
         ("fm:info:naval_cap", tr("Capacità navale", "Naval capacity"), nav_cap_nd),
         ("fm:info:reinforce_cost", tr("Rinforzi", "Reinforcements"), reinf_txt_nd),
     ):
-        val = _clean(nd.text) if nd else ""
+        val = _clean_stat_value(nd.text) if (nd and iid == "fm:info:naval_cap") else (_clean(nd.text) if nd else "")
         if val:
             items.append(
                 VirtualItem(
@@ -274,7 +284,7 @@ def build_fleet_manager_view(
         ("fm:sel:activity", tr("Attività", "Activity"), "current_activity"),
     ):
         nd = _find(main_vis, bname, "", WidgetKind.TEXT)
-        val = _clean(nd.text) if nd else ""
+        val = _clean_stat_value(nd.text) if (nd and iid in ("fm:sel:size", "fm:sel:power", "fm:sel:health", "fm:sel:armor", "fm:sel:shields")) else (_clean(nd.text) if nd else "")
         if val:
             items.append(
                 VirtualItem(
@@ -344,7 +354,7 @@ def build_fleet_manager_view(
         ag_txt = _clean(autogen_nd.text) if autogen_nd else ""
         if ag_txt:
             val_parts.append(ag_txt)
-        pwr_txt = _clean(pwr_nd.text) if pwr_nd else ""
+        pwr_txt = _clean_stat_value(pwr_nd.text) if pwr_nd else ""
         if pwr_txt:
             val_parts.append(tr(f"potenza {pwr_txt}", f"power {pwr_txt}"))
         val = ", ".join(val_parts)

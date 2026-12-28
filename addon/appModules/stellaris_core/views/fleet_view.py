@@ -11,7 +11,7 @@ from .generic_view_builder import clip_kwargs
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _STAT_PREFIX_RE = re.compile(
-    r"^(?:ship_stats_hitpoints|ship_stats_armor|ship_stats_shield|military_power)\s*",
+    r"^(?:(?:ship_stats_hitpoints|ship_stats_armor|ship_stats_shield|military_power|fleet_size|fleet_template_size|potenza\s+militare|military\s+power|dimensione\s+flotta|fleet\s+size|scafo|hull|corazza|armor|scudi|shields?)(?::\s*|\s+))+",
     re.IGNORECASE,
 )
 _BTN_LABELS_IT: dict[str, str] = {
@@ -110,7 +110,7 @@ def build_fleet_view(
         ("fleet:orders", tr("Ordini", "Orders"), orders_txt, orders_node),
         ("fleet:activity", tr("Attività", "Activity"), act_txt, act_node),
         ("fleet:power", tr("Potenza", "Power"), _clean_stat(power_node.text) if power_node else "", power_node),
-        ("fleet:size_limit", tr("Limite comando", "Command limit"), _clean(size_limit_node.text) if size_limit_node else "", size_limit_node),
+        ("fleet:size_limit", tr("Limite comando", "Command limit"), _clean_stat(size_limit_node.text) if size_limit_node else "", size_limit_node),
         ("fleet:hull", tr("Scafo", "Hull"), _clean_stat(hull_node.text) if hull_node else "", hull_node),
         ("fleet:armor", tr("Corazza", "Armor"), _clean_stat(armor_node.text) if armor_node else "", armor_node),
         ("fleet:shield", tr("Scudi", "Shields"), _clean_stat(shield_node.text) if shield_node else "", shield_node),

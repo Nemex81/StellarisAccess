@@ -771,14 +771,8 @@ class AccessibilityController:
                 if fv is not None:
                     self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
                     return
-            if kind == "activate" and before_checked is not None:
-                cur_view = self._nav.current_view
-                cur_item = self._nav.current_item()
-                target = cur_item if (cur_item is not None and (not item_id or cur_item.item_id == item_id)) else None
-                if target is None and cur_view is not None and item_id:
-                    target = next((i for i in cur_view.items if i.item_id == item_id), None)
-                if target is not None and target.kind == VirtualItemKind.CHECKBOX and target.checked == before_checked:
-                    self.poll_once()
+            if kind == "activate":
+                _interaction_flow.retry_checkbox_poll_if_needed(self, item_id, before_checked)
             if kind == "activate" and item_id.startswith("gotobox:row:") and _overlay_flow.handle_gotobox_row_async_done(self, item_id, before_val):
                 return
             self._emit_post_action_feedback(kind, item_id, before_val, before_checked=before_checked)
@@ -1122,6 +1116,7 @@ class AccessibilityController:
             if fv is not None:
                 self._speech.say(format_fleet_orders_summary(fv), priority=SpeechPriority.USER_ACTION)
                 return
+        _interaction_flow.retry_checkbox_poll_if_needed(self, item.item_id, item.checked)
         self._emit_post_action_feedback("activate", item.item_id, item.value, before_checked=item.checked)
 
     def right_click_current(self) -> None:
