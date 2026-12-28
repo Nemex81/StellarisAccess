@@ -3,6 +3,17 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.9.0] — 2026-12-29 (Fase 7: Stabilità, Fallback Eventi/Dialoghi e Aiuto Generale Categorizzato)
+
+### Aggiunto
+- **Aiuto Generale categorizzato a due livelli (`help_catalog.py`, `overlay_flow.py`, `controller.py`, `stellaris.py`)**: `NVDA+H` / `Alt+H` apre ora l'elenco categorie con nome e conteggio comandi per categoria (`help:global:categories`). `Su`/`Giù` scorre, `Freccia Destra`/`Invio` entra nella categoria selezionata, `Freccia Sinistra` esce riposizionandosi sulla stessa categoria, `Escape` e `Backspace` fungono da Indietro (dall'elenco categorie chiudono l'aiuto). Dentro una categoria, `Freccia Destra` mantiene la voce corrente segnalando che non ci sono sottomenù disponibili. `Backspace` fuori dall'aiuto passa nativamente al gioco senza interferenze su campi di testo o console.
+- **Fallback Z-order ancorato per le 14 varianti evento (`oldgui_schema.json`, `oldgui_reader.py`)**: estesa la rilevazione di `_read_event_window` a `option_button`, `hire_leader_button` e `dismiss_leader_button` esclusivamente se ancorati nello stesso intorno Z-order a marcatori specifici di evento (`alien_message`, `alien_message_background`, `confirm_button`, `hire_leader_button`, `dismiss_leader_button`, `speech_replay_button`, `tts_button`), escludendo gli indirizzi appartenenti ad altre finestre note.
+
+### Corretto
+- **Stop flood log in stato `detached` (`telemetry.py`)**: i poll ripetuti in stato non-`READY` vengono ora registrati solo al cambio di stato o come heartbeat ogni `60 s` (con contatore `suppressed=N`), con log `INFO` di recupero al rientro in `READY`, preservando `polls_total` e la diagnostica reale.
+- **Hardening `popup_dialog` e priorità `rename_dialog` (`oldgui_reader.py`)**: `_read_popup_dialog_window` estende automaticamente la scansione della coda Z-order da `40` a `80` nodi se non trova match nei primi `40`; `_apply_active_and_coverage` assegna `tier = 3` anche per `win.name` (oltre a `win.source`) così dialoghi scoperti via `dynamic_overlay` come `rename_dialog` prevalgono sulle viste sottostanti.
+- **Fix emersi dalla simulazione live (`oldgui_reader.py`, `generic_view_builder.py`, `widget_labels.py`, `localisation_loader.py`)**: `popup_dialog`/`popup_view` promossi a `tier = 4` e `pause_menu`/`settings_view` a `tier = 3` (evita che `event_window` intercetti clic dietro al menu di pausa senza coprire i dialoghi di conferma); opzioni `/options_box/row_N/text` di Primo Contatto, Archeologia e Fenditure Astrali promosse a `BUTTON` cliccabili; etichette bilingue per `pin_button` e `selected` in `situation_log`; corretta risoluzione del segnaposto ordinale `Cª`/`C°` nei nomi flotta `%SEQ%` (`1ª Flotta` invece di `Cª Flotta 1`).
+
 ## [1.8.6] — 2026-12-28 (Stabilità Finestre Evento: Anti-Flicker Z-Order, Avviso Console e Controlli Accessori)
 
 ### Corretto e Migliorato

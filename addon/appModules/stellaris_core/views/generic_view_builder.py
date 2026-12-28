@@ -400,21 +400,53 @@ def build_structured_items(
         if not ctrls:
             if ctx and ctx not in seen_texts:
                 seen_texts.add(ctx)
-                row_items.append(
-                    VirtualItem(
-                        item_id=f"{prefix}:rowtxt:{g_idx}",
-                        label=ctx,
-                        value="",
-                        kind=VirtualItemKind.TEXT,
-                        enabled=True,
-                        checked=None,
-                        focused=False,
-                        section=sec,
-                        target_point=None,
-                        raw_path=g_path,
-                        **clip_kwargs(row_clip_node),
+                # First Contact / Archaeology / Astral Rift option rows use a container background sprite
+                # (GFX_button_light) instead of a child buttonType; promote their positioned text to a clickable BUTTON.
+                is_opt_box_row = "/options_box/" in g_path.lower()
+                opt_node = next(
+                    (
+                        x
+                        for x in group
+                        if x.kind == WidgetKind.TEXT
+                        and clean_inline(x.text)
+                        and x.rect is not None
+                        and x.rect.client_center is not None
+                    ),
+                    None,
+                ) if is_opt_box_row else None
+                if opt_node is not None and opt_node.rect is not None and opt_node.rect.client_center is not None:
+                    row_items.append(
+                        VirtualItem(
+                            item_id=f"{prefix}:rowbtn:{g_idx}:option",
+                            label=clean_inline(opt_node.text),
+                            value="",
+                            kind=VirtualItemKind.BUTTON,
+                            enabled=True,
+                            checked=None,
+                            focused=bool(opt_node.focused),
+                            section=sec,
+                            target_point=opt_node.rect.client_center,
+                            raw_path=g_path,
+                            hint=tr("Invio sceglie questa opzione.", "Enter chooses this option."),
+                            **clip_kwargs(row_clip_node),
+                        )
                     )
-                )
+                else:
+                    row_items.append(
+                        VirtualItem(
+                            item_id=f"{prefix}:rowtxt:{g_idx}",
+                            label=ctx,
+                            value="",
+                            kind=VirtualItemKind.TEXT,
+                            enabled=True,
+                            checked=None,
+                            focused=False,
+                            section=sec,
+                            target_point=None,
+                            raw_path=g_path,
+                            **clip_kwargs(row_clip_node),
+                        )
+                    )
             continue
         for c_idx, c in enumerate(ctrls):
             if len(edit_items) + len(ctrl_items) + len(row_items) >= max_items:

@@ -35,7 +35,7 @@ GLOBAL_CATEGORIES_EN: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
             ("Shift Left and Shift Right", "Coarse 5-step adjustment on audio or game sliders."),
             ("Enter or Numpad Enter", "Activates the selected button, tab, checkbox, or row."),
             ("Space", "Activates the current control in menus; toggles pause in game."),
-            ("Escape", "Closes help, Outliner, Orders Menu, or the active secondary window, returning to the previous context."),
+            ("Escape", "Closes help, Outliner, Orders Menu, or the active secondary window (inside General Help, returns to categories first)."),
         ),
     ),
     (
@@ -71,7 +71,7 @@ GLOBAL_CATEGORIES_EN: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
         "Add-on Settings, Help, Announcements, and Service",
         (
             ("Alt Shift S or NVDA Alt Shift S", "Opens StellarisAccess Settings (add-on language, announcement verbosity, automatic window readout, delayed control hints, sound feedback, logging, cursor parking, and performance)."),
-            ("NVDA H or Alt H", "Opens or closes this categorized General Help (F1 stays native to Stellaris)."),
+            ("NVDA H or Alt H", "Opens or closes this categorized General Help (Up and Down chooses, Right or Enter opens, Left goes back, Escape or Backspace goes back or closes; F1 stays native to Stellaris)."),
             ("Alt Shift H or NVDA Shift H", "Opens or closes Context Help filtered to the active screen."),
             ("Alt Shift F", "Cycles automatic announcement verbosity profile (Standard, Essential, Silent)."),
             ("Control Alt Page Up, Page Down, Home, and End", "Browses the history of the last 100 announcements and notifications."),

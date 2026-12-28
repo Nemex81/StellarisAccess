@@ -1,6 +1,11 @@
-# StellarisAccess v1.8.6 (Stabilità Finestre Evento: Anti-Flicker, Avviso Console e Controlli Accessori)
+# StellarisAccess v1.9.0 (Stabilità, Fallback Eventi/Dialoghi e Aiuto Generale Categorizzato)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.9.0
+- **Aiuto Generale categorizzato a due livelli (`NVDA+H` / `Alt+H`)**: elenco categorie con nome e conteggio comandi, `Su`/`Giù` scorre, `Freccia Destra`/`Invio` apre categoria, `Freccia Sinistra` esce ripristinando la stessa categoria, `Escape` e `Backspace` fungono da Indietro (chiudono l'aiuto dall'elenco categorie). Dentro una categoria `Freccia Destra` resta sulla voce segnalando che non ci sono sottomenù disponibili. `Backspace` fuori dall'aiuto passa nativamente al gioco.
+- **Stabilità log e copertura eventi/dialoghi**: stop flood `WARNING` in stato `detached` (transizione + heartbeat ogni `60 s` e log di recupero a `READY`), fallback Z-order ancorato per le `14` varianti evento `option_button` (enclavi, crisi, reclutamento leader), scansione estesa coda `popup_dialog` (`40` → `80` nodi), priorità `tier = 4` su `popup_dialog`/`popup_view` e `tier = 3` su `pause_menu`/`settings_view`/`rename_dialog`.
+- **Fix da simulazione live (`2211 → 2213`)**: opzioni cliccabili `BUTTON` su `options_box` (Primo Contatto, Archeologia e Fenditure Astrali), etichette bilingue per `pin_button` e `selected` in `situation_log` e correzione ordinali flotta `%SEQ%` (`1ª Flotta` anziché `Cª Flotta 1`).
 
 ## Novita' v1.8.6
 - **Stabilità finestre evento (`oldgui_reader.py`, `window_readout.py`)**: retry breve su Z-order vuoto a metà frame, cache validata fail-closed sui soli pulsanti opzione dell'evento attivo, deduplica per firma `(titolo, descrizione, opzioni)` (`2.5s`), avviso bilingue IT/EN se la console di debug è aperta durante un evento ed estensione scansione pulsanti accessori specifici su Z-order (esclusi controlli di altre finestre note).

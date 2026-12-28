@@ -18,7 +18,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 
 ## 2. Aiuto e Guida Vocale in Gioco
 
-- `NVDA+H` o `Alt+H`: apre o chiude il catalogo generale dei comandi diviso per categorie (`F1` e' restituito al gioco nativo per aprire Governo).
+- `NVDA+H` o `Alt+H`: apre o chiude l'Aiuto Generale a due livelli (prima l'elenco delle categorie con il numero di comandi presenti). Usa `Su`/`Giù` per scegliere la categoria o scorrere i comandi, `Freccia Destra` o `Invio` per entrare nella categoria, `Freccia Sinistra` per uscire tornando alla categoria precedente, ed `Escape` o `Backspace` come Indietro (dall'elenco categorie chiudono l'aiuto). Dentro una categoria `Freccia Destra` resta sulla voce corrente segnalando che non ci sono sottomenù disponibili. `F1` resta nativo di Stellaris per aprire Governo.
 - `Alt+Shift+H` o `NVDA+Shift+H`: apre o chiude l'aiuto contestuale filtrato sulla schermata, pannello o finestra modale attiva (copertura 100%). Include dinamicamente la sezione **Scorciatoie Dirette Controlli** con le combinazioni attive della finestra corrente.
 
 ---

@@ -127,9 +127,7 @@ class AppModule(appModuleHandler.AppModule):
     @script(gestures=["kb:downArrow", "kb:numpad2"], description=_("Next item (safe loop)"))
     def script_navNext(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_next, nav_ready=True, allow_gotobox_nav=True)
     @script(gestures=["kb:home", "kb:end"], description=_("First or last item on screen"))
-    def script_navEdge(self, g) -> None:
-        fn = self._controller.navigate_first if str(getattr(g, "mainKeyName", "")).lower() == "home" else self._controller.navigate_last
-        self._handle_or_pass(g, fn, respect_edit=True, nav_ready=True)
+    def script_navEdge(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_first if str(getattr(g, "mainKeyName", "")).lower() == "home" else self._controller.navigate_last, respect_edit=True, nav_ready=True)
     @script(gestures=["kb:leftArrow", "kb:numpad4"], description=_("Previous value or item"))
     def script_adjustPrev(self, g) -> None: self._handle_or_pass(g, self._controller.adjust_prev, nav_ready=True)
     @script(gestures=["kb:rightArrow", "kb:numpad6"], description=_("Next value or item"))
@@ -195,9 +193,10 @@ class AppModule(appModuleHandler.AppModule):
     @script(gesture="kb:escape", description=_("Close help, Outliner, or secondary window with Escape"))
     def script_goBack(self, g) -> None:
         if not self._controller.enabled: g.send(); return
-        self._has_app_focus = True; self._sync_focus(); self._start_timer()
-        if self._controller.navigation.current_view is None: self._controller.poll_once()
-        if not self._controller.go_back(): g.send()
+        self._has_app_focus = True; self._sync_focus(); self._start_timer(); (self._controller.poll_once() if self._controller.navigation.current_view is None else None); (g.send() if not self._controller.go_back() else None)
+    @script(gesture="kb:backspace", description=_("Go back in General Help or pass Backspace to game"))
+    def script_backspace(self, g) -> None:
+        if not self._controller.enabled or not self._controller.help_mode or not self._controller.handle_backspace(): g.send()
     @script(gesture="kb:numpad5", description=_("Repeat current control"))
     def script_readCurrent(self, g) -> None: self._handle_or_pass(g, self._controller.read_current, respect_edit=False)
     @script(gestures=["kb:NVDA+d", "kb:alt+shift+d", "kb:numpadMultiply"], description=_("Read native tooltip of current control"))

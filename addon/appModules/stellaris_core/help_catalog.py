@@ -52,6 +52,95 @@ def build_global_help_categories() -> tuple[HelpCategory, ...]:
     )
 
 
+def build_global_help_categories_view() -> VirtualView:
+    """Build level-1 General Help view listing categories with command counts."""
+    categories = build_global_help_categories()
+    total_cmds = sum(len(cat.entries) for cat in categories)
+    sec_cats = tr("Categorie", "Categories")
+    items: list[VirtualItem] = []
+    for cat in categories:
+        count = len(cat.entries)
+        count_txt = tr(
+            f"{count} comando" if count == 1 else f"{count} comandi",
+            f"{count} command" if count == 1 else f"{count} commands",
+        )
+        items.append(
+            VirtualItem(
+                item_id=f"help:cat:{cat.key}",
+                label=cat.title,
+                value=count_txt,
+                kind=VirtualItemKind.BUTTON,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_cats,
+                target_point=None,
+                announce_value=True,
+                hint=tr(
+                    "Freccia Destra o Invio apre questa categoria.",
+                    "Right Arrow or Enter opens this category.",
+                ),
+            )
+        )
+    return VirtualView(
+        view_id="help:global",
+        title=tr("Aiuto Generale StellarisAccess", "StellarisAccess General Help"),
+        subtitle=tr(
+            f"{len(categories)} categorie, {total_cmds} comandi. Su e Giù sceglie categoria, Destra o Invio apre, Escape o Backspace chiude",
+            f"{len(categories)} categories, {total_cmds} commands. Up and Down chooses category, Right or Enter opens, Escape or Backspace closes",
+        ),
+        sections=(sec_cats,),
+        items=tuple(items),
+        escape_closes=True,
+        focus_key="help:global:categories",
+    )
+
+
+def build_global_help_category_view(category_key: str) -> VirtualView | None:
+    """Build level-2 General Help view for a single category, or None if unknown."""
+    target_key = (category_key or "").strip()
+    if not target_key:
+        return None
+    cat = next((c for c in build_global_help_categories() if c.key == target_key), None)
+    if cat is None:
+        return None
+    count = len(cat.entries)
+    count_txt = tr(
+        f"{count} comando" if count == 1 else f"{count} comandi",
+        f"{count} command" if count == 1 else f"{count} commands",
+    )
+    items = tuple(
+        VirtualItem(
+            item_id=f"help:global:{cat.key}:{idx}",
+            label=entry.keys,
+            value=entry.description,
+            kind=VirtualItemKind.TEXT,
+            enabled=True,
+            checked=None,
+            focused=False,
+            section=cat.title,
+            target_point=None,
+            hint=tr(
+                "Sinistra, Backspace o Escape torna alle categorie.",
+                "Left, Backspace, or Escape returns to categories.",
+            ),
+        )
+        for idx, entry in enumerate(cat.entries)
+    )
+    return VirtualView(
+        view_id="help:global",
+        title=tr(f"Aiuto Generale: {cat.title}", f"General Help: {cat.title}"),
+        subtitle=tr(
+            f"{count_txt}. Su e Giù scorre, Sinistra, Backspace o Escape torna alle categorie",
+            f"{count_txt}. Up and Down browses, Left, Backspace, or Escape returns to categories",
+        ),
+        sections=(cat.title,),
+        items=items,
+        escape_closes=True,
+        focus_key=f"help:global:cat:{cat.key}",
+    )
+
+
 def build_global_help_view() -> VirtualView:
     """Build a navigable virtual view for General Help (NVDA+H / Alt+H)."""
     categories = build_global_help_categories()

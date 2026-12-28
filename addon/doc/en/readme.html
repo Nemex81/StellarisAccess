@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>StellarisAccess 1.8.6</title>
+<title>StellarisAccess 1.9.0</title>
 </head>
 <body>
-<h1>StellarisAccess 1.8.6</h1>
+<h1>StellarisAccess 1.9.0</h1>
 <p>NVDA add-on making Paradox Interactive's Stellaris (4.6.2 Corona Borealis, checksum 9281, Steam build 27144646) accessible via keyboard and Numpad through strictly external read-only inspection (no OCR, no game file changes).</p>
 
 <h2>Requirements</h2>
@@ -18,11 +18,17 @@
 
 <h2>Installation</h2>
 <ul>
-<li>Open stellaris-1.8.6.nvda-addon with NVDA and confirm installation.</li>
+<li>Open stellaris-1.9.0.nvda-addon with NVDA and confirm installation.</li>
 <li>Restart NVDA.</li>
 <li>Launch Stellaris: the add-on activates automatically.</li>
 </ul>
 
+<h2>New in v1.9.0</h2>
+<ul>
+<li><strong>Categorized General Help (NVDA+H / Alt+H)</strong>: two-level menu listing categories and command counts; Up/Down browses, Right Arrow/Enter enters, Left Arrow returns to the category, Escape/Backspace go back or close. Inside a category Right Arrow reports no submenu available; Backspace outside help passes natively to the game.</li>
+<li><strong>Log stability and event/dialog coverage</strong>: eliminated detached WARNING log flood (transition plus 60-second heartbeat and recovery log), added anchored Z-order fallback for the 14 option_button event variants (enclaves, crises, leader recruitment), extended popup_dialog tail scan from 40 to 80 nodes, and re-aligned priority tiers (popup_dialog/popup_view at tier 4, pause_menu/settings_view/rename_dialog at tier 3).</li>
+<li><strong>Fixes from live playthrough</strong>: clickable option buttons on First Contact, Archaeology, and Astral Rifts (options_box), bilingual labels for pin_button and selected in Situation Log, and fixed %SEQ% fleet ordinal names.</li>
+</ul>
 <h2>New in v1.8.6</h2>
 <ul>
 <li><strong>Event window stability</strong>: eliminated Z-order flicker that re-announced the same event (Z-order retry, fail-closed direct pointer validation, and event-signature deduplication), added an explicit warning when the debug console is open during an event, and expanded accessory/variant button scanning on Z-order.</li>

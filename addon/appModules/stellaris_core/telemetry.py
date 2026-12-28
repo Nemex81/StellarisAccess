@@ -7,6 +7,7 @@ from datetime import datetime
 import math
 from pathlib import Path
 import threading
+import time
 from typing import Any, Callable, Protocol
 
 from .models import ProbeSnapshot, ProviderStatus, WidgetKind
@@ -78,6 +79,8 @@ class TelemetryRecorder:
         max_commands: int = 40,
         slow_poll_threshold_ms: float = 150.0,
         now_fn: Callable[[], datetime] | None = None,
+        clock_fn: Callable[[], float] | None = None,
+        non_ready_heartbeat_sec: float = 60.0,
     ) -> None:
         self._logger = logger
         self._lock = threading.RLock()
@@ -85,12 +88,17 @@ class TelemetryRecorder:
         self._commands: deque[dict[str, Any]] = deque(maxlen=max(1, int(max_commands)))
         self._slow_ms = float(slow_poll_threshold_ms)
         self._now_fn = now_fn or (lambda: datetime.now().astimezone())
+        self._clock_fn = clock_fn or time.monotonic
+        self._non_ready_heartbeat_sec = max(1.0, float(non_ready_heartbeat_sec))
         self._polls_total = 0
         self._slow_polls_total = 0
         self._actions_total = 0
         self._errors_total = 0
         self._last_poll_ms = 0.0
         self._max_poll_ms = 0.0
+        self._last_non_ready_status: ProviderStatus | None = None
+        self._last_non_ready_log_ts: float = 0.0
+        self._suppressed_non_ready_polls: int = 0
 
     @property
     def logger(self) -> TelemetryLogger | None:
@@ -190,6 +198,11 @@ class TelemetryRecorder:
     ) -> None:
         dur = max(0.0, float(duration_ms)) if math.isfinite(duration_ms) else 0.0
         is_slow = dur > self._slow_ms
+        now_mono = float(self._clock_fn())
+        log_non_ready = False
+        suppressed_before_log = 0
+        recovered_prev: ProviderStatus | None = None
+        recovered_suppressed = 0
         with self._lock:
             self._polls_total += 1
             self._last_poll_ms = dur
@@ -197,14 +210,39 @@ class TelemetryRecorder:
                 self._max_poll_ms = dur
             if is_slow:
                 self._slow_polls_total += 1
+            if status != ProviderStatus.READY:
+                state_changed = status != self._last_non_ready_status
+                heartbeat_due = (now_mono - self._last_non_ready_log_ts) >= self._non_ready_heartbeat_sec
+                if state_changed or heartbeat_due:
+                    suppressed_before_log = self._suppressed_non_ready_polls
+                    self._last_non_ready_status = status
+                    self._last_non_ready_log_ts = now_mono
+                    self._suppressed_non_ready_polls = 0
+                    log_non_ready = True
+                else:
+                    self._suppressed_non_ready_polls += 1
+            elif self._last_non_ready_status is not None:
+                recovered_prev = self._last_non_ready_status
+                recovered_suppressed = self._suppressed_non_ready_polls
+                self._last_non_ready_status = None
+                self._last_non_ready_log_ts = 0.0
+                self._suppressed_non_ready_polls = 0
         if self._logger is None:
             return
+        if recovered_prev is not None:
+            self._logger.log_info(
+                "poll",
+                f"recovered_to_ready previous={recovered_prev.value} suppressed={recovered_suppressed}",
+            )
         msg = (
             f"status={status.value} active={active_window or 'none'} "
             f"widgets={widgets_count} dur_ms={dur:.2f}"
         )
         if status != ProviderStatus.READY:
-            self._logger.log_warning("poll", msg)
+            if log_non_ready:
+                if suppressed_before_log > 0:
+                    msg += f" suppressed={suppressed_before_log}"
+                self._logger.log_warning("poll", msg)
         elif is_slow:
             self._logger.log_warning("poll_slow", msg)
         else:

@@ -431,17 +431,22 @@ class TestLotto4OutlinerAndHelp(unittest.TestCase):
         ctrl.toggle_outliner_mode()
         orig_id = ctrl.navigation.current_item().item_id
 
-        # Open global help -> navigate -> activate does NOT click game
+        # Open global help -> opens categories -> navigate -> enter category -> does NOT click game
         ctrl.toggle_global_help()
         self.assertEqual(ctrl.help_mode, "global")
         self.assertEqual(ctrl.navigation.current_view.view_id, "help:global")
+        self.assertEqual(ctrl.navigation.current_view.focus_key, "help:global:categories")
         ctrl.navigate_next()
         ctrl.activate_current()
+        self.assertEqual(ctrl.navigation.current_view.focus_key, "help:global:cat:controls")
         self.assertEqual(ex.clicks, [])
         # Background poll does NOT dismiss help overlay
         ctrl.poll_once()
         self.assertEqual(ctrl.navigation.current_view.view_id, "help:global")
-        # Escape closes help and restores Outliner + exact row
+        # First Escape returns to categories; second Escape closes help and restores Outliner + exact row
+        self.assertTrue(ctrl.go_back())
+        self.assertEqual(ctrl.navigation.current_view.focus_key, "help:global:categories")
+        self.assertEqual(ctrl.navigation.current_item().item_id, "help:cat:controls")
         self.assertTrue(ctrl.go_back())
         self.assertEqual(ctrl.help_mode, "")
         self.assertEqual(ctrl.navigation.current_view.view_id, "outliner")

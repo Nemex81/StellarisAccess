@@ -173,3 +173,6 @@ msgstr "Sposta il fuoco al campo di ricerca o apre il Navigatore Rapido"
 
 msgid "Previous or next sibling entity in active window"
 msgstr "Elemento omologo precedente o successivo nella finestra attiva"
+
+msgid "Go back in General Help or pass Backspace to game"
+msgstr "Torna indietro nell'Aiuto Generale o invia Backspace al gioco"

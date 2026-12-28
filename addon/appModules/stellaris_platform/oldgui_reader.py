@@ -1583,19 +1583,24 @@ class OldGuiMemoryProvider:
             return ("", tuple(windows))
 
         def _window_priority(win: WindowSnapshot) -> tuple[int, int, int, int]:
-            # Priority tiers: 3 events/dialogs/modals, 2 sub-overlays/pickers, 1 entity/panel views, 0 base HUD, -1 helper bar.
-            if win.source == "main_bottom":
-                tier = -1
-            elif win.source in (
-                "event_window", "popup_dialog", "context_orders", "outliner_options",
+            # Priority tiers: 4 confirmation popups, 3 system menus/events/modals, 2 sub-overlays/pickers, 1 entity/panel views, 0 base HUD, -1 helper bar.
+            tier4_ids = ("popup_dialog", "popup_view")
+            tier3_ids = (
+                "event_window", "pause_menu", "settings_view", "savegame_view", "loadgame_view",
+                "context_orders", "outliner_options",
                 "monthly_trade_view", "colonize_planet_view", "combat_stats_view",
                 "assign_trait_view", "select_leader_view", "assign_leader_view", "ascension_perks_view",
                 "war_goals_view", "agreement_negotiation_view", "espionage_operation_view",
                 "diplomacy_incoming_view", "diplomacy_voting_view", "rename_dialog",
                 "megastructure_selection", "destination_selection", "select_new_tenet_view",
                 "envoy_selection_view", "contract_accept_view", "ship_designer_role_selection",
-                "focus_completed", "popup_view", "traditions_alt",
-            ):
+                "focus_completed", "traditions_alt",
+            )
+            if win.source == "main_bottom":
+                tier = -1
+            elif win.source in tier4_ids or win.name in tier4_ids:
+                tier = 4
+            elif win.source in tier3_ids or win.name in tier3_ids:
                 tier = 3
             elif win.source in ("frontendgui", "maingui", "outliner", "zorder"):
                 tier = 0
@@ -2070,6 +2075,23 @@ class OldGuiMemoryProvider:
             return None
         markers = tuple(str(m).lower() for m in ev_cfg.get("template_markers", ("eventwindow", "event_window")))
         opt_btn_name = str(ev_cfg.get("option_button_type_name", "event_option_button")).lower()
+        alt_opt_name = str(ev_cfg.get("alt_option_button_type_name", "option_button")).lower()
+        alt_opt_names = frozenset({alt_opt_name, "hire_leader_button", "dismiss_leader_button"})
+        alt_anchor_names = frozenset(
+            str(n).lower()
+            for n in ev_cfg.get(
+                "alt_event_anchor_names",
+                (
+                    "alien_message",
+                    "alien_message_background",
+                    "confirm_button",
+                    "hire_leader_button",
+                    "dismiss_leader_button",
+                    "speech_replay_button",
+                    "tts_button",
+                ),
+            )
+        )
         # Only event-specific accessory buttons in free Z-order scan (never generic close/cancel from other windows).
         acc_btn_names = (
             "focus_button",
@@ -2079,7 +2101,9 @@ class OldGuiMemoryProvider:
             "event_chain_goto_button",
             "situation_goto_button",
         )
+        alt_acc_btn_names = acc_btn_names + ("confirm_button", "close")
         txt_names = ("title", "description", "event_chain", "situation_title", "alien_message")
+        alt_txt_names = txt_names + ("heading", "empire_name", "leader_name")
         cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
         vts = self._schema["vtables_rva"]
         vt_btn = module_base + parse_int(vts["CButton"])
@@ -2171,12 +2195,71 @@ class OldGuiMemoryProvider:
                 last_opt_idx = idx
                 opt_buttons.append(nd)
                 opt_addrs.add(owner)
+        used_alt_fallback = False
         if not opt_buttons:
-            return _validate_cached_event()
+            # Secondary anchored Z-order fallback for diplomacy/enclave/crisis/leader event variants (option_button).
+            cand_buttons: list[tuple[int, int, str]] = []
+            for idx, owner in enumerate(ordered_z_owners):
+                if owner in excluded or not is_valid_user_ptr(owner):
+                    continue
+                vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+                if vt != vt_btn:
+                    continue
+                if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                    continue
+                tp = read_u64(self._reader, owner + go_type_off)
+                if tp is None or not is_valid_user_ptr(tp):
+                    continue
+                tname_low = (read_std_string(self._reader, tp + type_name_off, max_len=64) or "").lower()
+                if tname_low in alt_opt_names:
+                    cand_buttons.append((idx, owner, tname_low))
+            if not cand_buttons:
+                return _validate_cached_event()
+            c_first = cand_buttons[0][0]
+            c_last = cand_buttons[-1][0]
+            c_start = max(0, c_first - 25)
+            c_end = min(len(ordered_z_owners), c_last + 12)
+            has_anchor = False
+            for idx in range(c_start, c_end):
+                owner = ordered_z_owners[idx]
+                if owner in excluded or not is_valid_user_ptr(owner):
+                    continue
+                vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+                if vt not in (vt_btn, vt_txt):
+                    continue
+                if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                    continue
+                tp = read_u64(self._reader, owner + go_type_off)
+                if tp is None or not is_valid_user_ptr(tp):
+                    continue
+                tname_low = (read_std_string(self._reader, tp + type_name_off, max_len=64) or "").lower()
+                if tname_low in alt_anchor_names:
+                    has_anchor = True
+                    break
+            if not has_anchor:
+                return _validate_cached_event()
+            for _idx, owner, tname_low in cand_buttons:
+                nd = self._read_widget_entry(
+                    widget_ptr=owner, widget_name=tname_low,
+                    kind=WidgetKind.BUTTON, gui_ptr=gui_ptr, module_base=module_base,
+                    viewport=viewport, ancestor_visible=True, focused_addr=focused_addr,
+                    zmap=zmap, container_path="event_window/options",
+                )
+                if nd is not None and nd.visible:
+                    if first_opt_idx < 0:
+                        first_opt_idx = _idx
+                    last_opt_idx = _idx
+                    opt_buttons.append(nd)
+                    opt_addrs.add(owner)
+            if not opt_buttons:
+                return _validate_cached_event()
+            used_alt_fallback = True
 
         # Collect nearby Title/description texts and accessory buttons in Z-order.
         event_widgets: list[RawWidgetNode] = []
         accessory_buttons: list[RawWidgetNode] = []
+        scan_txt_names = alt_txt_names if used_alt_fallback else txt_names
+        scan_acc_names = alt_acc_btn_names if used_alt_fallback else acc_btn_names
         start_scan = max(0, first_opt_idx - 25)
         end_scan = min(len(ordered_z_owners), last_opt_idx + 12)
         for idx in range(start_scan, end_scan):
@@ -2187,7 +2270,7 @@ class OldGuiMemoryProvider:
             if vt == vt_txt:
                 tp = read_u64(self._reader, owner + go_type_off)
                 tname = read_std_string(self._reader, tp + type_name_off, max_len=64) if (tp and is_valid_user_ptr(tp)) else ""
-                if tname.lower() in txt_names:
+                if tname.lower() in scan_txt_names:
                     tnd = self._read_widget_entry(
                         widget_ptr=owner, widget_name=tname, kind=WidgetKind.TEXT,
                         gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
@@ -2201,7 +2284,7 @@ class OldGuiMemoryProvider:
                     continue
                 tp = read_u64(self._reader, owner + go_type_off)
                 tname_low = (read_std_string(self._reader, tp + type_name_off, max_len=64) or "").lower() if (tp and is_valid_user_ptr(tp)) else ""
-                if tname_low in acc_btn_names:
+                if tname_low in scan_acc_names:
                     bnd = self._read_widget_entry(
                         widget_ptr=owner, widget_name=tname_low, kind=WidgetKind.BUTTON,
                         gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
@@ -2650,9 +2733,6 @@ class OldGuiMemoryProvider:
         go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
         go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
         type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
-        tail = ordered_z_owners[-40:]
-        base_idx = len(ordered_z_owners) - len(tail)
-
         primary_btns = {"AgreeButton", "DeclineButton", "AgreeAll", "OkButton", "CloseButton"}
         pair_a = {"YesButton", "NoButton"}
         pair_b = {"ConfirmButton", "CancelButton"}
@@ -2660,32 +2740,41 @@ class OldGuiMemoryProvider:
         all_target_btns = primary_btns | pair_a | pair_b | extra_btns
         target_txts = {"title", "description", "text", "message", "header", "name"}
 
+        tail_lengths = (40, 80) if len(ordered_z_owners) > 40 else (len(ordered_z_owners),)
+        tail: list[int] = []
+        base_idx = 0
         matched_btns: list[tuple[int, str]] = []
-        for i, owner in enumerate(tail):
-            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
-            if vt != vt_btn:
+        for tlen in tail_lengths:
+            tail = ordered_z_owners[-tlen:]
+            base_idx = len(ordered_z_owners) - len(tail)
+            matched_btns = []
+            for i, owner in enumerate(tail):
+                vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+                if vt != vt_btn:
+                    continue
+                if not is_valid_user_ptr(owner):
+                    continue
+                if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                    continue
+                tp = read_u64(self._reader, owner + go_type_off)
+                if tp is None or not is_valid_user_ptr(tp):
+                    continue
+                tn = read_std_string(self._reader, tp + type_name_off, max_len=64)
+                if tn in all_target_btns:
+                    matched_btns.append((i, tn))
+            if not matched_btns:
                 continue
-            if not is_valid_user_ptr(owner):
-                continue
-            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
-                continue
-            tp = read_u64(self._reader, owner + go_type_off)
-            if tp is None or not is_valid_user_ptr(tp):
-                continue
-            tn = read_std_string(self._reader, tp + type_name_off, max_len=64)
-            if tn in all_target_btns:
-                matched_btns.append((i, tn))
+            matched_names = {nm for _, nm in matched_btns}
+            has_valid_popup = (
+                bool(matched_names & primary_btns)
+                or pair_a.issubset(matched_names)
+                or pair_b.issubset(matched_names)
+                or {"OptionA", "OptionB"}.issubset(matched_names)
+            )
+            if has_valid_popup:
+                break
+            matched_btns = []
         if not matched_btns:
-            return None
-
-        matched_names = {nm for _, nm in matched_btns}
-        has_valid_popup = (
-            bool(matched_names & primary_btns)
-            or pair_a.issubset(matched_names)
-            or pair_b.issubset(matched_names)
-            or {"OptionA", "OptionB"}.issubset(matched_names)
-        )
-        if not has_valid_popup:
             return None
 
         first_idx = matched_btns[0][0]

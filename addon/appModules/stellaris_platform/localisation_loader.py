@@ -626,6 +626,18 @@ class StellarisLocalisationResolver:
         raw = str(key or "").strip()
         if not variables:
             return self.resolve(raw)
+        if raw == "%SEQ%" and "fmt" in variables and "num" in variables:
+            fmt = str(variables.get("fmt") or "").strip()
+            num = str(variables.get("num") or "").strip()
+            if fmt and num:
+                import re as _re
+                replaced = _re.sub(r"(?<!\w)C(?=[ª°])", num, fmt)
+                if replaced != fmt:
+                    return self._normalize_text(replaced)
+                for ph in ("$C$", "<C>", "%NUM%", "<NUM>"):
+                    if ph in fmt:
+                        return self._normalize_text(fmt.replace(ph, num))
+                return self._normalize_text(f"{fmt} {num}")
         self._ensure_loaded()
         template = self._entries.get(raw) or _TEMPLATE_DEFAULTS.get(raw)
         if template is None:

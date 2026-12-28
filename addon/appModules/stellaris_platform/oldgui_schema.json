@@ -343,7 +343,17 @@
   },
   "events": {
     "template_markers": ["eventwindow", "event_window", "event_view"],
-    "option_button_type_name": "event_option_button"
+    "option_button_type_name": "event_option_button",
+    "alt_option_button_type_name": "option_button",
+    "alt_event_anchor_names": [
+      "alien_message",
+      "alien_message_background",
+      "confirm_button",
+      "hire_leader_button",
+      "dismiss_leader_button",
+      "speech_replay_button",
+      "tts_button"
+    ]
   },
   "tooltip": {
     "type_file": "interface/core.gui",

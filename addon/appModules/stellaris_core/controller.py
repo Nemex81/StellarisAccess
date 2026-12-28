@@ -164,6 +164,7 @@ class AccessibilityController:
         self._feed_tracker: FeedDiffTracker = FeedDiffTracker()
         self._outliner_mode: bool = False
         self._help_mode: str = ""
+        self._help_category_key: str = ""
         self._help_return_view: VirtualView | None = None
         self._atlas_mode: str = ""
         self._atlas_parent_mode: str = "overview"
@@ -208,11 +209,11 @@ class AccessibilityController:
                 if view is not None:
                     self._nav.apply_view(view)
             elif self._help_mode:
-                prev_mode, saved_return = self._help_mode, self._help_return_view
-                self._help_mode = ""
-                if saved_return is not None and saved_return.view_id not in ("help:global", "help:context"):
-                    self._nav.apply_view(saved_return)
+                prev_mode, prev_cat, saved_return = self._help_mode, self._help_category_key, self._help_return_view
+                self._help_mode = ""; self._help_category_key = ""
+                if saved_return is not None and saved_return.view_id not in ("help:global", "help:context"): self._nav.apply_view(saved_return)
                 self.toggle_global_help() if prev_mode == "global" else self.toggle_context_help()
+                if prev_mode == "global" and prev_cat: _overlay_flow.enter_help_category_by_key(self, prev_cat)
             elif self._empire_menu_mode:
                 self._empire_menu_mode = False
                 self.toggle_empire_menu()
@@ -300,7 +301,7 @@ class AccessibilityController:
             if err_key != self._last_error_key:
                 self._last_error_key = err_key
                 self._outliner_mode = False
-                self._help_mode = ""
+                self._help_mode = ""; self._help_category_key = ""
                 self._help_return_view = None
                 self._reset_atlas_state()
                 self._nav.clear()
@@ -937,6 +938,7 @@ class AccessibilityController:
         self._emit_post_action_feedback("spinner", item.item_id, before_val)
 
     def adjust_prev(self) -> None:
+        if self._help_mode == "global": _overlay_flow.exit_help_category(self, from_left_arrow=True); return
         item = self._nav.current_item()
         if item is None:
             self._announce_unavailable()
@@ -947,6 +949,7 @@ class AccessibilityController:
         self.navigate_prev()
 
     def adjust_next(self) -> None:
+        if self._help_mode == "global": _overlay_flow.enter_help_category(self, from_right_arrow=True); return
         item = self._nav.current_item()
         if item is None:
             self._announce_unavailable()
@@ -992,9 +995,8 @@ class AccessibilityController:
 
     def activate_current(self) -> None:
         _shortcut_flow.cancel_pending_hint(self)
-        if self._help_mode:
-            self.read_current()
-            return
+        if self._help_mode == "global": _overlay_flow.enter_help_category(self, from_right_arrow=False); return
+        if self._help_mode: self.read_current(); return
         item = self._nav.current_item()
         if item is None:
             self._announce_unavailable()
@@ -1117,10 +1119,13 @@ class AccessibilityController:
     def scroll_current_list(self, direction: int, *, notches: int = 4) -> None:
         _shortcut_flow.cancel_pending_hint(self); _interaction_flow.scroll_current_list(self, direction, notches=notches)
 
+    def handle_backspace(self) -> bool:
+        return (_shortcut_flow.cancel_pending_hint(self) or True) and _overlay_flow.handle_help_back(self) if self._help_mode else False
+
     def go_back(self) -> bool:
         _shortcut_flow.cancel_pending_hint(self)
         if self._help_mode:
-            return self._close_help_overlay(announce=True)
+            return _overlay_flow.handle_help_back(self)
         if self._empire_menu_mode:
             return self._close_empire_menu(announce=True)
         if self._system_bodies_mode:

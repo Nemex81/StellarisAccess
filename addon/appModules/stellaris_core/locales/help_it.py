@@ -35,7 +35,7 @@ GLOBAL_CATEGORIES_IT: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
             ("Shift Sinistra e Shift Destra", "Regolazione rapida di 5 passi sui cursori audio o di gioco."),
             ("Invio o Numpad Invio", "Attiva il pulsante, scheda, casella o riga selezionata."),
             ("Spazio", "Attiva il controllo corrente nei menu; mette o toglie la pausa in partita."),
-            ("Escape", "Chiude l'aiuto, l'Outliner, il Menu Ordini o la finestra secondaria attiva tornando al contesto precedente."),
+            ("Escape", "Chiude l'aiuto, l'Outliner, il Menu Ordini o la finestra secondaria attiva (nell'Aiuto Generale torna prima alle categorie)."),
         ),
     ),
     (
@@ -71,7 +71,7 @@ GLOBAL_CATEGORIES_IT: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
         "Impostazioni Addon, Aiuto, Annunci e Servizio",
         (
             ("Alt Shift S o NVDA Alt Shift S", "Apre la finestra Impostazioni StellarisAccess (lingua addon, verbosità annunci, lettura automatica finestre, suggerimenti ritardati controlli, feedback sonori, log, parcheggio cursore e prestazioni)."),
-            ("NVDA H o Alt H", "Apre o chiude questo Aiuto Generale navigabile per categorie (F1 resta nativo di Stellaris)."),
+            ("NVDA H o Alt H", "Apre o chiude questo Aiuto Generale a categorie (Su e Giù sceglie, Destra o Invio apre, Sinistra torna indietro, Escape o Backspace torna indietro o chiude; F1 resta nativo di Stellaris)."),
             ("Alt Shift H o NVDA Shift H", "Apre o chiude l'Aiuto Contestuale filtrato sulla schermata attiva."),
             ("Alt Shift F", "Alterna il profilo verbosità degli annunci automatici (Standard, Essenziale, Silenzioso)."),
             ("Control Alt Pagina Su, Pagina Giù, Home e Fine", "Scorre la cronologia degli ultimi 100 annunci e notifiche."),

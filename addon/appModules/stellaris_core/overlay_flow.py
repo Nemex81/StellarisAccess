@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .help_catalog import build_context_help_view, build_global_help_view
+from .help_catalog import (
+    build_context_help_view,
+    build_global_help_categories_view,
+    build_global_help_category_view,
+)
 from .i18n import tr
 from .models import ProbeSnapshot, ProviderStatus
 from .reason_labels import translate_reason_it
@@ -27,6 +31,7 @@ def close_help_overlay(ctrl: AccessibilityController, *, announce: bool = True) 
     if not ctrl._help_mode:
         return False
     ctrl._help_mode = ""
+    ctrl._help_category_key = ""
     fallback = ctrl._help_return_view
     ctrl._help_return_view = None
     restored: VirtualView | None = None
@@ -55,8 +60,9 @@ def open_help_overlay(ctrl: AccessibilityController, mode: str) -> None:
         return
     if not ctrl._help_mode:
         ctrl._help_return_view = ctrl._nav.current_view
+    ctrl._help_category_key = ""
     context_target = ctrl._help_return_view if ctrl._help_return_view is not None else ctrl._nav.current_view
-    help_view = build_global_help_view() if mode == "global" else build_context_help_view(context_target)
+    help_view = build_global_help_categories_view() if mode == "global" else build_context_help_view(context_target)
     ctrl._help_mode = mode
     ctrl._nav.apply_view(help_view)
     ctrl._speech.say(
@@ -64,6 +70,117 @@ def open_help_overlay(ctrl: AccessibilityController, mode: str) -> None:
         priority=SpeechPriority.USER_ACTION,
         interrupt=True,
     )
+
+
+def enter_help_category_by_key(ctrl: AccessibilityController, cat_key: str) -> bool:
+    """Directly open a General Help category by key (e.g. after live language switch)."""
+    if ctrl._help_mode != "global" or not cat_key:
+        return False
+    cat_view = build_global_help_category_view(cat_key)
+    if cat_view is None:
+        return False
+    ctrl._help_category_key = cat_key
+    ctrl._nav.apply_view(cat_view)
+    return True
+
+
+def enter_help_category(ctrl: AccessibilityController, *, from_right_arrow: bool = False) -> bool:
+    """Open the focused General Help category, or report no submenu when already inside one."""
+    if ctrl._help_mode != "global":
+        return False
+    cur_item = ctrl._nav.current_item()
+    cur_view = ctrl._nav.current_view
+    if ctrl._help_category_key:
+        if from_right_arrow:
+            if cur_item is not None and cur_view is not None:
+                desc = cur_item.describe(
+                    ctrl._nav.current_index + 1,
+                    len(cur_view.items),
+                    include_position=ctrl._settings.announce_position,
+                )
+                ctrl._speech.say(
+                    tr(f"Nessun sottomenù disponibile. {desc}", f"No submenu available. {desc}"),
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+            else:
+                ctrl._speech.say(
+                    tr("Nessun sottomenù disponibile.", "No submenu available."),
+                    priority=SpeechPriority.USER_ACTION,
+                    interrupt=True,
+                )
+        else:
+            ctrl.read_current()
+        return True
+    if cur_item is None or not cur_item.item_id.startswith("help:cat:"):
+        return False
+    cat_key = cur_item.item_id.split("help:cat:", 1)[1]
+    cat_view = build_global_help_category_view(cat_key)
+    if cat_view is None:
+        return False
+    ctrl._help_category_key = cat_key
+    ctrl._nav.apply_view(cat_view)
+    ctrl._nav.jump_to_index(0)
+    ctrl._speech.beep(660.0, 20, volume=24)
+    ctrl._speech.say(
+        ctrl._announce_view_header(cat_view),
+        priority=SpeechPriority.USER_ACTION,
+        interrupt=True,
+    )
+    return True
+
+
+def exit_help_category(ctrl: AccessibilityController, *, from_left_arrow: bool = False) -> bool:
+    """Return from a General Help category to the category list, or close when requested."""
+    if ctrl._help_mode != "global":
+        return False
+    prev_key = ctrl._help_category_key
+    if prev_key:
+        ctrl._help_category_key = ""
+        cats_view = build_global_help_categories_view()
+        ctrl._nav.apply_view(cats_view)
+        target_id = f"help:cat:{prev_key}"
+        for idx, it in enumerate(cats_view.items):
+            if it.item_id == target_id:
+                ctrl._nav.jump_to_index(idx)
+                break
+        cur_item = ctrl._nav.current_item()
+        desc = (
+            cur_item.describe(
+                ctrl._nav.current_index + 1,
+                len(cats_view.items),
+                include_position=ctrl._settings.announce_position,
+            )
+            if cur_item is not None
+            else ""
+        )
+        ctrl._speech.beep(480.0, 20, volume=24)
+        ctrl._speech.say(
+            tr(f"Elenco categorie. {desc}", f"Category list. {desc}").strip(),
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return True
+    if from_left_arrow:
+        ctrl._speech.say(
+            tr(
+                "Sei già nell'elenco categorie. Premi Escape o Backspace per chiudere.",
+                "Already in the category list. Press Escape or Backspace to close.",
+            ),
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return True
+    return close_help_overlay(ctrl, announce=True)
+
+
+def handle_help_back(ctrl: AccessibilityController) -> bool:
+    """Unified Back/Escape/Backspace handler while any help overlay is active."""
+    if ctrl._help_mode == "global":
+        return exit_help_category(ctrl, from_left_arrow=False)
+    if ctrl._help_mode:
+        return close_help_overlay(ctrl, announce=True)
+    return False
 
 
 def toggle_outliner_mode(ctrl: AccessibilityController) -> None:
