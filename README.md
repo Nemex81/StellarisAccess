@@ -62,7 +62,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 
 ## Architettura
 
-- `addon/appModules/stellaris.py`: router NVDA sottile (`246` righe, limite `<= 250`).
+- `addon/appModules/stellaris.py`: router NVDA sottile (`250` righe, limite `<= 250`).
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
@@ -82,7 +82,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.8.0`: suite automatica `unittest` estesa per Lotti 1–6 (ricerca/tradizioni/outliner, `game_setup`/`start_screen`, flotte/pianeta `4.6.2`/mercato/consiglio, atlante/`system_bodies`/viste impero/`starbase_view`/`TAB`, deduplica testuale/retry `CCheckBox`/ID stabili `hud:bottom:`, lettura contestuale a `3` livelli/`Ctrl+R`/`auto_read_window_content`), purezza AST e contratti di packaging.
+Stato verificato su `v1.8.5`: suite automatica `unittest` (`270/270` test superati, inclusi Fase 5 Lotti 1–6 e Fase 6 Lotti 1–5), purezza AST e contratti di packaging.
 
 ## Autori
 
