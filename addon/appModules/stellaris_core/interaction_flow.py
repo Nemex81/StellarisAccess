@@ -7,10 +7,58 @@ from typing import TYPE_CHECKING
 from .i18n import tr
 from .reason_labels import translate_reason_it
 from .speech_priority import SpeechPriority
-from .views.models import VirtualItemKind
+from .views.models import VirtualItem, VirtualItemKind
 
 if TYPE_CHECKING:
     from .controller import AccessibilityController
+
+
+def is_point_outside_viewport(ctrl: AccessibilityController, pt) -> bool:
+    """Return True when a client coordinate falls outside the active viewport bounds."""
+    vp = ctrl._last_snapshot.viewport if ctrl._last_snapshot is not None else None
+    if pt is None or vp is None or vp.viewport_width <= 0 or vp.viewport_height <= 0:
+        return False
+    return bool(pt.x < 0 or pt.y < 0 or pt.x >= vp.viewport_width or pt.y >= vp.viewport_height)
+
+
+def activate_offscreen_close_via_escape(ctrl: AccessibilityController, item: VirtualItem) -> bool:
+    """Fallback to native Escape when activating an enabled close/cancel button positioned off-viewport."""
+    view = ctrl._nav.current_view
+    if (
+        view is None
+        or not view.escape_closes
+        or item.kind != VirtualItemKind.BUTTON
+        or not item.enabled
+        or not is_point_outside_viewport(ctrl, item.target_point)
+    ):
+        return False
+    is_close = (
+        item.item_id == "generic:action:close"
+        or item.item_id.endswith((":close", ":cancel"))
+        or item.item_id in ("popup:decline", "action:backbutton")
+    )
+    if not is_close:
+        return False
+    ok, reason = ctrl._executor.send_escape()
+    ctrl._telemetry.record_command(
+        "activate_offscreen_close_escape",
+        view_id=view.view_id,
+        item_id=item.item_id,
+        item_label=item.label,
+        detail=f"pt=({item.target_point.x},{item.target_point.y}) ok={ok} reason={reason}",
+    )
+    if not ok:
+        err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+        ctrl._speech.say(tr(f"Impossibile chiudere: {err_txt}.", f"Cannot close: {err_txt}."), priority=SpeechPriority.USER_ACTION)
+        return True
+    ctrl._speech.beep(660.0, 20, volume=24)
+    if reason == "dispatched_async":
+        ctrl._pending_action_kind = "go_back"
+        ctrl._pending_item_id = item.item_id
+        ctrl._pending_before_val = ""
+        return True
+    ctrl.poll_once()
+    return True
 
 
 def right_click_current(ctrl: AccessibilityController) -> None:

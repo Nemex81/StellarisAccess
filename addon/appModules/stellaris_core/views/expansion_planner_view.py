@@ -6,6 +6,7 @@ import re
 
 from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from .generic_view_builder import clip_kwargs
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -85,6 +86,7 @@ def build_expansion_planner_view(
                     section=sec_filters,
                     target_point=chk.rect.client_center if chk.rect else None,
                     raw_path=chk.container_path,
+                    hint=tr("Invio o Spazio attiva o disattiva questo filtro pianeti.", "Enter or Space toggles this planet filter."),
                 )
             )
 
@@ -135,6 +137,9 @@ def build_expansion_planner_view(
                 section=sec_planets,
                 target_point=target,
                 raw_path=row[0].container_path,
+                announce_value=bool(details),
+                hint=tr("Invio centra questo pianeta o apre le opzioni di colonizzazione.", "Enter centers this planet or opens colonization options.") if target is not None else "",
+                **clip_kwargs(btn or name_nd or row[0]),
             )
         )
 
@@ -170,6 +175,7 @@ def build_expansion_planner_view(
                     section=sec_sort,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
+                    hint=tr("Chiude il pianificatore espansione (Escape).", "Closes the expansion planner (Escape).") if bname == "close" else tr("Invio riordina l'elenco pianeti secondo questo criterio.", "Enter sorts the planet list by this criterion."),
                 )
             )
 
@@ -291,6 +297,9 @@ def build_colonize_planet_view(
                 section=sec_sources,
                 target_point=target,
                 raw_path=row[0].container_path,
+                announce_value=bool(parts),
+                hint=tr("Invio seleziona questa specie o nave colonia per la colonizzazione.", "Enter selects this species or colony ship for colonization.") if target is not None else "",
+                **clip_kwargs(btn or row[0]),
             )
         )
 
@@ -309,6 +318,7 @@ def build_colonize_planet_view(
                 section=sec_confirm,
                 target_point=auto_chk.rect.client_center if auto_chk.rect else None,
                 raw_path=auto_chk.container_path,
+                hint=tr("Invio o Spazio attiva l'automazione sulla nuova colonia.", "Enter or Space enables automation on the new colony."),
             )
         )
     col_btn = _find(vis, "colonize_button", "", WidgetKind.BUTTON)
@@ -317,7 +327,7 @@ def build_colonize_planet_view(
             VirtualItem(
                 item_id="col:action:confirm",
                 label=_clean(col_btn.text) or tr("Colonizza", "Colonize"),
-                value=tr("Avvia la colonizzazione del pianeta.", "Starts colonizing the planet."),
+                value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(col_btn.enabled),
                 checked=None,
@@ -325,6 +335,7 @@ def build_colonize_planet_view(
                 section=sec_confirm,
                 target_point=col_btn.rect.client_center,
                 raw_path=col_btn.container_path,
+                hint=tr("Avvia la colonizzazione del pianeta (Ctrl Invio).", "Starts colonizing the planet (Ctrl Enter).") if col_btn.enabled else "",
             )
         )
     close_btn = _find(vis, "close", "", WidgetKind.BUTTON)
@@ -341,6 +352,7 @@ def build_colonize_planet_view(
                 section=sec_confirm,
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
+                hint=tr("Annulla e chiude la finestra colonizzazione (Escape).", "Cancels and closes the colonization window (Escape)."),
             )
         )
 

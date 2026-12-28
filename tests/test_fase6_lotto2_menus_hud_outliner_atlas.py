@@ -53,8 +53,8 @@ class TestFase6Lotto2Views(unittest.TestCase):
     def tearDown(self) -> None:
         i18n.set_language("it")
 
-    def test_version_is_182(self) -> None:
-        self.assertEqual(ADDON_VERSION, "1.8.2")
+    def test_version_is_semver(self) -> None:
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
 
     def test_frontend_pause_popup_gotobox_hints(self) -> None:
         i18n.set_language("it")

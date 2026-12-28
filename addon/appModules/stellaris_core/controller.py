@@ -1062,6 +1062,8 @@ class AccessibilityController:
             self._log(f"activate skip no_target: item={item.item_id} label={item.label!r}")
             self._speech.say(tr(f"Coordinate non disponibili per {item.label}.", f"Coordinates unavailable for {item.label}."), priority=SpeechPriority.USER_ACTION)
             return
+        if _interaction_flow.activate_offscreen_close_via_escape(self, item):
+            return
         if item.clipped:
             scroll_fn = getattr(self._executor, "scroll_client", None)
             if item.scroll_container_point is not None and scroll_fn is not None:
@@ -1245,7 +1247,7 @@ class AccessibilityController:
         else:
             self._last_exit_edit_key = None
         def _click_close(target_item, err_prefix: str) -> bool:
-            ok, reason = self._executor.click_client(target_item.target_point.x, target_item.target_point.y)
+            ok, reason = self._executor.send_escape() if _interaction_flow.is_point_outside_viewport(self, target_item.target_point) else self._executor.click_client(target_item.target_point.x, target_item.target_point.y)
             self._telemetry.record_command("go_back", view_id=view.view_id, item_id=target_item.item_id, detail=f"ok={ok} reason={reason}")
             if not ok:
                 err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
@@ -1323,7 +1325,7 @@ class AccessibilityController:
                 None,
             )
         if back_item is not None and back_item.target_point is not None:
-            ok, reason = self._executor.click_client(back_item.target_point.x, back_item.target_point.y)
+            ok, reason = self._executor.send_escape() if _interaction_flow.is_point_outside_viewport(self, back_item.target_point) else self._executor.click_client(back_item.target_point.x, back_item.target_point.y)
             self._log(
                 f"go_back click view={before_id} item={back_item.item_id} "
                 f"pt=({back_item.target_point.x},{back_item.target_point.y}) ok={ok} reason={reason}"

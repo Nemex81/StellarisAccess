@@ -255,6 +255,8 @@ def build_market_view(
                 section=sec_res,
                 target_point=pt,
                 raw_path=(tile_node or amt_node).container_path if (tile_node or amt_node) else "",
+                announce_value=bool(stock),
+                hint=tr("Invio seleziona questa risorsa per acquisto o vendita.", "Enter selects this resource for buying or selling."),
             )
         )
 
@@ -299,6 +301,7 @@ def build_market_view(
                 section=sec_buy,
                 target_point=pt,
                 raw_path=(tile_node or amt_node).container_path if (tile_node or amt_node) else "",
+                hint=tr("Esegue immediatamente questo acquisto sul mercato.", "Immediately executes this market purchase."),
             )
         )
     total_bought = _clean_total_value(_find_text(vis, "total_bought_text"))
@@ -358,6 +361,7 @@ def build_market_view(
                 section=sec_sell,
                 target_point=pt,
                 raw_path=(tile_node or amt_node).container_path if (tile_node or amt_node) else "",
+                hint=tr("Esegue immediatamente questa vendita sul mercato.", "Immediately executes this market sale."),
             )
         )
     total_sold = _clean_total_value(_find_text(vis, "total_sold_text"))
@@ -391,6 +395,7 @@ def build_market_view(
                 section=sec_monthly,
                 target_point=new_trade_btn.rect.client_center if new_trade_btn.rect is not None else None,
                 raw_path=new_trade_btn.container_path,
+                hint=tr("Apre il dialogo per configurare uno scambio mensile automatico.", "Opens the dialog to configure an automatic monthly trade."),
             )
         )
     mt_rows = _group_grid_rows(vis, "monthly_trades_grid")
@@ -414,6 +419,7 @@ def build_market_view(
                 section=sec_monthly,
                 target_point=entry_btn.rect.client_center if (entry_btn and entry_btn.rect) else None,
                 raw_path=entry_btn.container_path if entry_btn else "",
+                hint=tr("Invio modifica o rimuove questo scambio mensile.", "Enter edits or removes this monthly trade."),
             )
         )
 
@@ -458,6 +464,7 @@ def build_market_view(
                     section=sec_actions,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
+                    hint=tr("Invio apre questa scheda del mercato.", "Enter opens this market tab."),
                 )
             )
     close_btn = _find_btn(vis, "close", "market_view/close")
@@ -474,6 +481,7 @@ def build_market_view(
                 section=sec_actions,
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
+                hint=tr("Chiude la finestra mercato (Escape).", "Closes the market window (Escape)."),
             )
         )
 
@@ -518,18 +526,21 @@ def build_monthly_trade_view(
     ):
         btn = _find_btn(vis, name)
         if btn is not None:
+            base_lbl = _clean(btn.text) or label
+            eff_lbl = tr(f"{base_lbl}, selezionata", f"{base_lbl}, selected") if btn.checked is True else base_lbl
             items.append(
                 VirtualItem(
                     item_id=item_id,
-                    label=_clean(btn.text) or label,
+                    label=eff_lbl,
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(btn.enabled),
-                    checked=None,
+                    checked=btn.checked,
                     focused=bool(btn.focused),
                     section=sec_type,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
+                    hint=tr("Invio imposta questa direzione per lo scambio mensile.", "Enter sets this direction for the monthly trade.") if btn.enabled else "",
                 )
             )
 
@@ -558,6 +569,7 @@ def build_monthly_trade_view(
                 section=sec_res,
                 target_point=tile.rect.client_center if tile.rect is not None else None,
                 raw_path=tile.container_path,
+                hint=tr("Invio seleziona questa risorsa per lo scambio mensile.", "Enter selects this resource for the monthly trade."),
             )
         )
 
@@ -580,6 +592,7 @@ def build_monthly_trade_view(
             next_point=amt_inc.rect.client_center if (amt_inc and amt_inc.rect) else None,
             prev_enabled=bool(amt_dec and amt_dec.enabled and amt_dec.rect and amt_dec.rect.client_center),
             next_enabled=bool(amt_inc and amt_inc.enabled and amt_inc.rect and amt_inc.rect.client_center),
+            hint=tr("Freccia Sinistra diminuisce, Freccia Destra aumenta la quantità mensile.", "Left Arrow decreases, Right Arrow increases monthly quantity."),
         )
     )
     price_val = _find_text(vis, "price", "/editable_price/") or "-"
@@ -600,6 +613,7 @@ def build_monthly_trade_view(
             next_point=price_inc.rect.client_center if (price_inc and price_inc.rect) else None,
             prev_enabled=bool(price_dec and price_dec.enabled and price_dec.rect and price_dec.rect.client_center),
             next_enabled=bool(price_inc and price_inc.enabled and price_inc.rect and price_inc.rect.client_center),
+            hint=tr("Freccia Sinistra diminuisce, Freccia Destra aumenta il prezzo limite.", "Left Arrow decreases, Right Arrow increases the limit price."),
         )
     )
     total_val = _find_text(vis, "amount", "/total_price_amount/") or "-"
@@ -632,6 +646,7 @@ def build_monthly_trade_view(
                 section=sec_actions,
                 target_point=add_btn.rect.client_center if add_btn.rect is not None else None,
                 raw_path=add_btn.container_path,
+                hint=tr("Salva questo scambio mensile automatico (Ctrl Invio).", "Saves this automatic monthly trade (Ctrl Enter)."),
             )
         )
     cancel_btn = _find_btn(vis, "cancel")
@@ -648,6 +663,7 @@ def build_monthly_trade_view(
                 section=sec_actions,
                 target_point=cancel_btn.rect.client_center if cancel_btn.rect is not None else None,
                 raw_path=cancel_btn.container_path,
+                hint=tr("Chiude senza salvare oppure rimuove lo scambio (Escape).", "Closes without saving or removes the trade (Escape)."),
             )
         )
 

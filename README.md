@@ -1,6 +1,9 @@
-# StellarisAccess v1.8.2 (Fase 6 Lotto 2: Menu, Setup, Dialoghi, HUD, Outliner e Atlante)
+# StellarisAccess v1.8.3 (Fase 6 Lotto 3: Pianeta, Mercato, Espansione, Colonizzazione e Reinsediamento)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.8.3
+- **Revisione `4` moduli economici/planetari**: memoria focus separata per ciascuno dei `9` pannelli laterali di `planet_view` (`focus_key`) con raggruppamento `/row_\d+` e spostamento istruzioni `planet:queue:*` in `hint`; `announce_value=True` su `market:res:*` e stato `checked` su `monthly_trade:buy`/`sell`; `announce_value=True` e `clip_kwargs` su `exp:planet:*`/`col:source:*` con descrizione conferma colonizzazione in `hint`; `announce_value=True` sui `DROPDOWN` e hint contestuali in `resettlement_economy_views.py`.
 
 ## Novita' v1.8.2
 - **Revisione `12` finestre base e spaziali**: stato scheda attiva in `settings_view`, righe salvataggio `BUTTON` raggruppate in `loadgame_view`, `focus_key` separato in `game_setup` ed `empire_creation`, `announce_value=True` su `galaxy_atlas.py`, hint contestuali di dominio su menu, pause, popup, HUD, `start_screen`, `outliner`/`outliner_options`, `gotobox` e `system_bodies`, e fix `_smart_close_map["savegame_view"]`.
@@ -57,7 +60,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.2`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.3`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer

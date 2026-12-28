@@ -7,7 +7,7 @@ import re
 from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from ..widget_labels import resolve_widget_label
-from .generic_view_builder import clip_kwargs
+from .generic_view_builder import clip_kwargs, sort_by_pos
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -190,12 +190,177 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
                     section=tr("Decisioni", "Decisions"),
                     target_point=pt,
                     raw_path=(btn or name_node).container_path if (btn or name_node) else "",
+                    hint=tr("Invio promulga questa decisione sul pianeta.", "Enter enacts this decision on the planet."),
                 )
             )
     else:
-        for idx, w in enumerate(sb_nodes):
+        row_buckets: dict[str, list[RawWidgetNode]] = {}
+        loose_nodes: list[RawWidgetNode] = []
+        row_sort_keys: dict[str, tuple[str, int]] = {}
+        for w in sb_nodes:
             if w.name.lower() == "close" and w.container_path.lower() == "planet_view/side_bar_window/close":
                 continue
+            m_row = _SLB_ROW_RE.search(w.container_path)
+            if m_row is not None:
+                row_key = w.container_path[: m_row.end()].lower()
+                row_buckets.setdefault(row_key, []).append(w)
+                row_sort_keys.setdefault(row_key, (w.container_path[: m_row.start()].lower(), int(m_row.group(1))))
+            else:
+                loose_nodes.append(w)
+
+        ordered_row_keys = sorted(row_buckets, key=lambda k: row_sort_keys[k])
+        for rkey_i, rkey in enumerate(ordered_row_keys):
+            rnodes = sorted(row_buckets[rkey], key=sort_by_pos)
+            r_texts: list[str] = []
+            for tw in rnodes:
+                if tw.kind == WidgetKind.TEXT and tw.name.lower() != "header":
+                    tc = _clean(tw.text)
+                    if tc and tc not in r_texts:
+                        r_texts.append(tc)
+            r_btns = [w for w in rnodes if w.kind == WidgetKind.BUTTON and w.rect and w.rect.client_center]
+            r_chks = [w for w in rnodes if w.kind == WidgetKind.CHECKBOX and w.rect and w.rect.client_center]
+            r_edits = [w for w in rnodes if w.kind == WidgetKind.EDITBOX]
+            r_ctrls = r_btns + r_chks + r_edits
+            if len(r_ctrls) > 1:
+                ctx_prefix = r_texts[0] if r_texts else ""
+                ctx_val = ", ".join(r_texts[1:]) if len(r_texts) > 1 else ""
+                for c_idx, cw in enumerate(r_ctrls):
+                    own_lbl = _clean(cw.text) or resolve_widget_label(cw, fallback_index=c_idx + 1)
+                    lbl = f"{ctx_prefix}: {own_lbl}" if (ctx_prefix and ctx_prefix.lower() not in own_lbl.lower()) else own_lbl
+                    if cw.kind == WidgetKind.BUTTON:
+                        items.append(
+                            VirtualItem(
+                                item_id=f"planet:sb_row:{rkey_i}:{c_idx}:{cw.name.lower()}",
+                                label=lbl,
+                                value=ctx_val if c_idx == 0 else "",
+                                kind=VirtualItemKind.BUTTON,
+                                enabled=bool(cw.enabled and cw.rect and cw.rect.client_center),
+                                checked=None,
+                                focused=bool(cw.focused),
+                                section=header,
+                                target_point=cw.rect.client_center if cw.rect is not None else None,
+                                raw_path=cw.container_path,
+                                announce_value=bool(ctx_val and c_idx == 0),
+                                hint=tr("Invio attiva questo controllo della riga.", "Enter activates this row control."),
+                                **clip_kwargs(cw),
+                            )
+                        )
+                    elif cw.kind == WidgetKind.CHECKBOX:
+                        items.append(
+                            VirtualItem(
+                                item_id=f"planet:sb_row_chk:{rkey_i}:{c_idx}:{cw.name.lower()}",
+                                label=lbl,
+                                value="",
+                                kind=VirtualItemKind.CHECKBOX,
+                                enabled=bool(cw.enabled and cw.rect and cw.rect.client_center),
+                                checked=cw.checked,
+                                focused=bool(cw.focused),
+                                section=header,
+                                target_point=cw.rect.client_center if cw.rect is not None else None,
+                                raw_path=cw.container_path,
+                                hint=tr("Invio o Spazio attiva o disattiva questa opzione.", "Enter or Space toggles this option."),
+                                **clip_kwargs(cw),
+                            )
+                        )
+                    elif cw.kind == WidgetKind.EDITBOX:
+                        items.append(
+                            VirtualItem(
+                                item_id=f"planet:sb_row_edit:{rkey_i}:{c_idx}:{cw.name.lower()}",
+                                label=lbl,
+                                value=_clean(cw.text),
+                                kind=VirtualItemKind.EDITBOX,
+                                enabled=bool(cw.enabled),
+                                checked=None,
+                                focused=bool(cw.focused),
+                                section=header,
+                                target_point=cw.rect.client_center if cw.rect is not None else None,
+                                raw_path=cw.container_path,
+                                hint=tr("Campo modificabile: Invio entra in modifica testo.", "Editable field: Enter starts text editing."),
+                                **clip_kwargs(cw),
+                            )
+                        )
+                continue
+            r_btn = r_btns[0] if r_btns else None
+            r_chk = r_chks[0] if r_chks else None
+            r_edit = r_edits[0] if r_edits else None
+            if r_chk is not None and r_btn is None and r_edit is None:
+                lbl = " - ".join(r_texts) if r_texts else (_clean(r_chk.text) or resolve_widget_label(r_chk, fallback_index=rkey_i + 1))
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:sb_row_chk:{rkey_i}:{r_chk.name.lower()}",
+                        label=lbl,
+                        value="",
+                        kind=VirtualItemKind.CHECKBOX,
+                        enabled=bool(r_chk.enabled and r_chk.rect and r_chk.rect.client_center),
+                        checked=r_chk.checked,
+                        focused=bool(r_chk.focused),
+                        section=header,
+                        target_point=r_chk.rect.client_center if r_chk.rect is not None else None,
+                        raw_path=r_chk.container_path,
+                        hint=tr("Invio o Spazio attiva o disattiva questa opzione.", "Enter or Space toggles this option."),
+                        **clip_kwargs(r_chk),
+                    )
+                )
+            elif r_btn is not None:
+                btn_lbl = _clean(r_btn.text)
+                if r_texts:
+                    lbl = r_texts[0]
+                    val = ", ".join(r_texts[1:])
+                else:
+                    lbl = btn_lbl or resolve_widget_label(r_btn, fallback_index=rkey_i + 1)
+                    val = ""
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:sb_row:{rkey_i}:{r_btn.name.lower()}",
+                        label=lbl,
+                        value=val,
+                        kind=VirtualItemKind.BUTTON,
+                        enabled=bool(r_btn.enabled and r_btn.rect and r_btn.rect.client_center),
+                        checked=None,
+                        focused=bool(r_btn.focused),
+                        section=header,
+                        target_point=r_btn.rect.client_center if r_btn.rect is not None else None,
+                        raw_path=r_btn.container_path,
+                        announce_value=bool(val),
+                        hint=tr("Invio seleziona o applica questa voce.", "Enter selects or applies this entry."),
+                        **clip_kwargs(r_btn),
+                    )
+                )
+            elif r_edit is not None:
+                lbl = r_texts[0] if r_texts else resolve_widget_label(r_edit, fallback_index=rkey_i + 1)
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:sb_row_edit:{rkey_i}:{r_edit.name.lower()}",
+                        label=lbl,
+                        value=_clean(r_edit.text),
+                        kind=VirtualItemKind.EDITBOX,
+                        enabled=bool(r_edit.enabled),
+                        checked=None,
+                        focused=bool(r_edit.focused),
+                        section=header,
+                        target_point=r_edit.rect.client_center if r_edit.rect is not None else None,
+                        raw_path=r_edit.container_path,
+                        hint=tr("Campo modificabile: Invio entra in modifica testo.", "Editable field: Enter starts text editing."),
+                        **clip_kwargs(r_edit),
+                    )
+                )
+            elif r_texts:
+                items.append(
+                    VirtualItem(
+                        item_id=f"planet:sb_row_txt:{rkey_i}",
+                        label=", ".join(r_texts),
+                        value="",
+                        kind=VirtualItemKind.TEXT,
+                        enabled=True,
+                        checked=None,
+                        focused=False,
+                        section=header,
+                        target_point=None,
+                        raw_path=rnodes[0].container_path,
+                    )
+                )
+
+        for idx, w in enumerate(loose_nodes):
             if w.kind == WidgetKind.BUTTON:
                 lbl = _clean(w.text) or resolve_widget_label(w, fallback_index=idx + 1)
                 items.append(
@@ -210,6 +375,7 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
                         section=header,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
+                        hint=tr("Invio attiva questo controllo del pannello laterale.", "Enter activates this side panel control."),
                         **clip_kwargs(w),
                     )
                 )
@@ -227,6 +393,7 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
                         section=header,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
+                        hint=tr("Invio o Spazio attiva o disattiva questa opzione.", "Enter or Space toggles this option."),
                         **clip_kwargs(w),
                     )
                 )
@@ -244,6 +411,7 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
                         section=header,
                         target_point=w.rect.client_center if w.rect is not None else None,
                         raw_path=w.container_path,
+                        hint=tr("Campo modificabile: Invio entra in modifica testo.", "Editable field: Enter starts text editing."),
                         **clip_kwargs(w),
                     )
                 )
@@ -277,6 +445,7 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
                 section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
+                hint=tr("Chiude questo pannello e torna alla scheda pianeta (Escape).", "Closes this panel and returns to the planet view (Escape)."),
             )
         )
 
@@ -293,6 +462,7 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key=f"planet_view:{panel_key or 'sidebar'}",
     )
 
 
@@ -341,6 +511,7 @@ def _build_district_items(vis: list[RawWidgetNode]) -> list[VirtualItem]:
                     section=sec_dist,
                     target_point=build_btn.rect.client_center if build_btn.rect is not None else None,
                     raw_path=build_btn.container_path,
+                    hint=tr("Apre il pannello di costruzione per questo distretto.", "Opens the build panel for this district."),
                 )
             )
     return items
@@ -395,6 +566,7 @@ def build_planet_view(
                     section=sec_tabs,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
+                    hint=tr("Invio apre questa scheda pianeta.", "Enter opens this planet tab."),
                 )
             )
 
@@ -593,6 +765,7 @@ def build_planet_view(
                         section=sec_dist,
                         target_point=zbtn.rect.client_center,
                         raw_path=zbtn.container_path,
+                        hint=tr("Apre i dettagli di questa zona distretto.", "Opens details for this district zone."),
                         **clip_kwargs(zbtn),
                     )
                 )
@@ -642,6 +815,7 @@ def build_planet_view(
                         section=sec_dist,
                         target_point=open_btn.rect.client_center,
                         raw_path=open_btn.container_path,
+                        hint=tr("Apre o gestisce questo slot edificio.", "Opens or manages this building slot."),
                         **clip_kwargs(open_btn),
                     )
                 )
@@ -672,6 +846,7 @@ def build_planet_view(
                         section=sec_dist,
                         target_point=upg_btn.rect.client_center,
                         raw_path=upg_btn.container_path,
+                        hint=tr("Avvia l'aggiornamento di questo edificio.", "Starts upgrading this building."),
                         **clip_kwargs(upg_btn),
                     )
                 )
@@ -701,6 +876,7 @@ def build_planet_view(
                         section=sec_dist,
                         target_point=b_btn.rect.client_center if b_btn.rect else None,
                         raw_path=b_btn.container_path,
+                        hint=tr("Invio rimuove questo ostacolo planetario.", "Enter clears this planetary blocker.") if is_blocker else tr("Invio apre o gestisce questo edificio.", "Enter opens or manages this building."),
                         **clip_kwargs(b_btn),
                     )
                 )
@@ -755,7 +931,7 @@ def build_planet_view(
                     VirtualItem(
                         item_id=f"planet:queue:{ridx}",
                         label=lbl,
-                        value=tr("Clic destro o Invio per gestire", "Right-click or Enter to manage"),
+                        value="",
                         kind=VirtualItemKind.BUTTON,
                         enabled=bool(row_btn.enabled),
                         checked=None,
@@ -763,6 +939,7 @@ def build_planet_view(
                         section=sec_queue,
                         target_point=row_btn.rect.client_center,
                         raw_path=row_btn.container_path,
+                        hint=tr("Clic destro o Invio per gestire questa voce in coda.", "Right-click or Enter to manage this queue item."),
                         **clip_kwargs(row_btn),
                     )
                 )
@@ -794,6 +971,7 @@ def build_planet_view(
                         section=sec_queue,
                         target_point=qbtn.rect.client_center,
                         raw_path=qbtn.container_path,
+                        hint=tr("Modifica priorità o annulla questa voce in coda.", "Changes priority or cancels this queue item."),
                         **clip_kwargs(qbtn),
                     )
                 )
@@ -886,12 +1064,12 @@ def build_planet_view(
             )
 
     # 6. Quick planet actions
-    for act_name, act_lbl in (
-        ("colony_rename_button", tr("Rinomina colonia", "Rename colony")),
-        ("move_capital", tr("Sposta capitale", "Move capital")),
-        ("open_orbital_ring", tr("Apri anello orbitale", "Open orbital ring")),
-        ("go_to_observation_post", tr("Apri stazione di osservazione", "Open observation post")),
-        ("colonize_button", tr("Colonizza", "Colonize")),
+    for act_name, act_lbl, act_hint in (
+        ("colony_rename_button", tr("Rinomina colonia", "Rename colony"), tr("Apre la finestra per rinominare la colonia.", "Opens the dialog to rename the colony.")),
+        ("move_capital", tr("Sposta capitale", "Move capital"), tr("Sposta la capitale dell'impero su questo pianeta.", "Moves the empire capital to this planet.")),
+        ("open_orbital_ring", tr("Apri anello orbitale", "Open orbital ring"), tr("Apre la gestione dell'anello orbitale.", "Opens the orbital ring view.")),
+        ("go_to_observation_post", tr("Apri stazione di osservazione", "Open observation post"), tr("Apre la stazione di osservazione in orbita.", "Opens the orbiting observation post.")),
+        ("colonize_button", tr("Colonizza", "Colonize"), tr("Avvia la procedura di colonizzazione del pianeta.", "Opens colonization options for this planet.")),
     ):
         if is_uncolonizable and act_name == "colony_rename_button":
             continue
@@ -910,17 +1088,18 @@ def build_planet_view(
                         section=sec_actions,
                         target_point=abtn.rect.client_center,
                         raw_path=abtn.container_path,
+                        hint=act_hint if abtn.enabled else "",
                     )
                 )
 
-    for item_id, wname, tok, label in (
-        ("planet:action:decisions", "decisions_button", "/planet_summary/", tr("Decisioni", "Decisions")),
-        ("planet:action:terraform", "terraform_button", "/planet_summary/", tr("Terraforma", "Terraform")),
-        ("planet:action:automation", "automated_development_button", "/designation_button_container/", tr("Automazione Colonia", "Colony Automation")),
-        ("planet:action:prev_planet", "previous_planet", "/header_actions/", tr("Pianeta Precedente", "Previous Planet")),
-        ("planet:action:next_planet", "next_planet", "/header_actions/", tr("Pianeta Successivo", "Next Planet")),
-        ("planet:action:zoom", "zoom_to_planet_button", "/header_actions/", tr("Centra Pianeta", "Focus Planet")),
-        ("planet:action:close", "close", "/header_actions/", tr("Chiudi Pianeta", "Close Planet")),
+    for item_id, wname, tok, label, act_hint in (
+        ("planet:action:decisions", "decisions_button", "/planet_summary/", tr("Decisioni", "Decisions"), tr("Apre le decisioni planetarie.", "Opens planet decisions.")),
+        ("planet:action:terraform", "terraform_button", "/planet_summary/", tr("Terraforma", "Terraform"), tr("Apre il pannello di terraformazione.", "Opens the terraforming panel.")),
+        ("planet:action:automation", "automated_development_button", "/designation_button_container/", tr("Automazione Colonia", "Colony Automation"), tr("Apre le impostazioni di automazione colonia.", "Opens colony automation settings.")),
+        ("planet:action:prev_planet", "previous_planet", "/header_actions/", tr("Pianeta Precedente", "Previous Planet"), tr("Passa al pianeta precedente (Alt Freccia Sinistra).", "Switches to the previous planet (Alt Left Arrow).")),
+        ("planet:action:next_planet", "next_planet", "/header_actions/", tr("Pianeta Successivo", "Next Planet"), tr("Passa al pianeta successivo (Alt Freccia Destra).", "Switches to the next planet (Alt Right Arrow).")),
+        ("planet:action:zoom", "zoom_to_planet_button", "/header_actions/", tr("Centra Pianeta", "Focus Planet"), tr("Centra la visuale su questo pianeta.", "Centers the camera on this planet.")),
+        ("planet:action:close", "close", "/header_actions/", tr("Chiudi Pianeta", "Close Planet"), tr("Chiude la scheda pianeta (Escape).", "Closes the planet view (Escape).")),
     ):
         btn = _find_btn(vis, wname, tok)
         if btn is not None:
@@ -936,6 +1115,7 @@ def build_planet_view(
                     section=sec_actions,
                     target_point=btn.rect.client_center if btn.rect is not None else None,
                     raw_path=btn.container_path,
+                    hint=act_hint if btn.enabled else "",
                 )
             )
 
@@ -952,6 +1132,7 @@ def build_planet_view(
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key="planet_view:main",
     )
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import re
 
 from ..i18n import is_english, tr
@@ -272,19 +273,48 @@ def build_resettlement_economy_view(
                 section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
+                hint=tr(f"Chiude {title} (Escape).", f"Closes {title} (Escape)."),
             )
         )
 
-    sections: list[str] = []
+    enriched: list[VirtualItem] = []
+    _destr_tokens = ("elimina", "delete", "distruggi", "destroy", "sciogli", "disband", "cancella")
     for it in items:
+        upd: dict[str, object] = {}
+        is_dd_hint = it.kind == VirtualItemKind.BUTTON and (
+            ":dd:" in it.item_id or (":row:" in it.item_id and "dropdown" in (it.raw_path or "").lower())
+        )
+        is_dd = it.kind == VirtualItemKind.BUTTON and (is_dd_hint or bool(it.value))
+        if is_dd and it.value and not it.announce_value:
+            upd["announce_value"] = True
+        low_l = it.label.lower()
+        is_destr = any(k in low_l for k in _destr_tokens)
+        if not it.hint and it.enabled and not it.clipped and not is_destr:
+            if is_dd_hint:
+                upd["hint"] = tr("Invio apre o seleziona un valore dall'elenco.", "Enter opens or selects a value from this list.")
+            elif it.kind == VirtualItemKind.CHECKBOX:
+                upd["hint"] = tr("Invio o Spazio attiva o disattiva questa opzione.", "Enter or Space toggles this option.")
+            elif it.kind == VirtualItemKind.EDITBOX:
+                upd["hint"] = tr("Campo modificabile: Invio entra in modifica testo.", "Editable field: Enter starts text editing.")
+            elif it.kind == VirtualItemKind.BUTTON and not it.item_id.endswith(":action:close"):
+                if vid == "savegame_view" and any(k in low_l for k in ("salva", "save")):
+                    upd["hint"] = tr("Salva la partita corrente (Ctrl Invio).", "Saves the current game (Ctrl Enter).")
+                elif any(k in low_l for k in ("salva", "save", "conferma", "confirm", "applica", "apply", "trasferisci", "transfer")):
+                    upd["hint"] = tr("Invio applica questa azione.", "Enter applies this action.")
+                else:
+                    upd["hint"] = tr("Invio attiva questo controllo.", "Enter activates this control.")
+        enriched.append(replace(it, **upd) if upd else it)
+
+    sections: list[str] = []
+    for it in enriched:
         if it.section not in sections:
             sections.append(it.section)
-    sub = next((it.label for it in items if it.kind == VirtualItemKind.TEXT and it.label), "")[:80]
+    sub = next((it.label for it in enriched if it.kind == VirtualItemKind.TEXT and it.label), "")[:80]
     return VirtualView(
         view_id=vid,
         title=title,
         subtitle=sub,
         sections=tuple(sections),
-        items=tuple(items),
+        items=tuple(enriched),
         escape_closes=True,
     )

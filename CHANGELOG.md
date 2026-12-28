@@ -3,6 +3,15 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.8.3] — 2026-12-28 (Fase 6 Lotto 3: Pianeta 4.6.2 + 9 Sotto-Finestre, Mercato, Scambi Mensili, Espansione, Colonizzazione e Reinsediamento)
+
+### Aggiunto e Migliorato
+- **Scheda Pianeta e `9` pannelli laterali (`planet_view.py`)**: aggiunto `focus_key="planet_view:main"` e `focus_key=f"planet_view:{panel_key}"` per isolare la memoria di focus; raggruppate per `/row_\d+` le voci degli `8` pannelli laterali diversi da `decisions_window`; spostate le istruzioni `planet:queue:*` da `value` a `hint`; aggiunti hint su schede, costruzione distretti, decisioni, terraformazione, automazione e navigazione `Alt+Sinistra`/`Alt+Destra`.
+- **Mercato e Scambi Mensili (`market_view.py`)**: abilitato `announce_value=True` sulle risorse `market:res:*` (scorta corrente), esposto `checked=btn.checked` sulla direzione attiva `monthly_trade:buy`/`sell` e aggiunti hint su azioni, spinner e conferma (`Ctrl+Invio`).
+- **Espansione e Colonizzazione (`expansion_planner_view.py`)**: abilitati `announce_value=True` e `clip_kwargs` su `exp:planet:*` e `col:source:*`, preservata la priorità `zoom_to_planet`, spostata la descrizione di `col:action:confirm` in `hint` (`Ctrl+Invio`) e aggiunti hint su filtri/ordinamento/automazione.
+- **Reinsediamento, Settori e Tornio Sinaptico (`resettlement_economy_views.py`)**: abilitato `announce_value=True` sui `DROPDOWN` con valore e aggiunti hint contestuali su pulsanti, checkbox e campi di testo.
+- **Fix chiusura pannello laterale fuori viewport (`interaction_flow.py`, `controller.py`)**: quando un pulsante di chiusura/annullamento (`planet:sidebar:close`, ecc.) cade oltre i bordi del viewport (es. `x=1556` su `1536×864`), sia `Invio` sia `Escape` (`go_back()`) ricadono automaticamente su `Escape` nativo invece di cliccare nel vuoto.
+
 ## [1.8.2] — 2026-12-28 (Fase 6 Lotto 2: Menu, Setup, Creazione Impero, Dialoghi, HUD, Outliner e Atlante)
 
 ### Aggiunto e Migliorato
