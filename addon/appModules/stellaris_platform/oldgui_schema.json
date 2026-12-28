@@ -241,6 +241,7 @@
   "ingame": {
     "main_view_offset": "0xB58",
     "pause_view_offset": "0xB88",
+    "pause_settings_view_offset": "0xA8",
     "leader_pool_view_offset": "0xBB8",
     "planet_view_offset": "0xBC0",
     "fleet_view_offset": "0xBC8",

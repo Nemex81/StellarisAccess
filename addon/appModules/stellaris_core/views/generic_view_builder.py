@@ -427,6 +427,12 @@ def build_structured_items(
                 label = ctx if not clean_inline(c.text) else f"{ctx}, {own_lbl}"
             else:
                 label = own_lbl
+            if (
+                c.kind == WidgetKind.BUTTON
+                and c.name.strip().lower() in ("delete", "delete_button", "remove_button")
+                and not any(tok in label.lower() for tok in (*_DESTR_TOKENS, "rimuovi", "remove"))
+            ):
+                label = f"{tr('Elimina', 'Delete')}: {label}"
             emitted = _emit_control_item(
                 c,
                 item_id=f"{prefix}:row:{g_idx}:{c_idx}:{c.name}",

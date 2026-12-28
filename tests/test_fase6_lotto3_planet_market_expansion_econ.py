@@ -368,6 +368,47 @@ class TestFase6Lotto3Views(unittest.TestCase):
         self.assertEqual(c_clip.hint, "")
         self.assertIn("/side_bar_window/close", c_clip.raw_path)
 
+    def test_planet_designation_action_and_savegame_delete_guard(self) -> None:
+        from stellaris_core.shortcut_flow import enrich_view_shortcuts_and_hints
+
+        i18n.set_language("it")
+        pw = WindowSnapshot(
+            "planet_view", "interface/planet_view.gui", 0x39, "planet_view", True, True, True, 50,
+            (
+                _w("planet_name", WidgetKind.TEXT, "Terra", "planet_view/planet_name"),
+                _w("designation_button", WidgetKind.BUTTON, "", "planet_view/summary_window/summary_side_window/designation_button_container/designation_button", x=1046, y=315, enabled=True),
+                _w("automated_development_button", WidgetKind.BUTTON, "", "planet_view/summary_window/summary_side_window/designation_button_container/automated_development_button", x=1180, y=315, enabled=True),
+            ),
+        )
+        pv = build_planet_view(_snap(pw), pw)
+        des = next(i for i in pv.items if i.item_id == "planet:action:designation")
+        self.assertTrue(des.enabled)
+        self.assertEqual(des.label, "Designazione Colonia")
+        self.assertTrue(bool(des.hint))
+
+        sw = WindowSnapshot(
+            "savegame_view", "interface/savegame_view.gui", 0x62, "savegame_view", True, True, True, 50,
+            (
+                _w("name", WidgetKind.TEXT, "autosave_2205.07.01", "savegame_view/list/row_0/name", x=200, y=200),
+                _w("delete", WidgetKind.BUTTON, "autosave_2205.07.01", "savegame_view/list/row_0/delete", x=500, y=200, enabled=True),
+                _w("name", WidgetKind.TEXT, "autosave_2205.01.01", "savegame_view/list/row_1/name", x=200, y=240),
+                _w("delete", WidgetKind.BUTTON, "", "savegame_view/list/row_1/delete", x=500, y=240, enabled=True),
+                _w("close", WidgetKind.BUTTON, "Chiudi", "savegame_view/close", x=600, y=100),
+            ),
+        )
+        raw_sv = build_resettlement_economy_view(_snap(sw), sw)
+        raw_dels = [i for i in raw_sv.items if i.item_id.endswith(":delete")]
+        self.assertEqual(raw_dels[0].label, "Elimina: autosave_2205.07.01")
+        self.assertEqual(raw_dels[0].hint, "")
+        self.assertIn("elimina", raw_dels[1].label.lower())
+        self.assertEqual(raw_dels[1].hint, "")
+        sv = enrich_view_shortcuts_and_hints(raw_sv)
+        del_items = [i for i in sv.items if i.item_id.endswith(":delete")]
+        self.assertIn("irreversibile", del_items[0].hint.lower())
+        self.assertFalse(del_items[0].shortcut.startswith("Alt "))
+        self.assertIn("irreversibile", del_items[1].hint.lower())
+        self.assertFalse(del_items[1].shortcut.startswith("Alt "))
+
 
 if __name__ == "__main__":
     unittest.main()

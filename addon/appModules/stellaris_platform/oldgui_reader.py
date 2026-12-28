@@ -3149,6 +3149,38 @@ class OldGuiMemoryProvider:
                                 )
                         seen_windows.add(win_ptr)
                         windows.append(ig_snap)
+                # Discover in-game settings_view nested inside pause_view (CPauseMenu -> +0xA8).
+                pv_off_str = ingame_cfg.get("pause_view_offset")
+                if pv_off_str:
+                    pv_ptr = read_u64(self._reader, ingame_ptr + parse_int(pv_off_str))
+                    if pv_ptr is not None and is_valid_user_ptr(pv_ptr):
+                        pset_off = parse_int(ingame_cfg.get("pause_settings_view_offset", "0xA8"))
+                        pset_vptr = read_u64(self._reader, pv_ptr + pset_off)
+                        if pset_vptr is not None and is_valid_user_ptr(pset_vptr):
+                            pset_win = read_u64(self._reader, pset_vptr + vw_off)
+                            if (
+                                pset_win is not None
+                                and is_valid_user_ptr(pset_win)
+                                and pset_win not in seen_windows
+                                and (
+                                    not self._skip_hidden_subtrees
+                                    or (read_u8(self._reader, pset_win + cw_sub_off + go_vis_off) or 0) != 0
+                                )
+                            ):
+                                pset_snap = self._build_window_snapshot(
+                                    win_ptr=pset_win,
+                                    fallback_name="settings_view",
+                                    source="settings_view",
+                                    gui_ptr=gui_ptr,
+                                    module_base=module_base,
+                                    viewport=viewport,
+                                    focused_addr=focused_addr,
+                                    zmap=zmap,
+                                    raw_nodes=raw_nodes,
+                                )
+                                if pset_snap is not None and pset_snap.visible:
+                                    seen_windows.add(pset_win)
+                                    windows.append(pset_snap)
                 ol_snap = self._read_outliner_window(
                     ingame_ptr=ingame_ptr,
                     gui_ptr=gui_ptr,

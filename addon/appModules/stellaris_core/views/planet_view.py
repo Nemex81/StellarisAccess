@@ -1127,6 +1127,7 @@ def build_planet_view(
     for item_id, wname, tok, label, act_hint in (
         ("planet:action:decisions", "decisions_button", "/planet_summary/", tr("Decisioni", "Decisions"), tr("Apre le decisioni planetarie.", "Opens planet decisions.")),
         ("planet:action:terraform", "terraform_button", "/planet_summary/", tr("Terraforma", "Terraform"), tr("Apre il pannello di terraformazione.", "Opens the terraforming panel.")),
+        ("planet:action:designation", "designation_button", "/designation_button_container/", tr("Designazione Colonia", "Colony Designation"), tr("Apre il pannello di designazione colonia.", "Opens the colony designation panel.")),
         ("planet:action:automation", "automated_development_button", "/designation_button_container/", tr("Automazione Colonia", "Colony Automation"), tr("Apre le impostazioni di automazione colonia.", "Opens colony automation settings.")),
         ("planet:action:prev_planet", "previous_planet", "/header_actions/", tr("Pianeta Precedente", "Previous Planet"), tr("Passa al pianeta precedente (Alt Freccia Sinistra).", "Switches to the previous planet (Alt Left Arrow).")),
         ("planet:action:next_planet", "next_planet", "/header_actions/", tr("Pianeta Successivo", "Next Planet"), tr("Passa al pianeta successivo (Alt Freccia Destra).", "Switches to the next planet (Alt Right Arrow).")),
