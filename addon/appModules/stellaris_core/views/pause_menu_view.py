@@ -39,6 +39,22 @@ def build_pause_menu_view(
         if not label or _is_decorative(w.name, w.container_path, label):
             continue
         sort_y = w.rect.client_center.y if (w.rect is not None and w.rect.client_center is not None) else 9999
+        low_l = label.lower()
+        hint = ""
+        if ("salva" in low_l or "save" in low_l) and ("esci" in low_l or "exit" in low_l or "quit" in low_l):
+            hint = tr("Salva la partita corrente e chiude Stellaris.", "Saves the current game and exits Stellaris.")
+        elif "riprendi" in low_l or "resume" in low_l:
+            hint = tr("Torna alla partita (anche Escape).", "Returns to game (also Escape).")
+        elif "salva" in low_l or "save" in low_l:
+            hint = tr("Apre il salvataggio della partita corrente.", "Opens save game dialog.")
+        elif "carica" in low_l or "load" in low_l:
+            hint = tr("Apre l'elenco dei salvataggi.", "Opens load game list.")
+        elif "impostazioni" in low_l or "settings" in low_l:
+            hint = tr("Apre le impostazioni di Stellaris.", "Opens Stellaris settings.")
+        elif "menu" in low_l or "arrenditi" in low_l or "resign" in low_l:
+            hint = tr("Termina la sessione e torna al menu principale.", "Ends session and returns to main menu.")
+        elif "esci" in low_l or "exit" in low_l or "quit" in low_l:
+            hint = tr("Chiude Stellaris tornando al desktop.", "Exits Stellaris to desktop.")
         candidates.append(
             (
                 sort_y,
@@ -53,6 +69,7 @@ def build_pause_menu_view(
                     section=sec_pause,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
+                    hint=hint,
                 ),
             )
         )

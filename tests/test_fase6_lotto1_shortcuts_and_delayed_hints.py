@@ -126,8 +126,8 @@ class TestFase6Lotto1ShortcutsAndHints(unittest.TestCase):
     def tearDown(self) -> None:
         i18n.set_language("it")
 
-    def test_version_is_181(self) -> None:
-        self.assertEqual(ADDON_VERSION, "1.8.1")
+    def test_version_semver(self) -> None:
+        self.assertRegex(ADDON_VERSION, r"^1\.\d+\.\d+$")
 
     def test_subview_focus_memory_key(self) -> None:
         nav = NavigationState()

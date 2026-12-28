@@ -1,6 +1,9 @@
-# StellarisAccess v1.8.1 (Fase 6 Lotto 1: Scorciatoie Dirette Controlli e Suggerimenti Ritardati)
+# StellarisAccess v1.8.2 (Fase 6 Lotto 2: Menu, Setup, Dialoghi, HUD, Outliner e Atlante)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.8.2
+- **Revisione `12` finestre base e spaziali**: stato scheda attiva in `settings_view`, righe salvataggio `BUTTON` raggruppate in `loadgame_view`, `focus_key` separato in `game_setup` ed `empire_creation`, `announce_value=True` su `galaxy_atlas.py`, hint contestuali di dominio su menu, pause, popup, HUD, `start_screen`, `outliner`/`outliner_options`, `gotobox` e `system_bodies`, e fix `_smart_close_map["savegame_view"]`.
 
 ## Novita' v1.8.1
 - **Scorciatoie dirette in-finestra (`shortcut_flow.py`)**: `Alt+1..9`/`Alt+0` sui controlli prioritari, `Ctrl+Tab`/`Ctrl+Shift+Tab`/`Alt+Shift+1..9` sulle schede, `Ctrl+Invio` conferma primaria, `Ctrl+F` ricerca/Navigatore Rapido, `Alt+Sinistra`/`Alt+Destra` entita' omologhe.
@@ -54,7 +57,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.1`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.2`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer

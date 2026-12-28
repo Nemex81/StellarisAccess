@@ -3,6 +3,14 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.8.2] — 2026-12-28 (Fase 6 Lotto 2: Menu, Setup, Creazione Impero, Dialoghi, HUD, Outliner e Atlante)
+
+### Aggiunto e Migliorato
+- **Stato scheda attiva in `settings_view`**: impostato `checked` booleano sulle `5` schede (`Grafica`, `Audio`, `Gioco`, `Messaggi e Avvisi`, `Accessibilità`) con hint dedicati su ricerca, filtri, `Applica` (`Ctrl+Invio`) e `Ripristina`.
+- **Righe salvataggio cliccabili in `loadgame_view`**: raggruppati i testi sciolti per coordinata Y in `VirtualItemKind.BUTTON` (`load_row:{ridx}`, `announce_value=True`) con hint per selezione e `Ctrl+Invio` carica.
+- **Memoria focus separata (`focus_key`)**: distinta in `game_setup` (`game_setup:empires` vs `game_setup:galaxy`) e in `empire_creation` (`empire_creation:categories` vs `empire_creation:editor`).
+- **Dati primari parlati e hint di dominio**: abilitato `announce_value=True` su `atlas:sys:*`, `atlas:hl:*`, `atlas:body:*`, `atlas:bm:open:*` (`galaxy_atlas.py`); spostate le descrizioni di `sysbody:action:*` e `atlas:action:*` in `hint`; aggiunti hint mirati su `frontendgui`, `pause_menu`, `popup_dialog`, `maingui`/`start_screen`, `outliner`/`outliner_options`, `gotobox`; allineato `_smart_close_map["savegame_view"]`.
+
 ## [1.8.1] — 2026-12-28 (Fase 6 Lotto 1: Motore Scorciatoie Dirette Controlli e Suggerimenti Ritardati)
 
 ### Aggiunto

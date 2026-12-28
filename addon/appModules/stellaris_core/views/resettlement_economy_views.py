@@ -68,6 +68,7 @@ def _build_outliner_options_view(vis: list[RawWidgetNode]) -> VirtualView:
                     section=sec_cat,
                     target_point=chk_nd.rect.client_center if chk_nd.rect else None,
                     raw_path=chk_nd.container_path,
+                    hint=tr("Invio o Spazio mostra o nasconde questa categoria nell'Outliner.", "Enter or Space shows or hides this Outliner category."),
                     **clip_kwargs(clip_ref),
                 )
             )
@@ -100,6 +101,7 @@ def _build_outliner_options_view(vis: list[RawWidgetNode]) -> VirtualView:
                     section=sec_cat,
                     target_point=up_nd.rect.client_center if up_nd.rect else None,
                     raw_path=up_nd.container_path,
+                    hint=tr("Sposta la categoria una posizione più in alto.", "Moves this category one position up."),
                     **clip_kwargs(up_nd),
                 )
             )
@@ -116,6 +118,7 @@ def _build_outliner_options_view(vis: list[RawWidgetNode]) -> VirtualView:
                     section=sec_cat,
                     target_point=dn_nd.rect.client_center if dn_nd.rect else None,
                     raw_path=dn_nd.container_path,
+                    hint=tr("Sposta la categoria una posizione più in basso.", "Moves this category one position down."),
                     **clip_kwargs(dn_nd),
                 )
             )

@@ -235,6 +235,7 @@ def _build_option_tab_items(
                 section=sec_options,
                 target_point=edit.rect.client_center if edit.rect is not None else None,
                 raw_path=edit.container_path,
+                hint=tr("Invio per modificare questo campo di testo; Escape termina la modifica.", "Enter edits this text field; Escape exits editing."),
             )
         )
 
@@ -302,6 +303,7 @@ def _build_messages_tab_items(widgets: list[RawWidgetNode]) -> list[VirtualItem]
                 section=sec_options,
                 target_point=edit.rect.client_center if edit.rect is not None else None,
                 raw_path=edit.container_path,
+                hint=tr("Digita per filtrare i tipi di messaggio e avviso (Ctrl F).", "Type to filter message and alert types (Ctrl F)."),
             )
         )
 
@@ -376,7 +378,25 @@ def build_settings_view(
     sec_tabs = tr("Schede", "Tabs")
     sec_actions = tr("Azioni", "Actions")
 
-    # 1. Tabs section (stable container button names, language-independent)
+    # 1. Detect active sub-tab first so TAB items expose checked state.
+    active_sub = ""
+    sub_widgets_found: list[RawWidgetNode] = []
+    for sub in ("settings_video", "settings_audio", "settings_gameplay", "settings_messages", "settings_accessibility"):
+        sub_widgets = [w for w in visible_widgets if f"/{sub}/" in w.container_path.lower()]
+        if sub_widgets:
+            active_sub = sub
+            sub_widgets_found = sub_widgets
+            break
+    _sub_to_tab_btn = {
+        "settings_video": "video_button",
+        "settings_audio": "audio_button",
+        "settings_gameplay": "gameplay_button",
+        "settings_messages": "message_tab_button",
+        "settings_accessibility": "accessibility_button",
+    }
+    active_tab_btn = _sub_to_tab_btn.get(active_sub, "")
+
+    # Tabs section (stable container button names, language-independent)
     tab_nodes: list[tuple[int, VirtualItem]] = []
     tab_fb = {
         "video_button": tr("Grafica", "Graphics"),
@@ -400,11 +420,12 @@ def build_settings_view(
                     value="",
                     kind=VirtualItemKind.TAB,
                     enabled=bool(w.enabled and not w.covered),
-                    checked=None,
+                    checked=(tab_name == active_tab_btn) if active_tab_btn else None,
                     focused=bool(w.focused),
                     section=sec_tabs,
                     target_point=center,
                     raw_path=w.container_path,
+                    hint=tr("Invio apre questa scheda impostazioni.", "Enter opens this settings tab."),
                 ),
             )
         )
@@ -412,18 +433,18 @@ def build_settings_view(
     items.extend(item for _, item in tab_nodes)
 
     # 2. Active tab options
-    active_sub = ""
-    for sub in ("settings_video", "settings_audio", "settings_gameplay", "settings_messages", "settings_accessibility"):
-        sub_widgets = [w for w in visible_widgets if f"/{sub}/" in w.container_path.lower()]
-        if sub_widgets:
-            active_sub = sub
-            if sub == "settings_messages":
-                items.extend(_build_messages_tab_items(sub_widgets))
-            else:
-                items.extend(_build_option_tab_items(sub, sub_widgets))
-            break
+    if active_sub:
+        if active_sub == "settings_messages":
+            items.extend(_build_messages_tab_items(sub_widgets_found))
+        else:
+            items.extend(_build_option_tab_items(active_sub, sub_widgets_found))
 
     # 3. Bottom action buttons
+    _act_hints = {
+        "applybutton": tr("Salva e applica tutte le modifiche (Ctrl Invio).", "Saves and applies all changes (Ctrl Enter)."),
+        "resetbutton": tr("Ripristina i valori predefiniti.", "Restores default values."),
+        "backbutton": tr("Chiude le impostazioni senza applicare (Escape).", "Closes settings without applying (Escape)."),
+    }
     for act_name in _ACTION_ORDER:
         w = by_name.get(act_name)
         if w is None:
@@ -440,6 +461,7 @@ def build_settings_view(
                 section=sec_actions,
                 target_point=w.rect.client_center if w.rect is not None else None,
                 raw_path=w.container_path,
+                hint=_act_hints.get(act_name, ""),
             )
         )
 

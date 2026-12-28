@@ -302,6 +302,7 @@ def build_outliner_view(
                 clipped=c_clip,
                 scroll_container_point=c_sp,
                 scroll_direction=c_dir,
+                hint=tr("Invio espande o comprime questa categoria.", "Enter expands or collapses this category."),
             )
         )
 
@@ -337,6 +338,7 @@ def build_outliner_view(
                         clipped=s_clip,
                         scroll_container_point=s_sp,
                         scroll_direction=s_dir,
+                        hint=tr("Invio espande o comprime questo settore.", "Enter expands or collapses this sector."),
                     )
                 )
                 for rp3 in grandchildren:
@@ -411,6 +413,7 @@ def build_outliner_view(
                     section=sec_actions,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
+                    hint=tr("Configura visibilità e ordine delle categorie dell'Outliner.", "Configures visibility and order of Outliner categories."),
                 )
             )
         elif low == "rearrange" and "/tab_" in w.container_path.lower():
@@ -426,6 +429,7 @@ def build_outliner_view(
                     section=sec_actions,
                     target_point=w.rect.client_center if w.rect is not None else None,
                     raw_path=w.container_path,
+                    hint=tr("Configura visibilità e ordine delle categorie dell'Outliner.", "Configures visibility and order of Outliner categories."),
                 )
             )
 

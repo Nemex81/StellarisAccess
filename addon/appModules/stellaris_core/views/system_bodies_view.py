@@ -235,9 +235,9 @@ def build_system_bodies_view(
     items.extend(offscreen_items)
     items.extend(
         (
-            VirtualItem(item_id="sysbody:action:refresh", label=tr("Aggiorna elenco corpi", "Refresh body list"), value=tr("Rilegge le icone attualmente visibili nella vista sistema.", "Reloads icons currently visible in the system view."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
-            VirtualItem(item_id="sysbody:action:open_atlas", label=tr("Apri sistema nell'Atlante", "Open system in Atlas"), value=tr("Mostra iperlinee, confini e tutti i corpi conosciuti.", "Shows hyperlanes, borders, and all known bodies."), kind=VirtualItemKind.BUTTON, enabled=system_node is not None, checked=None, focused=False, section=sec_actions, target_point=None),
-            VirtualItem(item_id="sysbody:action:close", label=tr("Chiudi", "Close"), value=tr("Torna alla vista precedente.", "Returns to the previous view."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
+            VirtualItem(item_id="sysbody:action:refresh", label=tr("Aggiorna elenco corpi", "Refresh body list"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None, hint=tr("Rilegge le icone attualmente visibili nella vista sistema.", "Reloads icons currently visible in the system view.")),
+            VirtualItem(item_id="sysbody:action:open_atlas", label=tr("Apri sistema nell'Atlante", "Open system in Atlas"), value="", kind=VirtualItemKind.BUTTON, enabled=system_node is not None, checked=None, focused=False, section=sec_actions, target_point=None, hint=tr("Mostra iperlinee, confini e tutti i corpi conosciuti.", "Shows hyperlanes, borders, and all known bodies.")),
+            VirtualItem(item_id="sysbody:action:close", label=tr("Chiudi", "Close"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None, hint=tr("Torna alla vista precedente (Escape).", "Returns to the previous view (Escape).")),
         )
     )
 

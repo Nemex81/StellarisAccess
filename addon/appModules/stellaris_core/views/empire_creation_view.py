@@ -518,6 +518,7 @@ def build_empire_creation_view(
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key="empire_creation:editor" if is_editor else "empire_creation:categories",
     )
 
 

@@ -1216,7 +1216,7 @@ class AccessibilityController:
             "claims_view": ("fw:action:close",),
             "empire_creation": ("ec:action:back",),
             "popup_dialog": ("popup:decline",),
-            "savegame_view": ("generic:action:close",),
+            "savegame_view": ("savegame_view:action:close", "generic:action:close"),
             "ship_designer_view": ("ship_designer_view:action:close",),
             "ship_designer_creatures": ("ship_designer_creatures:action:close",),
             "gotobox": ("gotobox:close",),

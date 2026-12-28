@@ -118,6 +118,7 @@ def build_ingame_hud_view(
                 section=sec_time,
                 target_point=date_node.rect.client_center if (date_node and date_node.rect) else None,
                 raw_path=date_node.container_path if date_node else "maingui/time_window/time",
+                hint=tr("Spazio mette o toglie la pausa; Più e Meno regolano la velocità.", "Space pauses or resumes; Plus and Minus adjust speed."),
             )
         )
     for item_id, label, btn in (
@@ -165,6 +166,7 @@ def build_ingame_hud_view(
                 section=sec_res,
                 target_point=node.rect.client_center if node.rect is not None else None,
                 raw_path=node.container_path,
+                hint=tr("NVDA D o Numpad asterisco legge il dettaglio di entrate e spese.", "NVDA D or Numpad Multiply reads income and upkeep breakdown."),
             )
         )
 
@@ -196,6 +198,7 @@ def build_ingame_hud_view(
                 section=sec_alerts,
                 target_point=w.rect.client_center if w.rect is not None else None,
                 raw_path=w.container_path,
+                hint=tr("Invio apre il contesto; Shift F10 ignora o chiude la notifica; NVDA D legge il dettaglio.", "Enter opens context; Shift F10 dismisses; NVDA D reads details."),
             )
         )
 
@@ -276,6 +279,7 @@ def build_start_screen_view(
                 section=sec_actions,
                 target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
                 raw_path=close_btn.container_path,
+                hint=tr("Chiude la schermata iniziale e avvia la partita (Ctrl Invio o Escape).", "Closes welcome screen and begins game (Ctrl Enter or Escape)."),
             )
         )
 

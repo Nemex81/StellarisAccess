@@ -42,6 +42,7 @@ def build_gotobox_view(
                 section=tr("Ricerca", "Search"),
                 target_point=edit.rect.client_center if edit.rect is not None else None,
                 raw_path=edit.container_path,
+                hint=tr("Digita il nome del sistema; Su e Giù scorrono i risultati; Ctrl Invio centra il primo risultato.", "Type a system name; Up and Down browse results; Ctrl Enter centers the first result."),
             )
         )
 
@@ -105,6 +106,7 @@ def build_gotobox_view(
                 clipped=clipped,
                 scroll_container_point=scroll_pt if clipped else None,
                 scroll_direction=scroll_dir,
+                hint=tr("Invio centra la mappa sul sistema e chiude la ricerca.", "Enter centers map on system and closes search."),
             )
         )
 

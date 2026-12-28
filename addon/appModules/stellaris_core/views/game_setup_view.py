@@ -638,6 +638,7 @@ def _build_galaxy_details_view(
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key="game_setup:galaxy",
     )
 
 
@@ -892,6 +893,7 @@ def build_game_setup_view(
                 clipped=clipped,
                 scroll_container_point=scroll_pt,
                 scroll_direction=scroll_dir,
+                hint=tr("Invio seleziona questo impero; Ctrl Invio prosegue alla configurazione galassia.", "Enter selects this empire; Ctrl Enter advances to galaxy setup."),
             )
         )
 
@@ -931,6 +933,7 @@ def build_game_setup_view(
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key="game_setup:empires",
     )
 
 

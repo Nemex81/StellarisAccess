@@ -441,6 +441,8 @@ def build_galaxy_atlas_view(
                 focused=False,
                 section=sec_known,
                 target_point=None,
+                announce_value=True,
+                hint=tr("Invio apre iperlinee e corpi del sistema; Ctrl Invio lo centra sulla mappa.", "Enter opens hyperlanes and bodies; Ctrl Enter centers on map."),
             )
         )
 
@@ -458,6 +460,8 @@ def build_galaxy_atlas_view(
                     focused=False,
                     section=sec_bm,
                     target_point=None,
+                    announce_value=True,
+                    hint=tr("Invio apre i dettagli di questo sistema salvato.", "Enter opens details for this bookmarked system."),
                 )
             )
     else:
@@ -477,9 +481,9 @@ def build_galaxy_atlas_view(
 
     items.extend(
         (
-            VirtualItem(item_id="atlas:action:refresh", label=tr("Aggiorna Atlante", "Refresh Atlas"), value=tr("Rilegge i sistemi conosciuti e i permessi di transito.", "Reloads known systems and transit permissions."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
-            VirtualItem(item_id="atlas:action:reset_origin", label=tr("Reimposta origine sulla capitale", "Reset origin to capital"), value=tr("Riporta il calcolo dei salti al sistema capitale.", "Sets jump calculation back to the capital system."), kind=VirtualItemKind.BUTTON, enabled=snapshot.capital_system_id is not None and snapshot.capital_system_id in smap, checked=None, focused=False, section=sec_actions, target_point=None),
-            VirtualItem(item_id="atlas:action:close", label=tr("Chiudi Atlante", "Close Atlas"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
+            VirtualItem(item_id="atlas:action:refresh", label=tr("Aggiorna Atlante", "Refresh Atlas"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None, hint=tr("Rilegge i sistemi conosciuti e i permessi di transito.", "Reloads known systems and transit permissions.")),
+            VirtualItem(item_id="atlas:action:reset_origin", label=tr("Reimposta origine sulla capitale", "Reset origin to capital"), value="", kind=VirtualItemKind.BUTTON, enabled=snapshot.capital_system_id is not None and snapshot.capital_system_id in smap, checked=None, focused=False, section=sec_actions, target_point=None, hint=tr("Riporta il calcolo dei salti al sistema capitale.", "Sets jump calculation back to the capital system.")),
+            VirtualItem(item_id="atlas:action:close", label=tr("Chiudi Atlante", "Close Atlas"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None, hint=tr("Torna alla schermata precedente (Escape).", "Returns to the previous screen (Escape).")),
         )
     )
 
@@ -542,7 +546,7 @@ def build_system_detail_view(
                     f"{edge.direction}, lunghezza {edge.length:.0f}, {transit_status_label(target_node.transit_status, target_node.owner_name)}",
                     f"{edge.direction}, length {edge.length:.0f}, {transit_status_label(target_node.transit_status, target_node.owner_name)}",
                 )
-                items.append(VirtualItem(item_id=f"atlas:hl:{edge.target_system_id}", label=target_node.name, value=desc, kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_hl, target_point=None))
+                items.append(VirtualItem(item_id=f"atlas:hl:{edge.target_system_id}", label=target_node.name, value=desc, kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_hl, target_point=None, announce_value=True, hint=tr("Invio segue questa iperlinea verso il sistema collegato.", "Enter follows this hyperlane to the connected system.")))
             else:
                 dir_txt = f"{edge.direction}, " if edge.direction else ""
                 items.append(VirtualItem(item_id=f"atlas:hl:unknown:{idx}", label=tr("Sistema sconosciuto", "Unknown system"), value=f"{dir_txt}{tr('nebbia di guerra', 'fog of war')}", kind=VirtualItemKind.TEXT, enabled=False, checked=None, focused=False, section=sec_hl, target_point=None))
@@ -564,18 +568,18 @@ def build_system_detail_view(
                 b_parts.append(tr("ispezionato", "surveyed"))
             elif not body.is_star:
                 b_parts.append(tr("non ispezionato", "unsurveyed"))
-            items.append(VirtualItem(item_id=f"atlas:body:{node.system_id}:{idx}", label=body.name, value=", ".join(b_parts), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_bodies, target_point=None))
+            items.append(VirtualItem(item_id=f"atlas:body:{node.system_id}:{idx}", label=body.name, value=", ".join(b_parts), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_bodies, target_point=None, announce_value=True, hint=tr("Invio seleziona il corpo in vista sistema o centra il sistema tramite Ricerca Rapida.", "Enter selects the body in system view or centers the system via Quick Search.")))
     else:
         items.append(VirtualItem(item_id="atlas:body:none", label=tr("Nessun corpo celeste rilevato", "No celestial bodies detected"), value="", kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_bodies, target_point=None))
 
     bm_label = tr(f"Rimuovi segnalibro (slot {bm_slot})", f"Remove bookmark (slot {bm_slot})") if bm_slot is not None else tr("Aggiungi segnalibro", "Add bookmark")
     items.extend(
         (
-            VirtualItem(item_id=f"atlas:action:set_origin:{node.system_id}", label=tr("Imposta come origine salti", "Set as jump origin"), value=tr("Calcola distanze e rotte partendo da questo sistema.", "Computes distances and routes starting from this system."), kind=VirtualItemKind.BUTTON, enabled=origin_id != node.system_id, checked=None, focused=False, section=sec_sys_actions, target_point=None),
-            VirtualItem(item_id=f"atlas:action:toggle_bm:{node.system_id}", label=bm_label, value=tr("Salva o rimuove questo sistema nei segnalibri persistenti della partita.", "Saves or removes this system in persistent campaign bookmarks."), kind=VirtualItemKind.BUTTON, enabled=True, checked=bm_slot is not None, focused=False, section=sec_sys_actions, target_point=None),
-            VirtualItem(item_id=f"atlas:action:center:{node.system_id}", label=tr("Centra sulla mappa tramite Ricerca Rapida", "Center on map via Quick Search"), value=tr("Apre la Ricerca Rapida Sistemi cercando il nome del sistema senza scrivere in memoria.", "Opens Quick System Search with the system name without writing memory."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_sys_actions, target_point=None),
-            VirtualItem(item_id="atlas:action:back", label=tr("Torna all'elenco sistemi", "Back to systems list"), value=tr("Ritorna alla panoramica dell'Atlante Galattico.", "Returns to the Galaxy Atlas overview."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_sys_actions, target_point=None),
-            VirtualItem(item_id="atlas:action:close", label=tr("Chiudi Atlante", "Close Atlas"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_sys_actions, target_point=None),
+            VirtualItem(item_id=f"atlas:action:set_origin:{node.system_id}", label=tr("Imposta come origine salti", "Set as jump origin"), value="", kind=VirtualItemKind.BUTTON, enabled=origin_id != node.system_id, checked=None, focused=False, section=sec_sys_actions, target_point=None, hint=tr("Calcola distanze e rotte partendo da questo sistema.", "Computes distances and routes starting from this system.")),
+            VirtualItem(item_id=f"atlas:action:toggle_bm:{node.system_id}", label=bm_label, value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=bm_slot is not None, focused=False, section=sec_sys_actions, target_point=None, hint=tr("Salva o rimuove questo sistema nei segnalibri della partita.", "Saves or removes this system in campaign bookmarks.")),
+            VirtualItem(item_id=f"atlas:action:center:{node.system_id}", label=tr("Centra sulla mappa tramite Ricerca Rapida", "Center on map via Quick Search"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_sys_actions, target_point=None, hint=tr("Apre la Ricerca Rapida con questo sistema (Ctrl Invio).", "Opens Quick Search for this system (Ctrl Enter).")),
+            VirtualItem(item_id="atlas:action:back", label=tr("Torna all'elenco sistemi", "Back to systems list"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_sys_actions, target_point=None, hint=tr("Ritorna alla panoramica dell'Atlante Galattico (Escape).", "Returns to Galaxy Atlas overview (Escape).")),
+            VirtualItem(item_id="atlas:action:close", label=tr("Chiudi Atlante", "Close Atlas"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_sys_actions, target_point=None, hint=tr("Torna alla schermata precedente.", "Returns to the previous screen.")),
         )
     )
 
@@ -617,15 +621,15 @@ def build_bookmarks_view(
         for slot, sid, sname in bm_list:
             node = smap[sid]
             r = routes.get(sid)
-            items.append(VirtualItem(item_id=f"atlas:bm:open:{slot}:{sid}", label=f"Slot {slot}: {sname}", value=f"{_format_route_prose(r)}, {transit_status_label(node.transit_status, node.owner_name)}", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None))
-            items.append(VirtualItem(item_id=f"atlas:bm:remove:{slot}:{sid}", label=tr(f"Rimuovi slot {slot}: {sname}", f"Remove slot {slot}: {sname}"), value=tr("Elimina questo segnalibro dalla partita corrente.", "Deletes this bookmark from the current campaign."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None))
+            items.append(VirtualItem(item_id=f"atlas:bm:open:{slot}:{sid}", label=f"Slot {slot}: {sname}", value=f"{_format_route_prose(r)}, {transit_status_label(node.transit_status, node.owner_name)}", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None, announce_value=True, hint=tr("Invio apre i dettagli di questo sistema salvato.", "Enter opens details for this bookmarked system.")))
+            items.append(VirtualItem(item_id=f"atlas:bm:remove:{slot}:{sid}", label=tr(f"Rimuovi slot {slot}: {sname}", f"Remove slot {slot}: {sname}"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None, hint=tr("Elimina questo segnalibro dalla partita corrente.", "Deletes this bookmark from the current campaign.")))
     else:
         items.append(VirtualItem(item_id="atlas:bm:empty", label=tr("Nessun segnalibro salvato", "No bookmarks saved"), value=tr("Apri l'Atlante con Alt G, seleziona un sistema e salvalo con Aggiungi segnalibro o Control Shift Numpad da 1 a 9.", "Open the Atlas with Alt G, select a system, and save it with Add bookmark or Control Shift Numpad 1 to 9."), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None))
 
     items.extend(
         (
-            VirtualItem(item_id="atlas:action:open_atlas", label=tr("Apri Atlante Galattico", "Open Galaxy Atlas"), value=tr("Mostra tutti i sistemi conosciuti della partita.", "Shows all known systems in the campaign."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
-            VirtualItem(item_id="atlas:action:close", label=tr("Chiudi Segnalibri", "Close Bookmarks"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None),
+            VirtualItem(item_id="atlas:action:open_atlas", label=tr("Apri Atlante Galattico", "Open Galaxy Atlas"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None, hint=tr("Mostra tutti i sistemi conosciuti della partita.", "Shows all known systems in the campaign.")),
+            VirtualItem(item_id="atlas:action:close", label=tr("Chiudi Segnalibri", "Close Bookmarks"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_actions, target_point=None, hint=tr("Torna alla schermata precedente (Escape).", "Returns to the previous screen (Escape).")),
         )
     )
 

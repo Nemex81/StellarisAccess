@@ -110,6 +110,7 @@ def build_popup_dialog_view(
                         section=tr("Azioni", "Actions"),
                         target_point=tp,
                         raw_path=w.container_path,
+                        hint=tr("Annulla l'operazione senza modifiche (anche Escape).", "Cancels without changes (also Escape)."),
                     )
                 )
             elif wname_low in _AGREE_NAMES and wname_low != "agreeall":
@@ -125,6 +126,7 @@ def build_popup_dialog_view(
                         section=tr("Azioni", "Actions"),
                         target_point=tp,
                         raw_path=w.container_path,
+                        hint=tr("Conferma ed esegue l'operazione (Ctrl Invio).", "Confirms and executes (Ctrl Enter)."),
                     )
                 )
             else:
@@ -158,6 +160,7 @@ def build_popup_dialog_view(
                 section=tr("Messaggio", "Message"),
                 target_point=None,
                 raw_path="popup_dialog/description",
+                hint=tr("Ctrl Invio conferma; Escape annulla.", "Ctrl Enter confirms; Escape cancels."),
             )
         )
     items.extend(edit_items)

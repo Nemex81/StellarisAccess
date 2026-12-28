@@ -66,6 +66,18 @@ def build_frontend_view(
         center = widget.rect.client_center if widget.rect is not None else None
         sort_y = center.y if center is not None else 9999
         item_id = _extract_container_id(widget.container_path)
+        low_lbl = label.lower()
+        hint = ""
+        if "continua" in low_lbl or "continue" in low_lbl:
+            hint = tr("Riprende l'ultimo salvataggio giocato.", "Resumes the last played save.")
+        elif "nuova" in low_lbl or "new game" in low_lbl:
+            hint = tr("Apre la selezione impero e configurazione galassia.", "Opens empire selection and galaxy setup.")
+        elif "carica" in low_lbl or "load" in low_lbl:
+            hint = tr("Apre l'elenco dei salvataggi disponibili.", "Opens the list of available saves.")
+        elif "impostazioni" in low_lbl or "settings" in low_lbl:
+            hint = tr("Configura grafica, audio, gioco, messaggi e accessibilità.", "Configures graphics, audio, gameplay, messages, and accessibility.")
+        elif "esci" in low_lbl or "exit" in low_lbl or "quit" in low_lbl:
+            hint = tr("Chiude Stellaris e torna al desktop.", "Closes Stellaris and returns to desktop.")
         candidates.append(
             (
                 sort_y,
@@ -80,6 +92,7 @@ def build_frontend_view(
                     section=sec_main,
                     target_point=center,
                     raw_path=widget.container_path,
+                    hint=hint,
                 ),
             )
         )
