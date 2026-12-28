@@ -288,6 +288,86 @@ class TestFase6Lotto3Views(unittest.TestCase):
         self.assertEqual(ex.escapes, 2)
         self.assertEqual(ex.clicks, [])
 
+    def test_sidebar_close_uses_in_viewport_toggle_fallback(self) -> None:
+        i18n.set_language("it")
+        # Off-viewport close (x=1556 > 1536) + enabled decisions_button inside viewport -> uses toggle point
+        sb_dec = WindowSnapshot(
+            "planet_view", "interface/planet_view.gui", 0x34, "planet_view", True, True, True, 50,
+            (
+                _w("planet_name", WidgetKind.TEXT, "Terra", "planet_view/planet_name"),
+                _w("header", WidgetKind.TEXT, "Decisioni", "planet_view/side_bar_window/decisions_window/header"),
+                _w("close", WidgetKind.BUTTON, "Chiudi", "planet_view/side_bar_window/close", x=1496, y=117),
+                _w("decisions_button", WidgetKind.BUTTON, "Decisioni", "planet_view/summary_window/summary_side_window/planet_summary/decisions_button", x=980, y=262, enabled=True),
+            ),
+        )
+        v_dec = build_planet_view(_snap(sb_dec), sb_dec)
+        c_dec = next(i for i in v_dec.items if i.item_id == "planet:sidebar:close")
+        self.assertTrue(c_dec.enabled)
+        self.assertEqual((c_dec.target_point.x, c_dec.target_point.y), (1040, 276))
+        self.assertIn("decisions_button", c_dec.raw_path)
+
+        # In-viewport close -> preserves native side_bar_window/close point
+        sb_in = WindowSnapshot(
+            "planet_view", "interface/planet_view.gui", 0x35, "planet_view", True, True, True, 50,
+            (
+                _w("planet_name", WidgetKind.TEXT, "Terra", "planet_view/planet_name"),
+                _w("header", WidgetKind.TEXT, "Decisioni", "planet_view/side_bar_window/decisions_window/header"),
+                _w("close", WidgetKind.BUTTON, "Chiudi", "planet_view/side_bar_window/close", x=1340, y=117),
+                _w("decisions_button", WidgetKind.BUTTON, "Decisioni", "planet_view/summary_window/summary_side_window/planet_summary/decisions_button", x=980, y=262, enabled=True),
+            ),
+        )
+        v_in = build_planet_view(_snap(sb_in), sb_in)
+        c_in = next(i for i in v_in.items if i.item_id == "planet:sidebar:close")
+        self.assertEqual((c_in.target_point.x, c_in.target_point.y), (1400, 131))
+        self.assertIn("/side_bar_window/close", c_in.raw_path)
+
+        # Off-viewport close + disabled terraform_button -> does NOT overwrite close point
+        sb_tf = WindowSnapshot(
+            "planet_view", "interface/planet_view.gui", 0x36, "planet_view", True, True, True, 50,
+            (
+                _w("planet_name", WidgetKind.TEXT, "Terra", "planet_view/planet_name"),
+                _w("header", WidgetKind.TEXT, "Terraforma", "planet_view/side_bar_window/terraform_window/header"),
+                _w("close", WidgetKind.BUTTON, "Chiudi", "planet_view/side_bar_window/close", x=1496, y=117),
+                _w("terraform_button", WidgetKind.BUTTON, "Terraforma", "planet_view/summary_window/summary_side_window/planet_summary/terraform_button", x=1115, y=262, enabled=False),
+            ),
+        )
+        v_tf = build_planet_view(_snap(sb_tf), sb_tf)
+        c_tf = next(i for i in v_tf.items if i.item_id == "planet:sidebar:close")
+        self.assertEqual((c_tf.target_point.x, c_tf.target_point.y), (1556, 131))
+        self.assertIn("/side_bar_window/close", c_tf.raw_path)
+
+        # Missing side_bar_window/close + enabled decisions_button -> still emits fallback close
+        sb_missing = WindowSnapshot(
+            "planet_view", "interface/planet_view.gui", 0x37, "planet_view", True, True, True, 50,
+            (
+                _w("planet_name", WidgetKind.TEXT, "Terra", "planet_view/planet_name"),
+                _w("header", WidgetKind.TEXT, "Decisioni", "planet_view/side_bar_window/decisions_window/header"),
+                _w("decisions_button", WidgetKind.BUTTON, "Decisioni", "planet_view/summary_window/summary_side_window/planet_summary/decisions_button", x=980, y=262, enabled=True),
+            ),
+        )
+        v_miss = build_planet_view(_snap(sb_missing), sb_missing)
+        c_miss = next(i for i in v_miss.items if i.item_id == "planet:sidebar:close")
+        self.assertTrue(c_miss.enabled)
+        self.assertFalse(c_miss.clipped)
+        self.assertEqual((c_miss.target_point.x, c_miss.target_point.y), (1040, 276))
+
+        # Clipped decisions_button -> NOT used as fallback; close keeps clipped=True and empty hint
+        from dataclasses import replace as _replace
+        sb_clipped = WindowSnapshot(
+            "planet_view", "interface/planet_view.gui", 0x38, "planet_view", True, True, True, 50,
+            (
+                _w("planet_name", WidgetKind.TEXT, "Terra", "planet_view/planet_name"),
+                _w("header", WidgetKind.TEXT, "Decisioni", "planet_view/side_bar_window/decisions_window/header"),
+                _replace(_w("close", WidgetKind.BUTTON, "Chiudi", "planet_view/side_bar_window/close", x=1496, y=117), clipped=True),
+                _replace(_w("decisions_button", WidgetKind.BUTTON, "Decisioni", "planet_view/summary_window/summary_side_window/planet_summary/decisions_button", x=980, y=262, enabled=True), clipped=True),
+            ),
+        )
+        v_clip = build_planet_view(_snap(sb_clipped), sb_clipped)
+        c_clip = next(i for i in v_clip.items if i.item_id == "planet:sidebar:close")
+        self.assertTrue(c_clip.clipped)
+        self.assertEqual(c_clip.hint, "")
+        self.assertIn("/side_bar_window/close", c_clip.raw_path)
+
 
 if __name__ == "__main__":
     unittest.main()

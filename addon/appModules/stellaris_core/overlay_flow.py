@@ -30,7 +30,13 @@ def close_help_overlay(ctrl: AccessibilityController, *, announce: bool = True) 
     fallback = ctrl._help_return_view
     ctrl._help_return_view = None
     restored: VirtualView | None = None
-    if ctrl._last_snapshot is not None and ctrl._last_snapshot.status == ProviderStatus.READY:
+    if (
+        fallback is not None
+        and fallback.view_id not in ("help:global", "help:context")
+        and (ctrl._empire_menu_mode or ctrl._atlas_mode or ctrl._system_bodies_mode)
+    ):
+        restored = fallback
+    elif ctrl._last_snapshot is not None and ctrl._last_snapshot.status == ProviderStatus.READY:
         restored = build_virtual_view(ctrl._last_snapshot, prefer_outliner=ctrl._outliner_mode)
     if restored is None:
         restored = fallback

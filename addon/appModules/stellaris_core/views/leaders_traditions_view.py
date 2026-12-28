@@ -314,6 +314,7 @@ def _build_traditions_overview_view(snapshot: ProbeSnapshot, win: WindowSnapshot
                     section=tr("Schede", "Tabs"),
                     target_point=btn.rect.client_center if btn.rect else None,
                     raw_path=btn.container_path,
+                    clipped=bool(btn.clipped),
                 )
             )
 

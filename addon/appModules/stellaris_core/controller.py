@@ -207,16 +207,15 @@ class AccessibilityController:
                 view = build_virtual_view(self._last_snapshot, prefer_outliner=self._outliner_mode)
                 if view is not None:
                     self._nav.apply_view(view)
+            elif self._help_mode:
+                prev_mode, saved_return = self._help_mode, self._help_return_view
+                self._help_mode = ""
+                if saved_return is not None and saved_return.view_id not in ("help:global", "help:context"):
+                    self._nav.apply_view(saved_return)
+                self.toggle_global_help() if prev_mode == "global" else self.toggle_context_help()
             elif self._empire_menu_mode:
                 self._empire_menu_mode = False
                 self.toggle_empire_menu()
-            elif self._help_mode:
-                prev_mode = self._help_mode
-                self._help_mode = ""
-                if prev_mode == "global":
-                    self.toggle_global_help()
-                else:
-                    self.toggle_context_help()
 
     @property
     def feed_verbosity(self) -> FeedVerbosity:

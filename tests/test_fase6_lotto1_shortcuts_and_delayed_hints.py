@@ -250,6 +250,68 @@ class TestFase6Lotto1ShortcutsAndHints(unittest.TestCase):
             self.assertIn(token, src)
         self.assertIn("self._speech_sink.close()", src)
 
+    def test_close_help_overlay_restores_active_virtual_overlays(self) -> None:
+        i18n.set_language("it")
+        sink = _FakeTimerSink()
+        ex = _Exec()
+        ctrl = AccessibilityController(provider=_StaticProv(_snap_popup()), executor=ex, speech=SpeechPipeline(sink=sink))
+        ctrl.poll_once()
+
+        # 1. Empire menu overlay: open Context Help -> close -> stays in empire:menu with cursor & shortcut
+        ctrl.toggle_empire_menu()
+        self.assertTrue(ctrl._empire_menu_mode)
+        self.assertEqual(ctrl.navigation.current_view.view_id, "empire:menu")
+        ctrl.navigate_next()
+        saved_idx = ctrl.navigation.current_index
+        saved_id = ctrl.navigation.current_item().item_id
+        ctrl.toggle_context_help()
+        self.assertEqual(ctrl._help_mode, "context")
+        ctrl.toggle_context_help()
+        self.assertEqual(ctrl._help_mode, "")
+        self.assertTrue(ctrl._empire_menu_mode)
+        self.assertEqual(ctrl.navigation.current_view.view_id, "empire:menu")
+        self.assertEqual(ctrl.navigation.current_index, saved_idx)
+        self.assertEqual(ctrl.navigation.current_item().item_id, saved_id)
+        sink.spoken.clear()
+        ctrl.read_where_am_i()
+        self.assertTrue(sink.spoken)
+        self.assertIn("tasto rapido", sink.spoken[-1][0].lower())
+        ctrl.toggle_empire_menu()
+        self.assertFalse(ctrl._empire_menu_mode)
+
+        # 2. Atlas overlay flag: closing help restores fallback view instead of rebuilding snapshot
+        atlas_view = VirtualView("atlas:overview", "Atlante", "", ("Sistemi",), (_vi("atlas:sys:1", "Sol", sec="Sistemi"),))
+        ctrl._atlas_mode = "overview"
+        ctrl._nav.apply_view(atlas_view)
+        ctrl.toggle_context_help()
+        ctrl.toggle_context_help()
+        self.assertEqual(ctrl._atlas_mode, "overview")
+        self.assertEqual(ctrl.navigation.current_view.view_id, "atlas:overview")
+        ctrl._atlas_mode = ""
+
+        # 3. System bodies overlay flag: closing help restores fallback view instead of rebuilding snapshot
+        sb_view = VirtualView("system_bodies", "Corpi Celesti", "", ("Corpi",), (_vi("sysbody:1", "Terra", sec="Corpi"),))
+        ctrl._system_bodies_mode = True
+        ctrl._nav.apply_view(sb_view)
+        ctrl.toggle_context_help()
+        ctrl.toggle_context_help()
+        self.assertTrue(ctrl._system_bodies_mode)
+        self.assertEqual(ctrl.navigation.current_view.view_id, "system_bodies")
+        ctrl._system_bodies_mode = False
+
+        # 4. apply_settings(rebuild_view=True) with help open over empire:menu does not trap user in help view
+        ctrl.toggle_empire_menu()
+        ctrl.toggle_context_help()
+        self.assertEqual(ctrl._help_mode, "context")
+        ctrl.apply_settings(DEFAULT_SETTINGS.with_field("language", "en"), rebuild_view=True)
+        self.assertEqual(ctrl._help_mode, "context")
+        self.assertTrue(ctrl._empire_menu_mode)
+        ctrl.toggle_context_help()
+        self.assertEqual(ctrl._help_mode, "")
+        self.assertEqual(ctrl.navigation.current_view.view_id, "empire:menu")
+        ctrl.toggle_empire_menu()
+        i18n.set_language("it")
+
 
 if __name__ == "__main__":
     unittest.main()

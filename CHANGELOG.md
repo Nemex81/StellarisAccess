@@ -11,6 +11,11 @@ Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27
 - **Editti, Leader, Tradizioni, Diplomazia, Guerra, Scoperte ed Esplorazione (`edicts_policies_view.py`, `leaders_traditions_view.py`, `diplomacy_view.py`, `federation_war_view.py`, `discoveries_view.py`, `exploration_views.py`, `politics_extra_views.py`, `megastructure_system_views.py`)**: preservate sezioni di `edicts_view` e filtro `filters` di `galaxy_view`; aggiunto `focus_key` in `traditions_view`; `info_first=True` sulle viste narrative di esplorazione/proposte/guida; `announce_value=True` e hint sicuri su tutti i controlli (senza mascherare azioni distruttive come `cull`/`disband`/`surrender`).
 - **Manuale Giocatore (`docs/manuale_utente/README.md`)**: aggiornato a `v1.8.5` in formato lineare italiano NVDA-friendly con tutte le scorciatoie e opzioni Fase 5 Lotto 6 e Fase 6.
 
+### Corretto (Micro-patch e Verifica E2E Live `v1.8.5`)
+- **Tradizioni (`leaders_traditions_view.py`)**: propagato `clipped=bool(btn.clipped)` sulle schede `trad:tab:traditions` e `trad:tab:crisis` in `_build_traditions_overview_view` (chiusura ultima nota minore audit Lotto 5).
+- **Ripristino overlay dopo chiusura Aiuto (`overlay_flow.py`, `controller.py`)**: in `close_help_overlay`, ripristinato `fallback` (`_help_return_view`, esclusi `help:global`/`help:context`) quando `_empire_menu_mode`, `_atlas_mode` o `_system_bodies_mode` è attivo; in `apply_settings(..., rebuild_view=True)`, ricostruito `_help_mode` prima di `_empire_menu_mode` preservando la vista di ritorno originale per evitare loop nella vista aiuto.
+- **Chiusura pannello laterale pianeta fuori viewport (`planet_view.py`)**: quando `planet_view/side_bar_window/close` è mancante, disabilitato, clippato o fuori dal viewport (es. `x=1556` su `1536×864`, dove Stellaris `4.6.2` ignora `Escape`), `planet:sidebar:close` ricade sul pulsante toggle abilitato e non clippato dentro il viewport (`decisions_button`, `terraform_button`, `designation_button`, `automated_development_button`), propagando `clipped` e sopprimendo `hint` se disabilitato/clippato.
+
 ## [1.8.4] — 2026-12-28 (Fase 6 Lotto 4: Eventi, Ricerca Scientifica, Flotte, Gestore Flotte, Progettista Navi, Basi Stellari e Combattimento)
 
 ### Aggiunto e Migliorato

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import pathlib
 import sys
 import unittest
@@ -96,8 +97,12 @@ class TestFase6Lotto5Views(unittest.TestCase):
         i18n.set_language("it")
         t_alt = WindowSnapshot("traditions_alt", "interface/traditions_view.gui", 0x20, "traditions_alt", True, True, True, 50, (_w("category_label", WidgetKind.TEXT, "Espansione", "traditions_alt/tradition_category_gridbox/row_0/category_label"), _w("category_adopt_button", WidgetKind.BUTTON, "Adotta", "traditions_alt/tradition_category_gridbox/row_0/category_adopt_button")))
         self.assertEqual(build_traditions_view(_snap(t_alt), t_alt).focus_key, "traditions_view:alt")
-        t_ov = WindowSnapshot("traditions_view", "interface/traditions_view.gui", 0x21, "traditions_view", True, True, True, 50, (_w("category_label", WidgetKind.TEXT, "Espansione", "traditions_view/tradition_category_gridbox/row_0/category_label"),))
-        self.assertEqual(build_traditions_view(_snap(t_ov), t_ov).focus_key, "traditions_view:overview")
+        t_ov = WindowSnapshot("traditions_view", "interface/traditions_view.gui", 0x21, "traditions_view", True, True, True, 50, (_w("category_label", WidgetKind.TEXT, "Espansione", "traditions_view/tradition_category_gridbox/row_0/category_label"), replace(_w("tab_traditions_active", WidgetKind.BUTTON, "Tradizioni", "traditions_view/tab_traditions_active"), clipped=True)))
+        tov_view = build_traditions_view(_snap(t_ov), t_ov)
+        self.assertEqual(tov_view.focus_key, "traditions_view:overview")
+        trad_tab = next(i for i in tov_view.items if i.item_id == "trad:tab:traditions")
+        self.assertTrue(trad_tab.clipped)
+        self.assertEqual(trad_tab.hint, "")
 
         dw = WindowSnapshot(
             "discoveries_view", "interface/discoveries_view.gui", 0x22, "discoveries_view", True, True, True, 50,

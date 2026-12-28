@@ -92,6 +92,21 @@ _SIDEBAR_TITLES_EN: tuple[tuple[str, str], ...] = (
     ("job_summary_window", "Job Summary"),
 )
 
+_SIDEBAR_TOGGLE_FALLBACKS: dict[str, tuple[str, str]] = {
+    "decisions_window": ("decisions_button", "/planet_summary/"),
+    "terraform_window": ("terraform_button", "/planet_summary/"),
+    "designation_selection_window": ("designation_button", "/designation_button_container/"),
+    "automation_settings_window": ("automated_development_button", "/designation_button_container/"),
+}
+
+
+def _is_in_viewport(pt, viewport) -> bool:
+    if pt is None:
+        return False
+    if viewport is None or viewport.viewport_width <= 0 or viewport.viewport_height <= 0:
+        return True
+    return bool(0 <= pt.x < viewport.viewport_width and 0 <= pt.y < viewport.viewport_height)
+
 
 def _resource_names() -> dict[str, str]:
     return _RESOURCE_NAMES_EN if is_english() else _RESOURCE_NAMES_IT
@@ -141,7 +156,7 @@ def _find_btn(vis: list[RawWidgetNode], name_low: str, token: str = "") -> RawWi
     return None
 
 
-def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> VirtualView:
+def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str, *, viewport=None) -> VirtualView:
     sb_nodes = [w for w in vis if "/side_bar_window/" in w.container_path.lower()]
     panel_key = ""
     panel_title = tr("Pannello Laterale Pianeta", "Planet Side Panel")
@@ -432,20 +447,37 @@ def _build_sidebar_subview(vis: list[RawWidgetNode], planet_name: str) -> Virtua
                 )
 
     close_btn = _find_btn(sb_nodes, "close", "/side_bar_window/")
-    if close_btn is not None:
+    close_pt = close_btn.rect.client_center if (close_btn is not None and close_btn.rect is not None) else None
+    close_enabled = bool(close_btn.enabled) if close_btn is not None else False
+    close_focused = bool(close_btn.focused) if close_btn is not None else False
+    close_path = close_btn.container_path if close_btn is not None else ""
+    close_clipped = bool(close_btn.clipped) if close_btn is not None else False
+    if close_btn is None or close_pt is None or not close_enabled or close_clipped or not _is_in_viewport(close_pt, viewport):
+        fb = _SIDEBAR_TOGGLE_FALLBACKS.get(panel_key)
+        if fb is not None:
+            fb_btn = _find_btn(vis, fb[0], fb[1])
+            fb_pt = fb_btn.rect.client_center if (fb_btn is not None and fb_btn.rect is not None) else None
+            if fb_btn is not None and fb_btn.enabled and not fb_btn.clipped and _is_in_viewport(fb_pt, viewport):
+                close_pt = fb_pt
+                close_enabled = True
+                close_focused = close_focused or bool(fb_btn.focused)
+                close_path = fb_btn.container_path
+                close_clipped = False
+    if close_btn is not None or close_pt is not None:
         items.append(
             VirtualItem(
                 item_id="planet:sidebar:close",
                 label=tr("Chiudi pannello laterale", "Close side panel"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
-                enabled=bool(close_btn.enabled),
+                enabled=close_enabled,
                 checked=None,
-                focused=bool(close_btn.focused),
+                focused=close_focused,
                 section=tr("Azioni", "Actions"),
-                target_point=close_btn.rect.client_center if close_btn.rect is not None else None,
-                raw_path=close_btn.container_path,
-                hint=tr("Chiude questo pannello e torna alla scheda pianeta (Escape).", "Closes this panel and returns to the planet view (Escape)."),
+                target_point=close_pt,
+                raw_path=close_path,
+                clipped=close_clipped,
+                hint=tr("Chiude questo pannello e torna alla scheda pianeta (Escape).", "Closes this panel and returns to the planet view (Escape).") if (close_enabled and not close_clipped) else "",
             )
         )
 
@@ -531,7 +563,7 @@ def build_planet_view(
     display_name = planet_name or tr("Pianeta", "Planet")
 
     if any("/side_bar_window/" in w.container_path.lower() for w in vis):
-        return _build_sidebar_subview(vis, planet_name)
+        return _build_sidebar_subview(vis, planet_name, viewport=snapshot.viewport)
 
     items: list[VirtualItem] = []
 
