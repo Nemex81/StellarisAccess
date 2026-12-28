@@ -50,6 +50,7 @@ from .loadgame_view import build_loadgame_view
 from .market_view import build_market_view, build_monthly_trade_view
 from .megastructure_system_views import build_megastructure_system_view
 from .models import VirtualItem, VirtualItemKind, VirtualView
+from ..shortcut_flow import enrich_view_shortcuts_and_hints
 from .outliner_view import build_outliner_view
 from .pause_menu_view import build_pause_menu_view
 from .politics_extra_views import build_politics_extra_view
@@ -193,7 +194,18 @@ def build_virtual_view(
     *,
     prefer_outliner: bool = False,
 ) -> VirtualView | None:
-    """Return the virtualized view matching the active window, or None if unavailable."""
+    """Return the enriched virtualized view matching the active window, or None if unavailable."""
+    view = _build_raw_virtual_view(snapshot, prefer_outliner=prefer_outliner)
+    if view is None:
+        return None
+    return enrich_view_shortcuts_and_hints(view)
+
+
+def _build_raw_virtual_view(
+    snapshot: ProbeSnapshot,
+    *,
+    prefer_outliner: bool = False,
+) -> VirtualView | None:
     if snapshot.status != ProviderStatus.READY:
         return None
     active = snapshot.active_window()

@@ -184,6 +184,45 @@ def build_context_help_view(active_view: VirtualView | None) -> VirtualView:
                 )
             )
 
+    if active_view is not None:
+        sec_direct = tr("Scorciatoie Dirette Controlli", "Direct Control Shortcuts")
+        direct_entries: list[tuple[str, str]] = []
+        if any(i.kind == VirtualItemKind.TAB for i in active_view.items):
+            direct_entries.append((
+                tr("Ctrl Tab e Ctrl Shift Tab / Alt Shift 1..9", "Ctrl Tab and Ctrl Shift Tab / Alt Shift 1..9"),
+                tr("Passa direttamente tra le schede della finestra attiva.", "Switches directly between tabs in the active window."),
+            ))
+        if not any("ctrl f" in (getattr(i, "shortcut", "") or "").lower() for i in active_view.items):
+            direct_entries.append((
+                "Ctrl F",
+                tr("Porta il fuoco al campo di ricerca o apre il Navigatore Rapido.", "Focuses the search field or opens Quick Navigator."),
+            ))
+        for it in active_view.items:
+            sc = (getattr(it, "shortcut", "") or "").strip()
+            if not sc:
+                continue
+            desc = (it.label or "").strip()
+            ht = (getattr(it, "hint", "") or "").strip()
+            if ht:
+                desc = f"{desc} — {ht}" if desc else ht
+            direct_entries.append((sc, desc))
+            if len(direct_entries) >= 20:
+                break
+        for idx, (keys, desc) in enumerate(direct_entries):
+            items.append(
+                VirtualItem(
+                    item_id=f"help:ctx:direct:{idx}",
+                    label=keys,
+                    value=desc,
+                    kind=VirtualItemKind.TEXT,
+                    enabled=True,
+                    checked=None,
+                    focused=False,
+                    section=sec_direct,
+                    target_point=None,
+                )
+            )
+
     items.append(
         VirtualItem(
             item_id="help:ctx:close",

@@ -67,6 +67,7 @@ CONFIG_SPEC: dict[str, str] = {
     "earcon_volume": f"integer(min={EARCON_VOLUME_MIN}, max={EARCON_VOLUME_MAX}, default=25)",
     "auto_park_enabled": "boolean(default=True)",
     "auto_read_window_content": "boolean(default=True)",
+    "announce_control_hints": "boolean(default=True)",
     "tooltip_wait_ms": f"integer(min={TOOLTIP_WAIT_MIN_MS}, max={TOOLTIP_WAIT_MAX_MS}, default=550)",
     "poll_interval_ms": "integer(min=150, max=300, default=200)",
     "log_level": 'string(default="light")',
@@ -312,6 +313,8 @@ def apply_runtime_settings(
     controller = getattr(app, "_controller", None)
     if controller is not None and hasattr(controller, "apply_settings"):
         controller.apply_settings(settings, rebuild_view=bool(rebuild_view and prev_lang != effective_lang))
+        if not settings.announce_control_hints and hasattr(controller, "cancel_pending_hint"):
+            controller.cancel_pending_hint()
 
     update_poll = getattr(app, "_apply_poll_interval", None)
     if callable(update_poll):
@@ -350,6 +353,9 @@ def open_settings_dialog_for_app(app) -> None:
     """Schedule the modal internal Settings dialog on the wx main thread."""
     if getattr(app, "_terminated", False):
         return
+    controller = getattr(app, "_controller", None)
+    if controller is not None and hasattr(controller, "cancel_pending_hint"):
+        controller.cancel_pending_hint()
     parent = getattr(_nvda_gui, "mainFrame", None) if _nvda_gui is not None else None
     if parent is None or _wx is None or not hasattr(_wx, "CallAfter"):
         speech_pipe = getattr(app, "_speech", None)

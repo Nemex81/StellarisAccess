@@ -158,3 +158,18 @@ msgstr "Apre finestra impostazioni StellarisAccess"
 
 msgid "Enable or suspend StellarisAccess"
 msgstr "Attiva o sospende StellarisAccess"
+
+msgid "Activate direct control shortcut 1 to 10 in active window"
+msgstr "Attiva la scorciatoia diretta da 1 a 10 nella finestra attiva"
+
+msgid "Switch tab in active window"
+msgstr "Cambia scheda nella finestra attiva"
+
+msgid "Primary confirm action in active window"
+msgstr "Azione di conferma primaria nella finestra attiva"
+
+msgid "Focus search field or open Quick Navigator"
+msgstr "Sposta il fuoco al campo di ricerca o apre il Navigatore Rapido"
+
+msgid "Previous or next sibling entity in active window"
+msgstr "Elemento omologo precedente o successivo nella finestra attiva"

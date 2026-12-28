@@ -88,7 +88,9 @@ def toggle_outliner_mode(ctrl: AccessibilityController) -> None:
             ctrl._speech.say(tr("Ritorno all'HUD di partita.", "Returning to game HUD."), priority=SpeechPriority.USER_ACTION, interrupt=True)
         return
 
-    ol_view = build_outliner_view(snap)
+    from .shortcut_flow import enrich_view_shortcuts_and_hints
+
+    ol_view = enrich_view_shortcuts_and_hints(build_outliner_view(snap))
     has_categories = any(i.item_id.startswith("outliner:cat:") for i in ol_view.items)
     if has_categories:
         ctrl._outliner_mode = True

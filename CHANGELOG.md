@@ -3,6 +3,15 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.8.1] — 2026-12-28 (Fase 6 Lotto 1: Motore Scorciatoie Dirette Controlli e Suggerimenti Ritardati)
+
+### Aggiunto
+- **Motore universale scorciatoie dirette (`shortcut_flow.py`, AST-pure)**: arricchimento automatico e idempotente di `VirtualItem.shortcut` e `VirtualItem.hint` su tutte le viste (`builder.py`, `empire:menu`, `system_bodies`, `outliner`, `atlas:*`).
+- **Nuovi comandi rapidi in-finestra (`stellaris.py`, `<= 250` righe, `nvda.po`/`.mo`)**: `Alt+1..9`/`Alt+0` (controlli prioritari `1..10`, escludendo azioni distruttive), `Ctrl+Tab`/`Ctrl+Shift+Tab` e `Alt+Shift+1..9` (cambio diretto schede), `Ctrl+Invio` (conferma primaria), `Ctrl+F` (campo ricerca o Navigatore Rapido), `Alt+Sinistra`/`Alt+Destra` (entità omologa precedente/successiva).
+- **Suggerimenti e combinazioni tasti ritardati (`nvda_speech.py`, `speech_pipeline.py`, `settings_model.py`)**: singolo `wx.Timer` one-shot riutilizzabile in `NvdaSpeechSink` con accodamento Braille protetto (`coalesce_braille=True`), cancellazione immediata su movimento cursore/azioni/silenzio/cambio finestra/console/chiusura/perdita focus, interruttore `announce_control_hints: bool = True` in Impostazioni (`Alt+Shift+S`) e pausa condivisa con `tooltip_wait_ms`.
+- **Memoria focus per sotto-finestre (`models.py`, `navigation.py`, `window_readout.py`)**: aggiunto `VirtualView.focus_key` / `memory_key` e `last_change_kind = "subview"`.
+- **Help Contestuale Dinamico (`help_catalog.py`)**: nuova sezione `Scorciatoie Dirette Controlli` con tutte le combinazioni attive della vista corrente e relative descrizioni.
+
 ## [1.8.0] — 2026-12-28 (Fase 5 Lotto 6: Lettura Contestuale a 3 Livelli, Ctrl+R e Opzione Impostazioni)
 
 ### Aggiunto

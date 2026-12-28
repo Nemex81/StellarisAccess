@@ -251,13 +251,17 @@ def build_system_bodies_view(
         if has_sys_name
         else tr("Corpi Celesti del Sistema Attivo", "Celestial Bodies in Active System")
     )
-    return VirtualView(
-        view_id="system_bodies",
-        title=title,
-        subtitle=", ".join(summary_parts),
-        sections=tuple(sections),
-        items=tuple(items),
-        escape_closes=True,
+    from ..shortcut_flow import enrich_view_shortcuts_and_hints
+
+    return enrich_view_shortcuts_and_hints(
+        VirtualView(
+            view_id="system_bodies",
+            title=title,
+            subtitle=", ".join(summary_parts),
+            sections=tuple(sections),
+            items=tuple(items),
+            escape_closes=True,
+        )
     )
 
 

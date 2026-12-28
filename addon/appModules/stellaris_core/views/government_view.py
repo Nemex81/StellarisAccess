@@ -111,13 +111,17 @@ def build_empire_launcher_view() -> VirtualView:
     sec = tr("Impero e Diplomazia", "Empire and Diplomacy")
     items = [VirtualItem(item_id=f"empire:open:{key}", label=label, value=desc, kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec, target_point=None) for key, label, desc, _path, _fy in entries]
     items.append(VirtualItem(item_id="empire:close", label=tr("Chiudi Menu Impero", "Close Empire Menu"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec, target_point=None))
-    return VirtualView(
-        view_id="empire:menu",
-        title=tr("Menu Impero e Diplomazia", "Empire and Diplomacy Menu"),
-        subtitle=tr(f"{len(entries)} pannelli disponibili, Invio apre, Escape chiude", f"{len(entries)} panels available, Enter opens, Escape closes"),
-        sections=(sec,),
-        items=tuple(items),
-        escape_closes=True,
+    from ..shortcut_flow import enrich_view_shortcuts_and_hints
+
+    return enrich_view_shortcuts_and_hints(
+        VirtualView(
+            view_id="empire:menu",
+            title=tr("Menu Impero e Diplomazia", "Empire and Diplomacy Menu"),
+            subtitle=tr(f"{len(entries)} pannelli disponibili, Invio apre, Escape chiude", f"{len(entries)} panels available, Enter opens, Escape closes"),
+            sections=(sec,),
+            items=tuple(items),
+            escape_closes=True,
+        )
     )
 
 

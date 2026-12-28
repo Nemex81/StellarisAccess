@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from typing import Callable
 
 try:
     import speech as _nvda_speech
@@ -18,6 +19,16 @@ try:
     import config as _nvda_config
 except Exception:
     _nvda_config = None
+
+try:
+    import gui as _nvda_gui
+except Exception:
+    _nvda_gui = None
+
+try:
+    import wx as _nvda_wx
+except Exception:
+    _nvda_wx = None
 
 try:
     import ui as _nvda_ui
@@ -59,6 +70,11 @@ class NvdaSpeechSink:
         self._earcons_enabled: bool = True
         self._earcon_volume: int = 25
         self._braille_enabled: bool = True
+        self._hint_timer = None
+        self._hint_timer_window = None
+        self._pending_hint_cb: Callable[[], None] | None = None
+        self._hint_gen: int = 0
+        self._closed: bool = False
 
     def configure(
         self,
@@ -75,7 +91,7 @@ class NvdaSpeechSink:
         if braille_enabled is not None:
             self._braille_enabled = bool(braille_enabled)
 
-    def _emit_braille(self, msg: str, interrupt: bool) -> None:
+    def _emit_braille(self, msg: str, interrupt: bool, *, coalesce_braille: bool = False) -> None:
         if not self._braille_enabled:
             return
         if _nvda_braille is None:
@@ -86,7 +102,12 @@ class NvdaSpeechSink:
         if _is_braille_speech_mode():
             return
         now = time.monotonic()
-        if (
+        if coalesce_braille and self._last_braille_text:
+            if msg == self._last_braille_text or self._last_braille_text.endswith(msg):
+                out_txt = self._last_braille_text
+            else:
+                out_txt = f"{self._last_braille_text}, {msg}"
+        elif (
             interrupt
             or not self._last_braille_text
             or (now - self._last_braille_ts) > self.BRAILLE_COALESCE_SEC
@@ -103,11 +124,11 @@ class NvdaSpeechSink:
         except Exception:
             pass
 
-    def speak(self, text: str, interrupt: bool = True) -> None:
+    def speak(self, text: str, interrupt: bool = True, *, coalesce_braille: bool = False) -> None:
         msg = (text or "").strip()
         if not msg:
             return
-        self._emit_braille(msg, interrupt=interrupt)
+        self._emit_braille(msg, interrupt=interrupt, coalesce_braille=coalesce_braille)
         if _nvda_speech is not None:
             try:
                 if interrupt:
@@ -121,6 +142,100 @@ class NvdaSpeechSink:
                 _nvda_ui.message(msg)
             except Exception:
                 pass
+
+    def _ensure_hint_timer(self) -> bool:
+        if self._closed or _nvda_wx is None or _nvda_gui is None:
+            return False
+        if self._hint_timer is not None:
+            return True
+        parent = getattr(_nvda_gui, "mainFrame", None)
+        if parent is None:
+            return False
+        try:
+            timer = _nvda_wx.Timer(parent)
+            parent.Bind(_nvda_wx.EVT_TIMER, self._on_hint_timer, timer)
+            self._hint_timer_window = parent
+            self._hint_timer = timer
+            return True
+        except Exception:
+            return False
+
+    def _on_hint_timer(self, _evt) -> None:
+        if self._closed:
+            return
+        cb = self._pending_hint_cb
+        self._pending_hint_cb = None
+        if callable(cb):
+            try:
+                cb()
+            except Exception:
+                pass
+
+    def schedule_delayed(self, delay_ms: int, callback: Callable[[], None]) -> None:
+        """Schedule a single reusable one-shot wx.Timer callback on the NVDA main thread."""
+        if self._closed or not callable(callback):
+            return
+        if _nvda_wx is None or not hasattr(_nvda_wx, "IsMainThread"):
+            return
+        delay = max(50, int(delay_ms))
+        self._hint_gen += 1
+        gen = self._hint_gen
+
+        def _arm() -> None:
+            if self._closed or gen != self._hint_gen:
+                return
+            self._pending_hint_cb = callback
+            if self._ensure_hint_timer() and self._hint_timer is not None:
+                try:
+                    self._hint_timer.Start(delay, _nvda_wx.TIMER_ONE_SHOT)
+                except Exception:
+                    self._pending_hint_cb = None
+
+        if _nvda_wx.IsMainThread():
+            _arm()
+        else:
+            _nvda_wx.CallAfter(_arm)
+
+    def cancel_delayed(self) -> None:
+        """Cancel any pending delayed hint timer immediately."""
+        self._hint_gen += 1
+        self._pending_hint_cb = None
+        timer = self._hint_timer
+        if timer is None:
+            return
+
+        def _stop() -> None:
+            try:
+                if timer.IsRunning():
+                    timer.Stop()
+            except Exception:
+                pass
+
+        if _nvda_wx is not None and hasattr(_nvda_wx, "IsMainThread") and not _nvda_wx.IsMainThread():
+            _nvda_wx.CallAfter(_stop)
+        else:
+            _stop()
+
+    def close(self) -> None:
+        """Stop and unbind the reusable hint timer cleanly before AppModule termination."""
+        self._closed = True
+        self._hint_gen += 1
+        self._pending_hint_cb = None
+        win = self._hint_timer_window
+        timer = self._hint_timer
+        self._hint_timer_window = None
+        self._hint_timer = None
+        if timer is not None:
+            try:
+                if timer.IsRunning():
+                    timer.Stop()
+            except Exception:
+                pass
+            if win is not None and _nvda_wx is not None:
+                try:
+                    win.Unbind(_nvda_wx.EVT_TIMER, source=timer)
+                except Exception:
+                    pass
 
     def cancel(self) -> None:
         if _nvda_speech is not None:

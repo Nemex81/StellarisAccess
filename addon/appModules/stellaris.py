@@ -10,22 +10,12 @@ except Exception: _kb_handler = None
 try: import addonHandler as _addon_handler; _addon_handler.initTranslation()
 except Exception: pass
 if "_" not in globals(): _ = lambda s: s
-from .stellaris_core.controller import AccessibilityController
-from .stellaris_core.speech_pipeline import SpeechPipeline
-from .stellaris_core.version import ADDON_VERSION
-from .stellaris_platform.action_executor import Win32ActionExecutor
-from .stellaris_platform.bookmark_store import JsonBookmarkStore
-from .stellaris_platform.galaxy_reader import GalaxyMemoryProvider
-from .stellaris_platform.localisation_loader import StellarisLocalisationResolver
+from .stellaris_core.controller import AccessibilityController; from .stellaris_core.speech_pipeline import SpeechPipeline; from .stellaris_core.version import ADDON_VERSION
+from .stellaris_platform.action_executor import Win32ActionExecutor; from .stellaris_platform.bookmark_store import JsonBookmarkStore; from .stellaris_platform.galaxy_reader import GalaxyMemoryProvider; from .stellaris_platform.localisation_loader import StellarisLocalisationResolver
 from .stellaris_platform.nvda_settings import bootstrap_settings_for_app, finalize_settings_for_app, open_settings_dialog_for_app, shutdown_settings_for_app
-from .stellaris_platform.nvda_speech import NvdaSpeechSink
-from .stellaris_platform.oldgui_reader import OldGuiMemoryProvider
-from .stellaris_platform.quick_navigator_dialog import show_quick_navigator
-from .stellaris_platform.runtime_logger import RuntimeFileLogger, resolve_diagnostics_dir
-from .stellaris_platform.win32_memory_backend import Win32MemoryBackend
-
-POLL_INTERVAL_MS = 200
-DIAG_DIR = resolve_diagnostics_dir()
+from .stellaris_platform.nvda_speech import NvdaSpeechSink; from .stellaris_platform.oldgui_reader import OldGuiMemoryProvider; from .stellaris_platform.quick_navigator_dialog import show_quick_navigator
+from .stellaris_platform.runtime_logger import RuntimeFileLogger, resolve_diagnostics_dir; from .stellaris_platform.win32_memory_backend import Win32MemoryBackend
+POLL_INTERVAL_MS, DIAG_DIR = 200, resolve_diagnostics_dir()
 def _purge_submodules(*, force: bool = False) -> int:
     if not force and "unittest" in sys.modules: return 0
     keys = [k for k in list(sys.modules) if any(p in ("stellaris_core", "stellaris_platform") for p in k.split("."))]
@@ -109,10 +99,10 @@ class AppModule(appModuleHandler.AppModule):
     def event_gainFocus(self, obj, nextHandler) -> None:
         if not self._has_app_focus: self._has_app_focus, self._fg_hwnd = True, int(getattr(obj, "windowHandle", 0) or self._fg_hwnd or 0); self._start_timer(reset=True)
         nextHandler()
-    def event_appLoseFocus(self) -> None: self._has_app_focus = False; self._stop_timer()
+    def event_appLoseFocus(self) -> None: self._has_app_focus = False; self._controller.cancel_pending_hint(); self._stop_timer()
     def event_mouseMove(self, obj, nextHandler, x: int = 0, y: int = 0) -> None: return
     def terminate(self) -> None:
-        self._terminated = True; self._stop_timer(); shutdown_settings_for_app(self)
+        self._terminated = True; self._stop_timer(); self._controller.cancel_pending_hint(); self._speech_sink.close(); shutdown_settings_for_app(self)
         if self._timer_window is not None and self._timer is not None:
             try: self._timer_window.Unbind(wx.EVT_TIMER, source=self._timer)
             except Exception: pass
@@ -223,8 +213,23 @@ class AppModule(appModuleHandler.AppModule):
     @script(gestures=["kb:alt+shift+n", "kb:NVDA+shift+n"], description=_("Open searchable Quick Navigator"))
     def script_quickNavigator(self, g) -> None: self._handle_or_pass(g, lambda: self._open_quick_nav(), respect_edit=False, nav_ready=True)
     def _open_quick_nav(self) -> None:
-        v, parent = self._controller.navigation.current_view, getattr(gui, "mainFrame", None)
+        self._controller.cancel_pending_hint(); v, parent = self._controller.navigation.current_view, getattr(gui, "mainFrame", None)
         if v is not None and parent is not None: wx.CallAfter(show_quick_navigator, parent, v, self._controller.jump_to_item_index)
+    @script(gestures=[f"kb:alt+{i}" for i in range(10)], description=_("Activate direct control shortcut 1 to 10 in active window"))
+    def script_directSlot(self, g) -> None:
+        k = str(getattr(g, "mainKeyName", "")); (self._handle_or_pass(g, lambda: self._controller.activate_direct_slot(int(k[-1])), nav_ready=True) if k and k[-1].isdigit() else None)
+    @script(gestures=["kb:control+tab", "kb:control+shift+tab"] + [f"kb:alt+shift+{i}" for i in range(1, 10)], description=_("Switch tab in active window"))
+    def script_switchTab(self, g) -> None:
+        k = str(getattr(g, "mainKeyName", "")).lower(); mods = {m.lower() for m in getattr(g, "modifierNames", ())}
+        self._handle_or_pass(g, lambda: self._controller.switch_window_tab(tab_number=int(k)) if k.isdigit() else self._controller.switch_window_tab(delta=-1 if "shift" in mods else 1), nav_ready=True)
+    @script(gestures=["kb:control+enter", "kb:control+numpadEnter"], description=_("Primary confirm action in active window"))
+    def script_primaryConfirm(self, g) -> None:
+        if self._controller._last_console_open: g.send(); return
+        self._handle_or_pass(g, self._controller.activate_primary_confirm, respect_edit=False, nav_ready=True)
+    @script(gesture="kb:control+f", description=_("Focus search field or open Quick Navigator"))
+    def script_inWindowSearch(self, g) -> None: self._handle_or_pass(g, lambda: self._controller.trigger_in_window_search(self._open_quick_nav), nav_ready=True)
+    @script(gestures=["kb:alt+leftArrow", "kb:alt+rightArrow"], description=_("Previous or next sibling entity in active window"))
+    def script_cycleSibling(self, g) -> None: self._handle_or_pass(g, lambda: self._controller.cycle_sibling_entity(-1 if "left" in str(getattr(g, "mainKeyName", "")).lower() else 1), nav_ready=True)
     @script(gesture="kb:alt+shift+f", description=_("Cycle automatic announcement verbosity profile"))
     def script_cycleVerbosity(self, g) -> None: self._handle_or_pass(g, self._controller.cycle_feed_verbosity, respect_edit=False)
     @script(gestures=["kb:control+alt+pageUp", "kb:control+alt+pageDown", "kb:control+alt+home", "kb:control+alt+end"], description=_("Browse announcement history"))

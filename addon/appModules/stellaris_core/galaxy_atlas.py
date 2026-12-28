@@ -488,13 +488,17 @@ def build_galaxy_atlas_view(
         if item.section not in sections:
             sections.append(item.section)
 
-    return VirtualView(
-        view_id="atlas:overview",
-        title=tr("Atlante Galattico", "Galaxy Atlas"),
-        subtitle=tr(f"{len(snapshot.systems)} sistemi conosciuti, origine {origin_name}", f"{len(snapshot.systems)} known systems, origin {origin_name}"),
-        sections=tuple(sections),
-        items=tuple(items),
-        escape_closes=True,
+    from .shortcut_flow import enrich_view_shortcuts_and_hints
+
+    return enrich_view_shortcuts_and_hints(
+        VirtualView(
+            view_id="atlas:overview",
+            title=tr("Atlante Galattico", "Galaxy Atlas"),
+            subtitle=tr(f"{len(snapshot.systems)} sistemi conosciuti, origine {origin_name}", f"{len(snapshot.systems)} known systems, origin {origin_name}"),
+            sections=tuple(sections),
+            items=tuple(items),
+            escape_closes=True,
+        )
     )
 
 
@@ -580,13 +584,17 @@ def build_system_detail_view(
         if item.section not in sections:
             sections.append(item.section)
 
-    return VirtualView(
-        view_id=f"atlas:system:{node.system_id}",
-        title=tr(f"Sistema {node.name}", f"System {node.name}"),
-        subtitle=f"{_format_route_prose(route)}, {transit_status_label(node.transit_status, node.owner_name)}",
-        sections=tuple(sections),
-        items=tuple(items),
-        escape_closes=True,
+    from .shortcut_flow import enrich_view_shortcuts_and_hints
+
+    return enrich_view_shortcuts_and_hints(
+        VirtualView(
+            view_id=f"atlas:system:{node.system_id}",
+            title=tr(f"Sistema {node.name}", f"System {node.name}"),
+            subtitle=f"{_format_route_prose(route)}, {transit_status_label(node.transit_status, node.owner_name)}",
+            sections=tuple(sections),
+            items=tuple(items),
+            escape_closes=True,
+        )
     )
 
 
@@ -626,13 +634,17 @@ def build_bookmarks_view(
         if item.section not in sections:
             sections.append(item.section)
 
-    return VirtualView(
-        view_id="atlas:bookmarks",
-        title=tr("Segnalibri Galattici", "Galactic Bookmarks"),
-        subtitle=tr(f"{len(bm_list)} segnalibri salvati in questa partita", f"{len(bm_list)} bookmarks saved in this campaign"),
-        sections=tuple(sections),
-        items=tuple(items),
-        escape_closes=True,
+    from .shortcut_flow import enrich_view_shortcuts_and_hints
+
+    return enrich_view_shortcuts_and_hints(
+        VirtualView(
+            view_id="atlas:bookmarks",
+            title=tr("Segnalibri Galattici", "Galactic Bookmarks"),
+            subtitle=tr(f"{len(bm_list)} segnalibri salvati in questa partita", f"{len(bm_list)} bookmarks saved in this campaign"),
+            sections=tuple(sections),
+            items=tuple(items),
+            escape_closes=True,
+        )
     )
 
 

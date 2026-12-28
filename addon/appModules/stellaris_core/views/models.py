@@ -46,6 +46,8 @@ class VirtualItem:
     scroll_container_point: ScreenPoint | None = None
     scroll_direction: int = 0
     announce_value: bool = False
+    shortcut: str = ""
+    hint: str = ""
 
     def describe(self, index: int, total: int, *, include_position: bool = True) -> str:
         """Format a concise, linear bilingual (IT/EN) NVDA announcement."""
@@ -114,6 +116,12 @@ class VirtualView:
     sections: tuple[str, ...]
     items: tuple[VirtualItem, ...]
     escape_closes: bool = False
+    focus_key: str = ""
+
+    @property
+    def memory_key(self) -> str:
+        """Stable key used by NavigationState to remember cursor position per sub-window."""
+        return self.focus_key or self.view_id
 
     def section_start_indices(self) -> list[tuple[str, int]]:
         seen: list[tuple[str, int]] = []

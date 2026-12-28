@@ -64,15 +64,20 @@ class NavigationState:
         view = self._current_view
         item = self.current_item()
         if view is not None and item is not None:
-            self._memory_by_view[view.view_id] = item.item_id
+            self._memory_by_view[view.memory_key] = item.item_id
 
     def apply_view(self, view: VirtualView) -> tuple[bool, bool]:
-        """Update active view while preserving focus by item_id (Zero Focus Drop)."""
+        """Update active view while preserving focus by item_id per memory_key (Zero Focus Drop)."""
         prev_view = self._current_view
         prev_item = self.current_item()
         view_changed = prev_view is None or prev_view.view_id != view.view_id
+        subview_changed = (
+            prev_view is not None
+            and not view_changed
+            and prev_view.memory_key != view.memory_key
+        )
         # Do not treat daily date/counter changes on the HUD or volatile counters as full window changes.
-        if prev_view is not None and not view_changed and view.view_id != "maingui":
+        if prev_view is not None and not view_changed and not subview_changed and view.view_id != "maingui":
             if view.view_id in ("event_window", "gotobox"):
                 title_changed = prev_view.title != view.title
                 subtitle_changed = prev_view.subtitle != view.subtitle
@@ -85,6 +90,8 @@ class NavigationState:
 
         if view_changed:
             self._last_change_kind = "view"
+        elif subview_changed:
+            self._last_change_kind = "subview"
         elif title_changed:
             self._last_change_kind = "title"
         elif subtitle_changed:
@@ -92,18 +99,18 @@ class NavigationState:
         else:
             self._last_change_kind = ""
 
-        if view_changed and prev_view is not None:
+        if (view_changed or subview_changed) and prev_view is not None:
             self._remember_current()
 
         self._current_view = view
         if not view.items:
             self._current_index = 0
-            return (view_changed or title_changed or subtitle_changed, prev_item is not None)
+            return (view_changed or subview_changed or title_changed or subtitle_changed, prev_item is not None)
 
         preferred_id = (
-            self._memory_by_view.get(view.view_id, "")
-            if view_changed
-            else (prev_item.item_id if prev_item is not None else self._memory_by_view.get(view.view_id, ""))
+            self._memory_by_view.get(view.memory_key, "")
+            if (view_changed or subview_changed)
+            else (prev_item.item_id if prev_item is not None else self._memory_by_view.get(view.memory_key, ""))
         )
 
         new_index = 0
@@ -112,14 +119,14 @@ class NavigationState:
                 if item.item_id == preferred_id:
                     new_index = idx
                     break
-        elif not view_changed and prev_view is not None:
+        elif not view_changed and not subview_changed and prev_view is not None:
             new_index = min(self._current_index, len(view.items) - 1)
 
         self._current_index = new_index
         self._remember_current()
         new_item = self.current_item()
         item_changed = prev_item is None or new_item is None or prev_item.item_id != new_item.item_id
-        return (view_changed or title_changed or subtitle_changed, item_changed)
+        return (view_changed or subview_changed or title_changed or subtitle_changed, item_changed)
 
     def move(self, delta: int) -> tuple[VirtualItem | None, bool]:
         """Move cursor by delta using Safe Loop wrap-around."""

@@ -216,12 +216,12 @@ def announce_view_change(
         return
 
     change_kind = getattr(ctrl._nav, "last_change_kind", "view")
-    dedup_key = f"view:{vid}:{view.title}:{view.subtitle}"
+    dedup_key = f"view:{view.memory_key}:{view.title}:{view.subtitle}"
 
     # Debounce rapid live result updates in gotobox while typing.
     if vid == "gotobox":
         now = ctrl._clock()
-        if change_kind == "view":
+        if change_kind in ("view", "subview"):
             ctrl._last_gotobox_readout_ts = now
         elif change_kind in ("subtitle", "title"):
             last_ts = float(getattr(ctrl, "_last_gotobox_readout_ts", 0.0) or 0.0)

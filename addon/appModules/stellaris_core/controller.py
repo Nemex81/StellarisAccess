@@ -10,6 +10,7 @@ from . import atlas_flow as _atlas_flow
 from . import hud_readout_flow as _hud_readout_flow
 from . import interaction_flow as _interaction_flow
 from . import overlay_flow as _overlay_flow
+from . import shortcut_flow as _shortcut_flow
 from . import window_readout as _window_readout
 from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity
 from .galaxy_atlas import GalaxySnapshot
@@ -180,6 +181,7 @@ class AccessibilityController:
         self._last_console_open: bool = False
         self._last_exit_edit_key: tuple[str, str] | None = None
         self._last_gotobox_readout_ts: float = 0.0
+        self._hint_token: int = 0
 
     @staticmethod
     def _parse_verbosity(value: str) -> FeedVerbosity:
@@ -275,11 +277,11 @@ class AccessibilityController:
         view = self._nav.current_view
         item = self._nav.current_item()
         if view is None or item is None:
+            _shortcut_flow.cancel_pending_hint(self)
             return self._speech.say(tr("Nessun controllo attivo disponibile.", "No active control available."), priority=priority, dedup_key="no_item")
-        return self._speech.say(
-            item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position),
-            priority=priority,
-        )
+        ok = self._speech.say(item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position), priority=priority)
+        if ok: _shortcut_flow.schedule_current_item_hint(self)
+        return ok
 
     def poll_once(self) -> ProbeSnapshot:
         t0 = self._clock()
@@ -294,6 +296,7 @@ class AccessibilityController:
         )
 
         if snap.status != ProviderStatus.READY:
+            _shortcut_flow.cancel_pending_hint(self)
             err_key = f"{snap.status.value}:{snap.reason}"
             if err_key != self._last_error_key:
                 self._last_error_key = err_key
@@ -316,6 +319,7 @@ class AccessibilityController:
         if console_now != self._last_console_open:
             self._last_console_open = console_now
             if console_now:
+                _shortcut_flow.cancel_pending_hint(self)
                 c_msg = tr(
                     "Console di debug aperta. Premi backslash o Escape per chiuderla.",
                     "Debug console opened. Press backslash or Escape to close it.",
@@ -361,6 +365,7 @@ class AccessibilityController:
             else:
                 return snap
         if view is None:
+            _shortcut_flow.cancel_pending_hint(self)
             self._nav.clear()
             return snap
 
@@ -368,6 +373,7 @@ class AccessibilityController:
         if not self.is_editing_text() or view_changed:
             self._last_exit_edit_key = None
         if view_changed:
+            _shortcut_flow.cancel_pending_hint(self)
             if self._settings.auto_park_enabled and self._nav.last_change_kind == "view":
                 self._safe_park_cursor(force=False)
             if view.view_id == "maingui":
@@ -844,6 +850,7 @@ class AccessibilityController:
             priority=SpeechPriority.USER_ACTION,
             interrupt=True,
         )
+        _shortcut_flow.schedule_current_item_hint(self)
 
     def read_where_am_i(self) -> None:
         view = self._nav.current_view
@@ -855,7 +862,8 @@ class AccessibilityController:
             self._speech.say(self._announce_view_header(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
             return
         sec_part = tr(f", sezione {item.section}", f", section {item.section}") if item.section else ""
-        msg = f"{view.title}{sec_part}: {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}"
+        sc_part = tr(f", tasto rapido {item.shortcut}", f", shortcut {item.shortcut}") if item.shortcut else ""
+        msg = f"{view.title}{sec_part}: {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}{sc_part}"
         self._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
     def cycle_feed_verbosity(self) -> FeedVerbosity:
@@ -881,10 +889,8 @@ class AccessibilityController:
         if view is None or item is None:
             self._announce_unavailable()
             return
-        self._speech.say(
-            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}",
-            priority=SpeechPriority.NAVIGATION,
-        )
+        self._speech.say(f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}", priority=SpeechPriority.NAVIGATION)
+        _shortcut_flow.schedule_current_item_hint(self)
 
     def prev_section(self) -> None:
         item = self._nav.jump_section(-1)
@@ -892,12 +898,11 @@ class AccessibilityController:
         if view is None or item is None:
             self._announce_unavailable()
             return
-        self._speech.say(
-            f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}",
-            priority=SpeechPriority.NAVIGATION,
-        )
+        self._speech.say(f"{item.section}. {item.describe(self._nav.current_index + 1, len(view.items), include_position=self._settings.announce_position)}", priority=SpeechPriority.NAVIGATION)
+        _shortcut_flow.schedule_current_item_hint(self)
 
     def _adjust_adjustable(self, direction: int, *, steps: int = 1) -> None:
+        _shortcut_flow.cancel_pending_hint(self)
         item = self._nav.current_item()
         if item is None:
             self._announce_unavailable()
@@ -987,6 +992,7 @@ class AccessibilityController:
             self._announce_current_item(SpeechPriority.NAVIGATION)
 
     def activate_current(self) -> None:
+        _shortcut_flow.cancel_pending_hint(self)
         if self._help_mode:
             self.read_current()
             return
@@ -1105,12 +1111,13 @@ class AccessibilityController:
         self._emit_post_action_feedback("activate", item.item_id, item.value, before_checked=item.checked)
 
     def right_click_current(self) -> None:
-        _interaction_flow.right_click_current(self)
+        _shortcut_flow.cancel_pending_hint(self); _interaction_flow.right_click_current(self)
 
     def scroll_current_list(self, direction: int, *, notches: int = 4) -> None:
-        _interaction_flow.scroll_current_list(self, direction, notches=notches)
+        _shortcut_flow.cancel_pending_hint(self); _interaction_flow.scroll_current_list(self, direction, notches=notches)
 
     def go_back(self) -> bool:
+        _shortcut_flow.cancel_pending_hint(self)
         if self._help_mode:
             return self._close_help_overlay(announce=True)
         if self._empire_menu_mode:
@@ -1374,6 +1381,7 @@ class AccessibilityController:
 
     def park_cursor(self) -> bool:
         """Manually move mouse cursor off controls/edge-scroll bands and dismiss tooltips."""
+        _shortcut_flow.cancel_pending_hint(self)
         ok = self._safe_park_cursor(force=True)
         self._telemetry.record_command(
             "park_cursor",
@@ -1406,6 +1414,7 @@ class AccessibilityController:
 
     def read_current_tooltip(self) -> None:
         """Read native Stellaris tooltip via Smart Hover (NVDA+D / Alt+Shift+D / Numpad *)."""
+        _shortcut_flow.cancel_pending_hint(self)
         tt_reader = getattr(self._provider, "read_active_tooltip", None)
         if tt_reader is None:
             self._speech.say(tr("Lettura tooltip non disponibile in questa sessione.", "Tooltip reading unavailable in this session."), priority=SpeechPriority.USER_ACTION, interrupt=True)
@@ -1468,3 +1477,9 @@ class AccessibilityController:
 
     def save_diagnostic_snapshot(self, output_dir: Path) -> Path | None:
         return _hud_readout_flow.save_diagnostic_snapshot(self, output_dir)
+    def activate_direct_slot(self, slot: int) -> None: _shortcut_flow.activate_direct_slot(self, slot)
+    def switch_window_tab(self, *, delta: int | None = None, tab_number: int | None = None) -> None: _shortcut_flow.switch_window_tab(self, delta=delta, tab_number=tab_number)
+    def activate_primary_confirm(self) -> None: _shortcut_flow.activate_primary_confirm(self)
+    def trigger_in_window_search(self, open_quick_nav_cb: Callable[[], None] | None = None) -> None: _shortcut_flow.trigger_in_window_search(self, open_quick_nav_cb)
+    def cycle_sibling_entity(self, direction: int) -> None: _shortcut_flow.cycle_sibling_entity(self, direction)
+    def cancel_pending_hint(self) -> None: _shortcut_flow.cancel_pending_hint(self)

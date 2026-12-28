@@ -47,6 +47,8 @@ class SpeechPipeline:
         interrupt: bool = True,
         dedup_key: str = "",
     ) -> bool:
+        if interrupt:
+            self.cancel_delayed()
         msg = (text or "").strip()
         if not msg:
             return False
@@ -76,7 +78,29 @@ class SpeechPipeline:
         self._sink.speak(msg, interrupt=bool(interrupt))
         return True
 
+    def schedule_delayed(self, delay_ms: int, callback: Callable[[], None]) -> None:
+        fn = getattr(self._sink, "schedule_delayed", None)
+        if callable(fn):
+            fn(int(delay_ms), callback)
+
+    def cancel_delayed(self) -> None:
+        fn = getattr(self._sink, "cancel_delayed", None)
+        if callable(fn):
+            fn()
+
+    def say_delayed_hint(self, text: str) -> bool:
+        """Speak a non-interrupting control hint without polluting dedup or history."""
+        msg = (text or "").strip()
+        if not msg:
+            return False
+        try:
+            self._sink.speak(msg, interrupt=False, coalesce_braille=True)
+        except TypeError:
+            self._sink.speak(msg, interrupt=False)
+        return True
+
     def silence(self) -> None:
+        self.cancel_delayed()
         self._sink.cancel()
 
     def beep(self, hz: float, duration_ms: int, volume: int = 28) -> None:
