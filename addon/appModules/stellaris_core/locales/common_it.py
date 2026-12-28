@@ -19,6 +19,7 @@ COMMON_IT: dict[str, str] = {
     "settings.earcons_enabled": "Abilita effetti sonori (avvolgimento, conferme, errori)",
     "settings.earcon_volume": "Volume effetti sonori (5-40):",
     "settings.auto_park_enabled": "Parcheggio automatico sicuro del cursore",
+    "settings.auto_read_window_content": "Leggi automaticamente contenuto e tasti rapidi all'apertura delle finestre",
     "settings.tooltip_wait_ms": "Attesa lettura suggerimento nativo (millisecondi):",
     "settings.poll_interval_ms": "Frequenza aggiornamento interfaccia:",
     "settings.poll_interval_ms.150": "Reattiva (150 ms)",

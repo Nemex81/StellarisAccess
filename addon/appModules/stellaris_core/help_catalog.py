@@ -219,6 +219,22 @@ def build_context_help_view(active_view: VirtualView | None) -> VirtualView:
     )
 
 
+def get_context_short_hints(view_id: str, max_entries: int = 3) -> str:
+    """Return concise key-label hints for a mapped view, or empty string if unmapped."""
+    vid = (view_id or "").strip()
+    if not vid or max_entries <= 0:
+        return ""
+    lookup_vid = "atlas:system" if vid.startswith("atlas:system:") else vid
+    entry = _active_context_hints().get(lookup_vid)
+    if entry is None:
+        return ""
+    _ctx_name, base_entries = entry
+    keys = [k.strip() for k, _desc in base_entries if k and k.strip()][:max_entries]
+    if not keys:
+        return ""
+    return tr("Tasti rapidi: ", "Shortcuts: ") + "; ".join(keys) + "."
+
+
 def format_global_help_text() -> str:
     """Return concise single-paragraph summary of main commands in active language."""
     return GLOBAL_HELP_SUMMARY_EN if is_english() else GLOBAL_HELP_SUMMARY_IT

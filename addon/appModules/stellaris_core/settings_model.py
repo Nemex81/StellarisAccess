@@ -105,6 +105,7 @@ class AddonSettings:
     earcons_enabled: bool = True
     earcon_volume: int = 25
     auto_park_enabled: bool = True
+    auto_read_window_content: bool = True
     tooltip_wait_ms: int = 550
     poll_interval_ms: int = 200
     log_level: str = "light"
@@ -127,6 +128,7 @@ class AddonSettings:
             "earcons_enabled": self.earcons_enabled,
             "earcon_volume": self.earcon_volume,
             "auto_park_enabled": self.auto_park_enabled,
+            "auto_read_window_content": self.auto_read_window_content,
             "tooltip_wait_ms": self.tooltip_wait_ms,
             "poll_interval_ms": self.poll_interval_ms,
             "log_level": self.log_level,
@@ -168,6 +170,9 @@ def coerce_settings(mapping: Mapping[str, object] | None) -> AddonSettings:
             ),
             auto_park_enabled=_coerce_bool(
                 mapping.get("auto_park_enabled"), DEFAULT_SETTINGS.auto_park_enabled
+            ),
+            auto_read_window_content=_coerce_bool(
+                mapping.get("auto_read_window_content"), DEFAULT_SETTINGS.auto_read_window_content
             ),
             tooltip_wait_ms=_coerce_stepped_int(
                 mapping.get("tooltip_wait_ms"),

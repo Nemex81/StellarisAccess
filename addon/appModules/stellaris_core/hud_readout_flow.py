@@ -312,31 +312,118 @@ def get_status_text(ctrl: AccessibilityController) -> str:
     )
 
 
-def read_summary(ctrl: AccessibilityController) -> None:
-    view = ctrl._nav.current_view
-    if view is None:
-        ctrl._speech.say(tr("Nessuna finestra attiva.", "No active window."), priority=SpeechPriority.USER_ACTION)
-        return
-    if view.view_id.startswith("atlas:") and ctrl._atlas_snapshot is not None:
-        ctrl._speech.say(
-            format_atlas_summary(
-                ctrl._atlas_snapshot,
-                view,
-                system_id=ctrl._atlas_system_id,
-                origin_system_id=ctrl._atlas_origin_id,
-            ),
-            priority=SpeechPriority.USER_ACTION,
-            interrupt=True,
+def _cnt(n: int, it_s: str, it_p: str, en_s: str, en_p: str) -> str:
+    return tr(f"{n} {it_s if n == 1 else it_p}", f"{n} {en_s if n == 1 else en_p}")
+
+
+def _format_concise_list_view(view: VirtualView, *, max_items: int = 4) -> str:
+    """Concise summary for menus, overlays, and dialog boxes."""
+    parts: list[str] = []
+    if view.title:
+        parts.append(view.title)
+    if view.subtitle and view.subtitle.lower() not in (view.title or "").lower():
+        parts.append(view.subtitle)
+    labels: list[str] = []
+    for it in view.items:
+        lbl = (it.label or "").strip()
+        if not lbl:
+            continue
+        if it.value and it.value.strip() and it.value.strip().lower() not in lbl.lower() and len(it.value.strip()) <= 45:
+            labels.append(f"{lbl}: {it.value.strip()}")
+        else:
+            labels.append(lbl)
+        if len(labels) >= max_items:
+            break
+    if labels:
+        parts.append(tr("Voci: ", "Items: ") + ", ".join(labels))
+    if len(view.items) > max_items:
+        parts.append(tr(f"{len(view.items)} voci totali", f"{len(view.items)} total items"))
+    return ". ".join(parts) + ("." if parts else "")
+
+
+def _format_outliner_summary(view: VirtualView) -> str:
+    cats = [s for s in view.sections if s]
+    if cats:
+        items_txt = _cnt(len(view.items), "voce", "voci", "item", "items")
+        secs_txt = _cnt(len(cats), "sezione", "sezioni", "section", "sections")
+        return tr(
+            f"{view.title}. {items_txt} in {secs_txt}: {', '.join(cats[:5])}.",
+            f"{view.title}. {items_txt} in {secs_txt}: {', '.join(cats[:5])}.",
         )
-        return
+    return _format_concise_list_view(view)
+
+
+def _format_gotobox_summary(view: VirtualView) -> str:
+    res_count = sum(1 for it in view.items if it.item_id.startswith("gotobox:row:"))
+    if res_count > 0:
+        first_rows = [it.label.strip() for it in view.items if it.item_id.startswith("gotobox:row:") and it.label.strip()][:3]
+        sample = f" ({', '.join(first_rows)})" if first_rows else ""
+        res_txt = _cnt(res_count, "risultato", "risultati", "result", "results")
+        return f"{view.title}. {res_txt}{sample}."
+    return _format_concise_list_view(view, max_items=3)
+
+
+def _format_settings_summary(view: VirtualView) -> str:
+    tabs = [it.label.strip() for it in view.items if it.kind.value == "tab" and it.label.strip()]
+    tab_txt = (tr("Schede: ", "Tabs: ") + ", ".join(tabs[:5]) + ". ") if tabs else ""
+    ctrl_txt = _cnt(len(view.items), "controllo", "controlli", "control", "controls")
+    return f"{view.title}. {tab_txt}{ctrl_txt}."
+
+
+def _format_help_summary(view: VirtualView) -> str:
+    if view.subtitle:
+        return f"{view.title}. {view.subtitle}."
+    secs_txt = _cnt(len(view.sections), "sezione", "sezioni", "section", "sections")
+    items_txt = _cnt(len(view.items), "voce", "voci", "item", "items")
+    return tr(
+        f"{view.title}. {secs_txt}, {items_txt}. Escape chiude.",
+        f"{view.title}. {secs_txt}, {items_txt}. Escape closes.",
+    )
+
+
+def _format_generic_structured_summary(view: VirtualView) -> str:
+    parts: list[str] = []
+    if view.title:
+        parts.append(view.title)
+    if view.subtitle and view.subtitle.lower() not in (view.title or "").lower():
+        parts.append(view.subtitle)
+    info_bits: list[str] = []
+    interactive = 0
+    for it in view.items:
+        if it.kind.value in ("button", "checkbox", "tab", "slider", "spin_option", "editbox") and it.enabled:
+            interactive += 1
+        elif it.kind.value == "text" and len(info_bits) < 3:
+            txt = f"{it.label}: {it.value}" if (it.label and it.value and it.value not in it.label) else (it.label or it.value)
+            txt = " ".join(txt.split())
+            if txt and len(txt) <= 80:
+                info_bits.append(txt)
+    if info_bits:
+        parts.append("; ".join(info_bits))
+    if interactive:
+        ctrl_txt = _cnt(interactive, "controllo disponibile", "controlli disponibili", "control available", "controls available")
+        parts.append(ctrl_txt)
+    elif view.items and not info_bits:
+        parts.append(_cnt(len(view.items), "voce", "voci", "item", "items"))
+    return ". ".join(parts) + ("." if parts else "")
+
+
+def format_view_summary(ctrl: AccessibilityController, view: VirtualView) -> str:
+    """Return a concise structured summary for any active VirtualView."""
+    atlas_snap = getattr(ctrl, "_atlas_snapshot", None)
+    if view.view_id.startswith("atlas:") and atlas_snap is not None:
+        return format_atlas_summary(
+            atlas_snap,
+            view,
+            system_id=getattr(ctrl, "_atlas_system_id", None),
+            origin_system_id=getattr(ctrl, "_atlas_origin_id", None),
+        )
     if view.view_id == "maingui":
-        msg = f"{format_time_summary(view)} {format_resources_summary(view)} {format_alerts_summary(view)}"
-        ctrl._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
-        return
+        return f"{format_time_summary(view)} {format_resources_summary(view)} {format_alerts_summary(view)}"
     simple_formatters = {
         "event_window": format_event_full_text,
         "technology_view": format_technology_summary,
         "planet_view": format_planet_summary,
+        "fleet_view": format_fleet_orders_summary,
         "market_view": format_market_summary,
         "monthly_trade_view": format_monthly_trade_summary,
         "starbase_view": format_starbase_summary,
@@ -376,15 +463,35 @@ def read_summary(ctrl: AccessibilityController) -> None:
         "waroverview": format_federation_war_summary,
         "war_goals_view": format_federation_war_summary,
         "claims_view": format_federation_war_summary,
+        "outliner": _format_outliner_summary,
+        "gotobox": _format_gotobox_summary,
+        "settings_view": _format_settings_summary,
+        "frontendgui": lambda v: _format_concise_list_view(v, max_items=5),
+        "loadgame_view": lambda v: _format_concise_list_view(v, max_items=4),
+        "pause_menu": lambda v: _format_concise_list_view(v, max_items=6),
+        "start_screen": lambda v: _format_concise_list_view(v, max_items=5),
+        "context_orders": lambda v: _format_concise_list_view(v, max_items=6),
+        "empire:menu": lambda v: _format_concise_list_view(v, max_items=6),
+        "help:global": _format_help_summary,
+        "help:context": _format_help_summary,
+        "ship_designer_role_selection": lambda v: _format_concise_list_view(v, max_items=5),
+        "rename_dialog": lambda v: _format_concise_list_view(v, max_items=4),
     }
     fmt = simple_formatters.get(view.view_id)
     if fmt is not None:
-        ctrl._speech.say(fmt(view), priority=SpeechPriority.USER_ACTION, interrupt=True)
+        return fmt(view)
+    return _format_generic_structured_summary(view)
+
+
+def read_summary(ctrl: AccessibilityController) -> None:
+    view = ctrl._nav.current_view
+    if view is None:
+        ctrl._speech.say(tr("Nessuna finestra attiva.", "No active window."), priority=SpeechPriority.USER_ACTION)
         return
-    ctrl._speech.say(
-        ctrl._announce_view_header(view),
-        priority=SpeechPriority.USER_ACTION,
-    )
+    from .window_readout import format_window_readout
+
+    msg = format_window_readout(ctrl, view, force_full=True, summary_fn=format_view_summary)
+    ctrl._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
 
 def save_diagnostic_snapshot(ctrl: AccessibilityController, output_dir: Path) -> Path | None:

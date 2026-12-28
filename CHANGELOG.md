@@ -3,6 +3,20 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.8.0] — 2026-12-28 (Fase 5 Lotto 6: Lettura Contestuale a 3 Livelli, Ctrl+R e Opzione Impostazioni)
+
+### Aggiunto
+- **Lettura automatica contestuale a `3` livelli (`window_readout.py`)**:
+  - **Livello 1** (dialoghi, eventi, popup, `context_orders`, `gotobox`, `start_screen`, `pause_menu`, `rename_dialog`): annuncia titolo, contenuto principale integrale, riepilogo controlli/scelte e tasti rapidi essenziali.
+  - **Livello 2** (finestre gestionali complesse, overlay e viste generiche): annuncia titolo, sintesi di stato (`format_view_summary`), sezioni/controlli principali e tasti rapidi da `help_catalog.get_context_short_hints()`.
+  - **Livello 3** (aggiornamenti interni `title`/`subtitle` sulla stessa vista): annuncia solo l'aggiornamento sintetico senza ripetere la lista dei tasti rapidi, con debounce `0.6s` su `gotobox`.
+- **Anti-spam e classificazione cambi (`navigation.py`)**: nuovo helper puro `normalize_volatile_label()` (esclude `event_window` e `gotobox` per preservare eventi distinti e conteggi risultati in tempo reale) e proprietà `last_change_kind` (`"view"`, `"title"`, `"subtitle"`, `""`); il parcheggio automatico cursore si attiva ora solo su `"view"`.
+- **Comando universale `Ctrl+R` (`stellaris.py`, `help_it.py`, `help_en.py`)**: affiancato a `Numpad /` su `script_readSummary` (`0` righe aggiunte in `stellaris.py`) e coperto su tutte le viste tramite `format_view_summary` in `hud_readout_flow.py` (inclusi `fleet_view`, `outliner`, `gotobox`, `settings_view`, `frontendgui`, `loadgame_view`, `pause_menu`, `start_screen`, `context_orders`, `empire:menu`, `help:global`, `help:context`, `ship_designer_role_selection` e `rename_dialog`).
+- **Opzione `auto_read_window_content` in Impostazioni (`Alt+Shift+S`)**: casella persistita in `config.conf["stellarisAccess"]` (default `True`); se disattivata annuncia solo l'header sintetico sulle finestre non-evento, mantenendo `event_window` sempre `CRITICAL`.
+
+### Verificato
+- Chiusura completa della Fase 5 (`Lotti 1–6`) con suite `unittest` aggiornata, purezza AST e pacchetto `dist/stellaris-1.8.0.nvda-addon`.
+
 ## [1.7.2] — 2026-12-28 (Fase 5 Lotti 1–5: Bonifica Completa Playtest Cieco)
 
 ### Corretto

@@ -126,7 +126,7 @@ def show_settings_dialog(
         parent,
         title=t("settings.title"),
         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
-        size=(520, 480),
+        size=(520, 510),
     )
     _active_dialog = dlg
 
@@ -149,6 +149,7 @@ def show_settings_dialog(
             initial=current_settings.earcon_volume,
         )
         park_chk = helper.addItem(wx.CheckBox(dlg, label=t("settings.auto_park_enabled")))
+        auto_read_chk = helper.addItem(wx.CheckBox(dlg, label=t("settings.auto_read_window_content")))
         tt_spin = helper.addLabeledControl(
             t("settings.tooltip_wait_ms"),
             wx.SpinCtrl,
@@ -183,7 +184,9 @@ def show_settings_dialog(
         main_sizer.Add(vol_row, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
 
         park_chk = wx.CheckBox(dlg, label=t("settings.auto_park_enabled"))
+        auto_read_chk = wx.CheckBox(dlg, label=t("settings.auto_read_window_content"))
         main_sizer.Add(park_chk, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        main_sizer.Add(auto_read_chk, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
 
         form2 = wx.FlexGridSizer(cols=2, vgap=6, hgap=10)
         form2.AddGrowableCol(1, 1)
@@ -207,6 +210,7 @@ def show_settings_dialog(
         vol_spin.SetValue(int(cfg.earcon_volume))
         vol_spin.Enable(bool(cfg.earcons_enabled))
         park_chk.SetValue(bool(cfg.auto_park_enabled))
+        auto_read_chk.SetValue(bool(cfg.auto_read_window_content))
         tt_spin.SetValue(int(cfg.tooltip_wait_ms))
         poll_choice.SetSelection(_index_of(POLL_INTERVAL_CHOICES, cfg.poll_interval_ms, 1))
         log_choice.SetSelection(_index_of(SUPPORTED_LOG_LEVELS, cfg.log_level))
@@ -225,6 +229,7 @@ def show_settings_dialog(
                 "earcons_enabled": bool(earcon_chk.GetValue()),
                 "earcon_volume": int(vol_spin.GetValue()),
                 "auto_park_enabled": bool(park_chk.GetValue()),
+                "auto_read_window_content": bool(auto_read_chk.GetValue()),
                 "tooltip_wait_ms": int(tt_spin.GetValue()),
                 "poll_interval_ms": POLL_INTERVAL_CHOICES[p_idx] if 0 <= p_idx < len(POLL_INTERVAL_CHOICES) else DEFAULT_SETTINGS.poll_interval_ms,
                 "log_level": SUPPORTED_LOG_LEVELS[g_idx] if 0 <= g_idx < len(SUPPORTED_LOG_LEVELS) else DEFAULT_SETTINGS.log_level,
@@ -271,7 +276,7 @@ def show_settings_dialog(
 
     dlg.SetSizer(main_sizer)
     main_sizer.Fit(dlg)
-    dlg.SetMinSize((480, 400))
+    dlg.SetMinSize((480, 430))
 
     earcon_chk.Bind(wx.EVT_CHECKBOX, _on_earcon_toggle)
     reset_btn.Bind(wx.EVT_BUTTON, _on_reset)

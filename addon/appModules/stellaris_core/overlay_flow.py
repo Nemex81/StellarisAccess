@@ -93,11 +93,9 @@ def toggle_outliner_mode(ctrl: AccessibilityController) -> None:
     if has_categories:
         ctrl._outliner_mode = True
         ctrl._nav.apply_view(ol_view)
-        ctrl._speech.say(
-            ctrl._announce_view_header(ol_view),
-            priority=SpeechPriority.WINDOW_CHANGE,
-            interrupt=True,
-        )
+        from .window_readout import announce_view_change
+
+        announce_view_change(ctrl, ol_view, console_open=bool(getattr(ctrl, "_last_console_open", False)))
         return
 
     open_btn = next((i for i in ol_view.items if i.item_id == "outliner:action:open" and i.target_point), None)
@@ -244,11 +242,9 @@ def toggle_empire_menu(ctrl: AccessibilityController) -> None:
     ctrl._empire_menu_mode = True
     ctrl._nav.apply_view(view)
     ctrl._telemetry.record_command("toggle_empire_menu", detail="open")
-    ctrl._speech.say(
-        ctrl._announce_view_header(view),
-        priority=SpeechPriority.WINDOW_CHANGE,
-        interrupt=True,
-    )
+    from .window_readout import announce_view_change
+
+    announce_view_change(ctrl, view, console_open=bool(getattr(ctrl, "_last_console_open", False)))
 
 
 def open_technology_view(ctrl: AccessibilityController) -> None:

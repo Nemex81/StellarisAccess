@@ -66,6 +66,7 @@ CONFIG_SPEC: dict[str, str] = {
     "earcons_enabled": "boolean(default=True)",
     "earcon_volume": f"integer(min={EARCON_VOLUME_MIN}, max={EARCON_VOLUME_MAX}, default=25)",
     "auto_park_enabled": "boolean(default=True)",
+    "auto_read_window_content": "boolean(default=True)",
     "tooltip_wait_ms": f"integer(min={TOOLTIP_WAIT_MIN_MS}, max={TOOLTIP_WAIT_MAX_MS}, default=550)",
     "poll_interval_ms": "integer(min=150, max=300, default=200)",
     "log_level": 'string(default="light")',

@@ -2,7 +2,34 @@
 
 from __future__ import annotations
 
+import re
+
 from .views.models import VirtualItem, VirtualView
+
+_DATE_RE = re.compile(r"\b\d{4}\.\d{2}\.\d{2}\b")
+_PCT_RE = re.compile(r"(?<!\w)[+-]?\d+(?:[.,]\d+)?%")
+_RATIO_RE = re.compile(r"\b\d+(?:[.,]\d+)?\s*/\s*\d+(?:[.,]\d+)?\b")
+_SIGNED_NUM_RE = re.compile(r"(?<!\w)[+-]\d+(?:[.,]\d+)?(?![\w/])")
+_PAREN_NUM_RE = re.compile(r"\(\s*\d+(?:[.,]\d+)?\s*\)")
+_UNIT_NUM_RE = re.compile(
+    r"\b\d+(?:[.,]\d+)?(?=\s+(?:pop|pops|distrett[oi]|districts?|edific[io]|buildings?|"
+    r"giorn[oi]|days?|mes[ei]|months?|ann[oi]|years?|nav[ei]|ships?|voc[ei]|items?|"
+    r"controll[oi]|controls?|risorse|resources?)\b)",
+    re.IGNORECASE,
+)
+
+
+def normalize_volatile_label(text: str) -> str:
+    """Replace dates, percentages, ratios, signed deltas, and unit counters with '#' without mangling entity names."""
+    if not text:
+        return ""
+    out = _DATE_RE.sub("#", text)
+    out = _PCT_RE.sub("#", out)
+    out = _RATIO_RE.sub("#", out)
+    out = _SIGNED_NUM_RE.sub("#", out)
+    out = _PAREN_NUM_RE.sub("(#)", out)
+    out = _UNIT_NUM_RE.sub("#", out)
+    return " ".join(out.split())
 
 
 class NavigationState:
@@ -12,6 +39,11 @@ class NavigationState:
         self._current_view: VirtualView | None = None
         self._current_index: int = 0
         self._memory_by_view: dict[str, str] = {}
+        self._last_change_kind: str = ""
+
+    @property
+    def last_change_kind(self) -> str:
+        return self._last_change_kind
 
     @property
     def current_view(self) -> VirtualView | None:
@@ -39,12 +71,26 @@ class NavigationState:
         prev_view = self._current_view
         prev_item = self.current_item()
         view_changed = prev_view is None or prev_view.view_id != view.view_id
-        # Do not treat daily date subtitle changes on the in-game HUD as a full window change.
-        subtitle_changed = (
-            prev_view is not None
-            and prev_view.subtitle != view.subtitle
-            and view.view_id != "maingui"
-        )
+        # Do not treat daily date/counter changes on the HUD or volatile counters as full window changes.
+        if prev_view is not None and not view_changed and view.view_id != "maingui":
+            if view.view_id in ("event_window", "gotobox"):
+                title_changed = prev_view.title != view.title
+                subtitle_changed = prev_view.subtitle != view.subtitle
+            else:
+                title_changed = normalize_volatile_label(prev_view.title) != normalize_volatile_label(view.title)
+                subtitle_changed = normalize_volatile_label(prev_view.subtitle) != normalize_volatile_label(view.subtitle)
+        else:
+            title_changed = False
+            subtitle_changed = False
+
+        if view_changed:
+            self._last_change_kind = "view"
+        elif title_changed:
+            self._last_change_kind = "title"
+        elif subtitle_changed:
+            self._last_change_kind = "subtitle"
+        else:
+            self._last_change_kind = ""
 
         if view_changed and prev_view is not None:
             self._remember_current()
@@ -52,7 +98,7 @@ class NavigationState:
         self._current_view = view
         if not view.items:
             self._current_index = 0
-            return (view_changed or subtitle_changed, prev_item is not None)
+            return (view_changed or title_changed or subtitle_changed, prev_item is not None)
 
         preferred_id = (
             self._memory_by_view.get(view.view_id, "")
@@ -73,7 +119,7 @@ class NavigationState:
         self._remember_current()
         new_item = self.current_item()
         item_changed = prev_item is None or new_item is None or prev_item.item_id != new_item.item_id
-        return (view_changed or subtitle_changed, item_changed)
+        return (view_changed or title_changed or subtitle_changed, item_changed)
 
     def move(self, delta: int) -> tuple[VirtualItem | None, bool]:
         """Move cursor by delta using Safe Loop wrap-around."""
@@ -129,6 +175,7 @@ class NavigationState:
         self._remember_current()
         self._current_view = None
         self._current_index = 0
+        self._last_change_kind = ""
 
 
 def filter_view_items(view: VirtualView, query: str) -> list[tuple[int, VirtualItem]]:

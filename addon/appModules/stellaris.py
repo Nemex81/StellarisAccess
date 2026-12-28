@@ -216,7 +216,7 @@ class AppModule(appModuleHandler.AppModule):
     def script_parkCursor(self, g) -> None: self._handle_or_pass(g, self._controller.park_cursor, respect_edit=False)
     @script(gesture="kb:NVDA+tab", description=_("Where am I: window, section, and current control"))
     def script_whereAmI(self, g) -> None: self._handle_or_pass(g, self._controller.read_where_am_i, respect_edit=False)
-    @script(gesture="kb:numpadDivide", description=_("Active window summary"))
+    @script(gestures=["kb:numpadDivide", "kb:control+r"], description=_("Active window summary"))
     def script_readSummary(self, g) -> None: self._handle_or_pass(g, self._controller.read_summary, respect_edit=False)
     @script(gestures=["kb:numpadDelete", "kb:numpadDecimal"], description=_("Stop speech immediately"))
     def script_silence(self, g) -> None: self._controller.silence()

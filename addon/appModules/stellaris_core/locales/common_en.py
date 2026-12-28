@@ -19,6 +19,7 @@ COMMON_EN: dict[str, str] = {
     "settings.earcons_enabled": "Enable sound effects (wrap, confirmations, errors)",
     "settings.earcon_volume": "Sound effects volume (5-40):",
     "settings.auto_park_enabled": "Automatic safe cursor parking",
+    "settings.auto_read_window_content": "Automatically read window content and shortcuts when opened",
     "settings.tooltip_wait_ms": "Native tooltip hover delay (milliseconds):",
     "settings.poll_interval_ms": "Interface refresh rate:",
     "settings.poll_interval_ms.150": "Responsive (150 ms)",

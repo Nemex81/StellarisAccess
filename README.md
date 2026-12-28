@@ -1,6 +1,11 @@
-# StellarisAccess v1.7.2 (Bonifica Playtest Cieco — Lotti 1–5)
+# StellarisAccess v1.8.0 (Fase 5 Completa: Playtest Cieco + Lettura Contestuale 3 Livelli e Ctrl+R)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.8.0
+- **Lettura automatica contestuale a `3` livelli (`window_readout.py`)**: annuncio completo su dialoghi/eventi/menu compatti (Livello 1), riepilogo strutturato con sezioni/controlli/tasti rapidi sulle finestre gestionali (Livello 2) e aggiornamento sintetico anti-spam sui cambi interni con debounce `0.6s` su `gotobox` (Livello 3).
+- **Rilettura universale `Ctrl+R`**: affiancata a `Numpad /` con copertura completa tramite `format_view_summary` (inclusi `fleet_view`, `outliner`, `gotobox`, `settings_view`, `empire:menu`, aiuti e viste generiche).
+- **Impostazione `auto_read_window_content` (`Alt+Shift+S`)**: attiva o disattiva la lettura automatica di contenuto e tasti rapidi all'apertura delle finestre (gli eventi prioritari restano sempre `CRITICAL`).
 
 ## Novita' v1.7.2
 - **Bonifica Playtest Cieco (Lotti 1–5)**: ripristinati slot ricerca, tradizioni/ascensione, opzioni Outliner, nuova partita/`start_screen`, ordini flotta e chiusura `Escape`, slot edifici `4.6.2`/armate, nomi risorse mercato, parser dedicato `council_view` con tratti `leader_trait_*`, `outliner`/`system_bodies`/`gotobox`/atlante, viste Gestione Impero, coda `starbase_view`, uniformità `VirtualItemKind.TAB`, deduplica testuale IT/EN, retry singolo `CCheckBox` su stato transitorio `None` e ID stabili `hud:bottom:<nome>`.
@@ -44,7 +49,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.7.2`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.0`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer
@@ -60,7 +65,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.7.2`: suite automatica `unittest` estesa per Lotti 1–5 (ricerca/tradizioni/outliner, `game_setup`/`start_screen`, flotte/pianeta `4.6.2`/mercato/consiglio, atlante/`system_bodies`/viste impero/`starbase_view`/`TAB`, deduplica testuale/retry `CCheckBox`/ID stabili `hud:bottom:`), purezza AST e contratti di packaging.
+Stato verificato su `v1.8.0`: suite automatica `unittest` estesa per Lotti 1–6 (ricerca/tradizioni/outliner, `game_setup`/`start_screen`, flotte/pianeta `4.6.2`/mercato/consiglio, atlante/`system_bodies`/viste impero/`starbase_view`/`TAB`, deduplica testuale/retry `CCheckBox`/ID stabili `hud:bottom:`, lettura contestuale a `3` livelli/`Ctrl+R`/`auto_read_window_content`), purezza AST e contratti di packaging.
 
 ## Autori
 

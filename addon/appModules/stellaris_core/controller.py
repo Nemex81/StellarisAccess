@@ -10,6 +10,7 @@ from . import atlas_flow as _atlas_flow
 from . import hud_readout_flow as _hud_readout_flow
 from . import interaction_flow as _interaction_flow
 from . import overlay_flow as _overlay_flow
+from . import window_readout as _window_readout
 from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity
 from .galaxy_atlas import GalaxySnapshot
 from .help_catalog import format_global_help_text
@@ -23,7 +24,6 @@ from .speech_priority import SpeechPriority
 from .telemetry import TelemetryLogger, TelemetryRecorder
 from .version import ADDON_VERSION
 from .views.builder import build_virtual_view
-from .views.event_view import format_event_announcement
 from .views.fleet_view import format_fleet_orders_summary
 from .views.government_view import EMPIRE_MENU_ENTRIES, get_empire_menu_entries
 from .views.ingame_hud_view import (
@@ -179,6 +179,7 @@ class AccessibilityController:
         self._system_bodies_system_name: str = ""
         self._last_console_open: bool = False
         self._last_exit_edit_key: tuple[str, str] | None = None
+        self._last_gotobox_readout_ts: float = 0.0
 
     @staticmethod
     def _parse_verbosity(value: str) -> FeedVerbosity:
@@ -367,7 +368,7 @@ class AccessibilityController:
         if not self.is_editing_text() or view_changed:
             self._last_exit_edit_key = None
         if view_changed:
-            if self._settings.auto_park_enabled:
+            if self._settings.auto_park_enabled and self._nav.last_change_kind == "view":
                 self._safe_park_cursor(force=False)
             if view.view_id == "maingui":
                 self._last_hud_speed = self._extract_speed_label(view)
@@ -375,23 +376,7 @@ class AccessibilityController:
                     i.item_id for i in view.items if i.item_id.startswith("hud:msg:")
                 }
                 self._feed_tracker.seed(view)
-            if view.view_id == "event_window":
-                self._telemetry.record_event("event_window", f"opened title={view.subtitle!r}")
-                ev_msg = format_event_announcement(view)
-                self._feed_history.record("event", ev_msg, self._clock())
-                self._speech.say(
-                    ev_msg,
-                    priority=SpeechPriority.CRITICAL,
-                    interrupt=True,
-                    dedup_key=f"view:event:{view.subtitle}",
-                )
-            else:
-                self._speech.say(
-                    self._announce_view_header(view),
-                    priority=SpeechPriority.WINDOW_CHANGE,
-                    interrupt=True,
-                    dedup_key=f"view:{view.view_id}:{view.subtitle}",
-                )
+            _window_readout.announce_view_change(self, view, console_open=console_now)
         elif view.view_id in ("maingui", "outliner"):
             hud_view = self._resolve_hud_view()
             if hud_view is not None:
