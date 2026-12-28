@@ -82,7 +82,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.8.5`: suite automatica `unittest` (`270/270` test superati, inclusi Fase 5 Lotti 1–6 e Fase 6 Lotti 1–5), purezza AST e contratti di packaging.
+Stato verificato su `v1.8.5`: suite automatica `unittest` (`274/274` test superati, inclusi Fase 5 Lotti 1–6, Fase 6 Lotti 1–5 e verifiche E2E/audit live con `0` anomalie), purezza AST e contratti di packaging.
 
 ## Autori
 

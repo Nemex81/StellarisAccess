@@ -156,6 +156,53 @@ class TestFase6Lotto4Views(unittest.TestCase):
         self.assertNotIn("avvia la costruzione", q0.hint.lower())
         self.assertIn("coda", q0.hint.lower())
 
+        fm_main = WindowSnapshot(
+            "fleet_manager_view", "interface/fleet_manager_view.gui", 0x34, "fleet_manager_view", True, True, True, 50,
+            (
+                _w("reinforce_all", WidgetKind.BUTTON, "Rinforza Tutte", "fleet_manager_view/reinforce_all"),
+                _w("create_new_fleet", WidgetKind.BUTTON, "Crea Nuovo", "fleet_manager_view/create_new_fleet"),
+            ),
+        )
+        fmm = build_fleet_manager_view(_snap(fm_main), fm_main)
+        self.assertTrue(bool(next(i for i in fmm.items if i.item_id == "fm:global:reinforce_all").hint))
+        self.assertTrue(bool(next(i for i in fmm.items if i.item_id == "fm:global:create_new_fleet").hint))
+
+    def test_navigation_section_kind_fallback_after_item_replaced(self) -> None:
+        from stellaris_core.navigation import NavigationState
+        from stellaris_core.views.models import VirtualItem, VirtualItemKind, VirtualView
+
+        nav = NavigationState()
+        ov1 = VirtualView(
+            "technology_view", "Ricerca", "", ("Fisica", "Ingegneria"),
+            (
+                VirtualItem("tech:area:fisica", "Fisica", "", VirtualItemKind.TEXT, True, None, False, "Fisica", None),
+                VirtualItem("tech:change:fisica", "Cambia", "", VirtualItemKind.BUTTON, True, None, False, "Fisica", None),
+                VirtualItem("tech:area:ingegneria", "Ingegneria", "", VirtualItemKind.TEXT, True, None, False, "Ingegneria", None),
+                VirtualItem("tech:change:ingegneria", "Cambia", "", VirtualItemKind.BUTTON, True, None, False, "Ingegneria", None),
+            ),
+            focus_key="technology_view:overview",
+        )
+        nav.apply_view(ov1)
+        nav.jump_to_index(3)
+        sub = VirtualView(
+            "technology_view", "Scegli", "", ("Tech",),
+            (VirtualItem("tech:pick:0", "Laser", "", VirtualItemKind.BUTTON, True, None, False, "Tech", None),),
+            focus_key="technology_view:select",
+        )
+        nav.apply_view(sub)
+        ov2 = VirtualView(
+            "technology_view", "Ricerca", "", ("Fisica", "Ingegneria"),
+            (
+                VirtualItem("tech:area:fisica", "Fisica", "", VirtualItemKind.TEXT, True, None, False, "Fisica", None),
+                VirtualItem("tech:change:fisica", "Cambia", "", VirtualItemKind.BUTTON, True, None, False, "Fisica", None),
+                VirtualItem("tech:area:ingegneria", "Ingegneria", "", VirtualItemKind.TEXT, True, None, False, "Ingegneria", None),
+                VirtualItem("tech:choose:ingegneria", "Seleziona", "", VirtualItemKind.BUTTON, True, None, False, "Ingegneria", None),
+            ),
+            focus_key="technology_view:overview",
+        )
+        nav.apply_view(ov2)
+        self.assertEqual(nav.current_item().item_id, "tech:choose:ingegneria")
+
 
 if __name__ == "__main__":
     unittest.main()

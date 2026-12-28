@@ -482,8 +482,14 @@ def build_leaders_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
     view = _build_generic_lt_view(snapshot, win, view_id=vid, title=titles.get(vid, tr("Leader", "Leaders")), main_section=tr("Leader e Dettagli", "Leaders and Details"))
     if win is None or vid != "leaders_view":
         return view
-    # Enrich generic 'Espandi dettagli leader' buttons with innermost row's leader name/role/class when available
     vis = [w for w in win.widgets if w.visible and not w.covered]
+    if not view.focus_key:
+        has_pool = any(
+            "leader_pool" in w.container_path.lower() or "recruit" in w.container_path.lower()
+            for w in vis
+        )
+        view = replace(view, focus_key="leaders_view:pool" if has_pool else "leaders_view:main")
+    # Enrich generic 'Espandi dettagli leader' buttons with innermost row's leader name/role/class when available
     row_re = re.compile(r"^(.+/(?:row|entry)_\d+)/", re.IGNORECASE)
     row_texts: dict[str, list[str]] = {}
     row_seen: dict[str, set[str]] = {}

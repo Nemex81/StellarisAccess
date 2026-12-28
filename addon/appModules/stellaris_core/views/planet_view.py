@@ -70,6 +70,7 @@ _RESOURCE_NAMES_EN: dict[str, str] = {
 
 _SIDEBAR_TITLES_IT: tuple[tuple[str, str], ...] = (
     ("decisions_window", "Decisioni Pianeta"),
+    ("building_details_window", "Dettagli Edificio"),
     ("district_details_window", "Dettagli Distretto"),
     ("construction_window", "Costruisci Edificio"),
     ("district_construction_window", "Costruisci Distretto"),
@@ -82,6 +83,7 @@ _SIDEBAR_TITLES_IT: tuple[tuple[str, str], ...] = (
 
 _SIDEBAR_TITLES_EN: tuple[tuple[str, str], ...] = (
     ("decisions_window", "Planet Decisions"),
+    ("building_details_window", "Building Details"),
     ("district_details_window", "District Details"),
     ("construction_window", "Build Building"),
     ("district_construction_window", "Build District"),
@@ -1042,6 +1044,19 @@ def build_planet_view(
                     section=sec_tab_content,
                     target_point=w.rect.client_center,
                     raw_path=w.container_path,
+                    hint=tr(
+                        "Invio attiva questo controllo della scheda pianeta.",
+                        "Enter activates this planet tab control.",
+                    )
+                    if (
+                        w.enabled
+                        and not w.clipped
+                        and not any(
+                            k in lbl.lower()
+                            for k in ("elimina", "delete", "distruggi", "destroy", "sciogli", "disband", "demolisci", "demolish")
+                        )
+                    )
+                    else "",
                     **clip_kwargs(w),
                 )
             )
@@ -1059,6 +1074,12 @@ def build_planet_view(
                     section=sec_tab_content,
                     target_point=w.rect.client_center,
                     raw_path=w.container_path,
+                    hint=tr(
+                        "Invio o Spazio attiva o disattiva questa opzione.",
+                        "Enter or Space toggles this option.",
+                    )
+                    if (w.enabled and not w.clipped)
+                    else "",
                     **clip_kwargs(w),
                 )
             )

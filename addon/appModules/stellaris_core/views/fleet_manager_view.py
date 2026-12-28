@@ -227,9 +227,17 @@ def build_fleet_manager_view(
                     raw_path=nd.container_path if nd else "",
                 )
             )
-    for bname, lbl_fb in (
-        ("reinforce_all", tr("Rinforza Tutte le Flotte", "Reinforce All Fleets")),
-        ("create_new_fleet", tr("Crea Nuova Flotta", "Create New Fleet")),
+    for bname, lbl_fb, hint_txt in (
+        (
+            "reinforce_all",
+            tr("Rinforza Tutte le Flotte", "Reinforce All Fleets"),
+            tr("Invio avvia il rinforzo automatico di tutte le flotte.", "Enter reinforces all fleets automatically."),
+        ),
+        (
+            "create_new_fleet",
+            tr("Crea Nuova Flotta", "Create New Fleet"),
+            tr("Invio crea un nuovo modello di flotta vuoto.", "Enter creates a new empty fleet template."),
+        ),
     ):
         btn = _find(main_vis, bname, "", WidgetKind.BUTTON)
         if btn is not None and btn.rect and btn.rect.client_center:
@@ -245,6 +253,8 @@ def build_fleet_manager_view(
                     section=sec_cap,
                     target_point=btn.rect.client_center,
                     raw_path=btn.container_path,
+                    clipped=bool(btn.clipped),
+                    hint=hint_txt if (btn.enabled and not btn.clipped) else "",
                 )
             )
 

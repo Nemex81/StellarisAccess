@@ -21,6 +21,44 @@ def is_point_outside_viewport(ctrl: AccessibilityController, pt) -> bool:
     return bool(pt.x < 0 or pt.y < 0 or pt.x >= vp.viewport_width or pt.y >= vp.viewport_height)
 
 
+def try_close_offscreen_planet_sidebar(
+    ctrl: AccessibilityController,
+    item: VirtualItem,
+) -> tuple[bool, str] | None:
+    """Close an off-viewport non-toggle planet sidebar by toggling decisions_button twice."""
+    if item.item_id != "planet:sidebar:close" or not item.enabled or not is_point_outside_viewport(ctrl, item.target_point):
+        return None
+    snap = ctrl._last_snapshot
+    if snap is None:
+        return None
+    pw = next((w for w in snap.windows if w.visible and (w.name == "planet_view" or w.source == "planet_view")), None)
+    if pw is None:
+        return None
+    dec_btn = next(
+        (
+            w
+            for w in pw.widgets
+            if w.name.lower() == "decisions_button"
+            and "/planet_summary/" in w.container_path.lower()
+            and w.visible
+            and w.enabled
+            and not w.covered
+            and not w.clipped
+            and w.rect is not None
+            and w.rect.client_center is not None
+            and not is_point_outside_viewport(ctrl, w.rect.client_center)
+        ),
+        None,
+    )
+    if dec_btn is None or dec_btn.rect is None or dec_btn.rect.client_center is None:
+        return None
+    pt = dec_btn.rect.client_center
+    try:
+        return ctrl._executor.click_client(pt.x, pt.y, repeat=2)
+    except TypeError:
+        return None
+
+
 def activate_offscreen_close_via_escape(ctrl: AccessibilityController, item: VirtualItem) -> bool:
     """Fallback to native Escape when activating an enabled close/cancel button positioned off-viewport."""
     view = ctrl._nav.current_view
@@ -39,7 +77,8 @@ def activate_offscreen_close_via_escape(ctrl: AccessibilityController, item: Vir
     )
     if not is_close:
         return False
-    ok, reason = ctrl._executor.send_escape()
+    sb_res = try_close_offscreen_planet_sidebar(ctrl, item)
+    ok, reason = sb_res if sb_res is not None else ctrl._executor.send_escape()
     ctrl._telemetry.record_command(
         "activate_offscreen_close_escape",
         view_id=view.view_id,

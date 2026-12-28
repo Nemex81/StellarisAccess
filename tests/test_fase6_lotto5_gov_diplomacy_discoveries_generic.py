@@ -156,6 +156,52 @@ class TestFase6Lotto5Views(unittest.TestCase):
         )
         self.assertEqual(default_items[0].kind, VirtualItemKind.BUTTON)
 
+    def test_edicts_hints_clipped_leaders_focus_key_and_main_bottom_labels(self) -> None:
+        from stellaris_core.views.ingame_hud_view import build_ingame_hud_view
+        from stellaris_core.views.leaders_traditions_view import build_leaders_view
+
+        i18n.set_language("it")
+        ew = WindowSnapshot(
+            "edicts_view", "interface/edicts_view.gui", 0x40, "edicts_view", True, True, True, 50,
+            (
+                _w("collapse_all_button", WidgetKind.BUTTON, "", "edicts_view/collapse_all_button"),
+                _w("policy_name", WidgetKind.TEXT, "Economia", "edicts_view/policy_list/row_0/policy_name"),
+                replace(_w("background", WidgetKind.BUTTON, "", "edicts_view/policy_list/row_0/background"), clipped=True),
+            ),
+        )
+        ev = build_edicts_policies_view(_snap(ew), ew)
+        self.assertTrue(bool(next(i for i in ev.items if i.item_id == "edicts:policies:collapse_all").hint))
+        pol_clip = next(i for i in ev.items if i.item_id == "edicts:policy:0")
+        self.assertTrue(pol_clip.clipped)
+        self.assertEqual(pol_clip.hint, "")
+
+        lw_main = WindowSnapshot("leaders_view", "interface/leaders_view.gui", 0x41, "leaders_view", True, True, True, 50, (_w("name", WidgetKind.TEXT, "Capitano", "leaders_view/list/row_0/name"),))
+        lw_pool = WindowSnapshot("leaders_view", "interface/leaders_view.gui", 0x42, "leaders_view", True, True, True, 50, (_w("name", WidgetKind.TEXT, "Recluta", "leaders_view/leader_pool/row_0/name"),))
+        self.assertEqual(build_leaders_view(_snap(lw_main), lw_main).focus_key, "leaders_view:main")
+        self.assertEqual(build_leaders_view(_snap(lw_pool), lw_pool).focus_key, "leaders_view:pool")
+
+        mg = WindowSnapshot("maingui", "interface/main.gui", 0x43, "maingui", True, True, True, 10, ())
+        mb = WindowSnapshot(
+            "main_bottom", "interface/main_bottom.gui", 0x44, "main_bottom", True, True, False, 12,
+            (
+                _w("system_rename_button", WidgetKind.BUTTON, "", "main_bottom/system_rename_button"),
+                _w("button_topbar_help", WidgetKind.BUTTON, "", "main_bottom/button_topbar_help"),
+                _w("toggle_mapmode_sectors", WidgetKind.BUTTON, "", "main_bottom/toggle_mapmode_sectors"),
+                _w("button_topbar_chat", WidgetKind.BUTTON, "", "main_bottom/button_topbar_chat"),
+                _w("button", WidgetKind.BUTTON, "", "main_bottom/button"),
+            ),
+        )
+        sn = ProbeSnapshot(ProviderStatus.READY, "ok", 1.0, 1234, "4.6.2", "maingui", 0, ViewportInfo(1536, 864, 1.0, 1.0, 1536, 864, 0, 0), (mg, mb), 1.0)
+        hv = build_ingame_hud_view(sn, mg)
+        b_ids = {i.item_id: i for i in hv.items if i.item_id.startswith("hud:bottom:")}
+        self.assertIn("hud:bottom:system_rename_button", b_ids)
+        self.assertIn("hud:bottom:button_topbar_help", b_ids)
+        self.assertIn("hud:bottom:toggle_mapmode_sectors", b_ids)
+        self.assertEqual(b_ids["hud:bottom:system_rename_button"].label, "Rinomina sistema")
+        self.assertTrue(bool(b_ids["hud:bottom:toggle_mapmode_sectors"].hint))
+        self.assertNotIn("hud:bottom:button_topbar_chat", b_ids)
+        self.assertNotIn("hud:bottom:button", b_ids)
+
 
 if __name__ == "__main__":
     unittest.main()

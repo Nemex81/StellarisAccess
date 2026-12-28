@@ -409,6 +409,72 @@ class TestFase6Lotto3Views(unittest.TestCase):
         self.assertIn("irreversibile", del_items[1].hint.lower())
         self.assertFalse(del_items[1].shortcut.startswith("Alt "))
 
+    def test_building_details_offscreen_close_uses_decisions_double_click(self) -> None:
+        import inspect
+        from stellaris_core.controller import AccessibilityController
+        from stellaris_core.speech_pipeline import SpeechPipeline
+        from stellaris_platform.action_executor import Win32ActionExecutor
+
+        sig = inspect.signature(Win32ActionExecutor.click_client)
+        self.assertIn("repeat", sig.parameters)
+
+        class _Prov:
+            def __init__(self, sn: ProbeSnapshot) -> None:
+                self._sn = sn
+
+            def read_snapshot(self) -> ProbeSnapshot:
+                return self._sn
+
+        class _Exec:
+            def __init__(self) -> None:
+                self.clicks: list[tuple[int, int, int]] = []
+                self.escapes = 0
+
+            def click_client(self, x: int, y: int, *, repeat: int = 1, auto_park: bool = True) -> tuple[bool, str]:
+                self.clicks.append((x, y, repeat))
+                return True, "ok"
+
+            def send_escape(self) -> tuple[bool, str]:
+                self.escapes += 1
+                return True, "ok"
+
+        class _Sink:
+            def speak(self, *_a, **_kw) -> None:
+                pass
+
+            def cancel(self) -> None:
+                pass
+
+            def tone(self, *_a, **_kw) -> None:
+                pass
+
+        i18n.set_language("it")
+        bw = WindowSnapshot(
+            "planet_view", "interface/planet_view.gui", 0x3A, "planet_view", True, True, True, 50,
+            (
+                _w("planet_name", WidgetKind.TEXT, "Terra", "planet_view/planet_name"),
+                _w("building_name", WidgetKind.TEXT, "Amministrazione Planetaria", "planet_view/side_bar_window/building_details_window/building_info/building_name/building_name"),
+                _w("close", WidgetKind.BUTTON, "Chiudi", "planet_view/side_bar_window/close", x=1496, y=117),
+                _w("decisions_button", WidgetKind.BUTTON, "Decisioni", "planet_view/summary_window/summary_side_window/planet_summary/decisions_button", x=980, y=262, enabled=True),
+            ),
+        )
+        bv = build_planet_view(_snap(bw), bw)
+        self.assertEqual(bv.title, "Dettagli Edificio")
+        self.assertEqual(bv.focus_key, "planet_view:building_details_window")
+
+        ex = _Exec()
+        ctrl = AccessibilityController(provider=_Prov(_snap(bw)), executor=ex, speech=SpeechPipeline(sink=_Sink()))
+        ctrl.poll_once()
+        v = ctrl.navigation.current_view
+        c_idx = next(idx for idx, i in enumerate(v.items) if i.item_id == "planet:sidebar:close")
+        ctrl.jump_to_item_index(c_idx)
+        ctrl.activate_current()
+        self.assertEqual(ex.clicks, [(1040, 276, 2)])
+        self.assertEqual(ex.escapes, 0)
+        self.assertTrue(ctrl.go_back())
+        self.assertEqual(ex.clicks, [(1040, 276, 2), (1040, 276, 2)])
+        self.assertEqual(ex.escapes, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

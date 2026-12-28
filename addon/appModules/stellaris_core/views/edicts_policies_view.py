@@ -6,6 +6,7 @@ import re
 
 from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
+from .generic_view_builder import clip_kwargs
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -88,6 +89,13 @@ def _build_policies_section(vis: list[RawWidgetNode], section: str) -> tuple[lis
                 section=section,
                 target_point=pt,
                 raw_path=collapse_btn.container_path,
+                hint=tr(
+                    "Invio espande o comprime tutte le categorie di politiche.",
+                    "Enter expands or collapses all policy categories.",
+                )
+                if (collapse_btn.enabled and pt is not None and not collapse_btn.clipped)
+                else "",
+                **clip_kwargs(collapse_btn),
             )
         )
 
@@ -158,6 +166,7 @@ def _build_policies_section(vis: list[RawWidgetNode], section: str) -> tuple[lis
                     target_point=pt,
                     raw_path=bg_btn.container_path if bg_btn is not None else cat_node.container_path,
                     hint=tr("Invio apre o chiude questa categoria di politiche.", "Enter expands or collapses this policy category.") if (btn_enabled and not (bg_btn.clipped if bg_btn is not None else False)) else "",
+                    **clip_kwargs(bg_btn),
                 )
             )
             continue
@@ -183,6 +192,7 @@ def _build_policies_section(vis: list[RawWidgetNode], section: str) -> tuple[lis
                     target_point=pt,
                     raw_path=bg_btn.container_path if bg_btn is not None else pol_node.container_path,
                     hint=tr("Invio espande o chiude le opzioni per questa politica.", "Enter expands or collapses options for this policy.") if (btn_enabled and not (bg_btn.clipped if bg_btn is not None else False)) else "",
+                    **clip_kwargs(bg_btn),
                 )
             )
 
@@ -210,6 +220,7 @@ def _build_policies_section(vis: list[RawWidgetNode], section: str) -> tuple[lis
                         target_point=opt_pt,
                         raw_path=opt_btn.container_path if opt_btn is not None else (opt_name.container_path if opt_name else ""),
                         hint=tr("Invio o Spazio seleziona questa opzione di politica.", "Enter or Space selects this policy option.") if (opt_enabled and not (opt_btn.clipped if opt_btn is not None else False)) else "",
+                        **clip_kwargs(opt_btn),
                     )
                 )
 

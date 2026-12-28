@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from .views.models import VirtualItem, VirtualView
+from .views.models import VirtualItem, VirtualItemKind, VirtualView
 
 _DATE_RE = re.compile(r"\b\d{4}\.\d{2}\.\d{2}\b")
 _PCT_RE = re.compile(r"(?<!\w)[+-]?\d+(?:[.,]\d+)?%")
@@ -39,6 +39,7 @@ class NavigationState:
         self._current_view: VirtualView | None = None
         self._current_index: int = 0
         self._memory_by_view: dict[str, str] = {}
+        self._memory_meta_by_view: dict[str, tuple[str, VirtualItemKind]] = {}
         self._last_change_kind: str = ""
 
     @property
@@ -65,6 +66,7 @@ class NavigationState:
         item = self.current_item()
         if view is not None and item is not None:
             self._memory_by_view[view.memory_key] = item.item_id
+            self._memory_meta_by_view[view.memory_key] = (item.section, item.kind)
 
     def apply_view(self, view: VirtualView) -> tuple[bool, bool]:
         """Update active view while preserving focus by item_id per memory_key (Zero Focus Drop)."""
@@ -114,11 +116,27 @@ class NavigationState:
         )
 
         new_index = 0
+        matched = False
         if preferred_id:
             for idx, item in enumerate(view.items):
                 if item.item_id == preferred_id:
                     new_index = idx
+                    matched = True
                     break
+            if not matched and view.view_id not in ("event_window", "popup_dialog"):
+                meta = self._memory_meta_by_view.get(view.memory_key)
+                if meta is not None:
+                    sec, kind = meta
+                    for idx, item in enumerate(view.items):
+                        if item.section == sec and item.kind == kind:
+                            new_index = idx
+                            matched = True
+                            break
+                    if not matched:
+                        for idx, item in enumerate(view.items):
+                            if item.section == sec:
+                                new_index = idx
+                                break
         elif not view_changed and not subview_changed and prev_view is not None:
             new_index = min(self._current_index, len(view.items) - 1)
 

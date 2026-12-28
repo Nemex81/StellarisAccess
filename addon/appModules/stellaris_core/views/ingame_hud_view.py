@@ -233,6 +233,8 @@ def build_ingame_hud_view(
                         section=sec_bottom,
                         target_point=mb.rect.client_center,
                         raw_path=mb.container_path,
+                        clipped=bool(mb.clipped),
+                        hint=tr("Invio attiva questo pulsante della barra inferiore.", "Enter activates this bottom toolbar button.") if (mb.enabled and not mb.covered and not mb.clipped) else "",
                     )
                 )
 

@@ -1246,7 +1246,11 @@ class AccessibilityController:
         else:
             self._last_exit_edit_key = None
         def _click_close(target_item, err_prefix: str) -> bool:
-            ok, reason = self._executor.send_escape() if _interaction_flow.is_point_outside_viewport(self, target_item.target_point) else self._executor.click_client(target_item.target_point.x, target_item.target_point.y)
+            if _interaction_flow.is_point_outside_viewport(self, target_item.target_point):
+                sb_res = _interaction_flow.try_close_offscreen_planet_sidebar(self, target_item)
+                ok, reason = sb_res if sb_res is not None else self._executor.send_escape()
+            else:
+                ok, reason = self._executor.click_client(target_item.target_point.x, target_item.target_point.y)
             self._telemetry.record_command("go_back", view_id=view.view_id, item_id=target_item.item_id, detail=f"ok={ok} reason={reason}")
             if not ok:
                 err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
