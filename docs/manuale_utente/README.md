@@ -1,6 +1,6 @@
-# Manuale Giocatore — StellarisAccess v1.8.5
+# Manuale Giocatore — StellarisAccess v1.8.6
 
-Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.8.5`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
+Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.8.6`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
 
 ---
 
@@ -10,7 +10,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - **Gioco**: Stellaris `4.6.2 (9281)` in esecuzione.
 - **Lingua dell'addon e del gioco**: StellarisAccess rileva automaticamente la lingua di NVDA (Italiano o Inglese) e consente di cambiarla in qualsiasi momento dalla finestra **Impostazioni StellarisAccess** (`Alt+Shift+S` o `NVDA+Alt+Shift+S`). Le stringhe del gioco restano gestite esclusivamente da Stellaris e dalle mod abilitate in `dlc_load.json`.
 - **Mod consigliata**: *Stellaris Traduzione Italiana* (Steam Workshop ID `2611194666`). La vecchia mod *Screen reader friendly UI* (`2184749828`) non e' necessaria ed e' sostituita dalle viste virtualizzate native.
-- **Installazione**: apri `dist\stellaris-1.8.5.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
+- **Installazione**: apri `dist\stellaris-1.8.6.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
 - **Sicurezza memoria e checksum**: StellarisAccess legge solo tramite `PROCESS_VM_READ`, non scrive mai nella memoria del gioco, non modifica alcun file nella cartella di installazione di Stellaris (`checksum_manifest.txt` intatto) ed e' pienamente compatibile con **Ironman**, **Obiettivi Steam** e **Multiplayer**.
 - **Nebbia di guerra rigorosa**: Atlante Galattico, segnalibri e monitor diplomatico espongono soltanto sistemi, iperlinee, corpi celesti e imperi legalmente conosciuti dal giocatore.
 

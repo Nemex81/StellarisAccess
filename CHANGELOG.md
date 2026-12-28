@@ -3,6 +3,13 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.8.6] — 2026-12-28 (Stabilità Finestre Evento: Anti-Flicker Z-Order, Avviso Console e Controlli Accessori)
+
+### Corretto e Migliorato
+- **Anti-flicker `event_window` (`oldgui_reader.py`, `window_readout.py`)**: aggiunto retry breve (`2` tentativi da `6ms`) su lettura array Z-order vuoti a metà frame in `_read_zorder_map_with_vtables`; aggiunta validazione diretta fail-closed sui puntatori dei pulsanti dell'ultimo evento visto (`_last_event_cache`, azzerata appena `visible == 0` o cambia PID); aggiunta deduplica sulla firma completa `(titolo, descrizione, opzioni)` per `2.5s` in `announce_view_change` per eliminare ri-annunci `CRITICAL` ripetuti dello stesso evento senza ritardare eventi nuovi.
+- **Avviso esplicito console di debug aperta su evento (`window_readout.py`)**: quando un evento è annunciato o riletto con `Ctrl+R` / `Numpad /` mentre la console di debug di Stellaris è aperta (`console_open=True`), aggiunge il promemoria bilingue IT/EN di premere backslash o `Escape` per chiuderla prima di rispondere.
+- **Copertura pulsanti accessori negli eventi letti via Z-order (`oldgui_reader.py`)**: estesa la scansione Z-order di `_read_event_window` per includere il testo `alien_message` e i pulsanti accessori specifici degli eventi (`focus_button`, `tts_button`, `speech_replay_button`, `message_settings_button`, `event_chain_goto_button`, `situation_goto_button`), escludendo gli indirizzi già appartenenti ad altre finestre note e mantenendo il solo `event_option_button` nel fallback Z-order per zero falsi positivi.
+
 ## [1.8.5] — 2026-12-28 (Fase 6 Lotto 5: Governo, Consiglio Agende, Editti, Leader, Tradizioni, Diplomazia, Guerra, Scoperte, Esplorazione e Motore Generico)
 
 ### Aggiunto e Migliorato

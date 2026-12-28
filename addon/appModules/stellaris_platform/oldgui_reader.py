@@ -99,6 +99,7 @@ class OldGuiMemoryProvider:
         self._sidebar_cache: tuple[tuple[int, int, int], tuple[RawWidgetNode, ...]] | None = None
         self._console_focus_cache: tuple[int, int, bool] | None = None
         self._last_frontend_widget_addrs: set[int] = set()
+        self._last_event_cache: tuple[int, tuple[int, ...], WindowSnapshot] | None = None
 
     def _get_loc(self) -> StellarisLocalisationResolver:
         if self._loc is None:
@@ -165,6 +166,7 @@ class OldGuiMemoryProvider:
         self._sidebar_cache = None
         self._console_focus_cache = None
         self._last_frontend_widget_addrs = set()
+        self._last_event_cache = None
 
     def _is_console_focused(self, focused_addr: int) -> bool:
         """Return True when Stellaris g_pGui->focus_object points to the debug console input."""
@@ -227,25 +229,32 @@ class OldGuiMemoryProvider:
         zmap: dict[int, int] = {}
         ordered_owners: list[int] = []
         owner_vtables: dict[int, int] = {}
-        rank = 0
-        for key in ("zorder_primary_array", "zorder_secondary_array"):
-            arr_addr = gfx_ptr + parse_int(cfg[key])
-            nodes = read_carray_ptrs(self._reader, arr_addr, self._schema, max_count=max_z)
-            if not nodes:
-                continue
-            for node_ptr in nodes:
-                if not is_valid_user_ptr(node_ptr):
+        for attempt in range(3):
+            zmap.clear()
+            ordered_owners.clear()
+            owner_vtables.clear()
+            rank = 0
+            for key in ("zorder_primary_array", "zorder_secondary_array"):
+                arr_addr = gfx_ptr + parse_int(cfg[key])
+                nodes = read_carray_ptrs(self._reader, arr_addr, self._schema, max_count=max_z)
+                if not nodes:
                     continue
-                owner = read_u64(self._reader, node_ptr + go_owner_off)
-                if owner is None or not is_valid_user_ptr(owner):
-                    continue
-                vtable = read_u64(self._reader, owner)
-                if vtable is None or not is_in_rdata(vtable, module_base, self._schema):
-                    continue
-                zmap[owner] = rank
-                ordered_owners.append(owner)
-                owner_vtables[owner] = vtable
-                rank += 1
+                for node_ptr in nodes:
+                    if not is_valid_user_ptr(node_ptr):
+                        continue
+                    owner = read_u64(self._reader, node_ptr + go_owner_off)
+                    if owner is None or not is_valid_user_ptr(owner):
+                        continue
+                    vtable = read_u64(self._reader, owner)
+                    if vtable is None or not is_in_rdata(vtable, module_base, self._schema):
+                        continue
+                    zmap[owner] = rank
+                    ordered_owners.append(owner)
+                    owner_vtables[owner] = vtable
+                    rank += 1
+            if ordered_owners or attempt >= 2:
+                break
+            time.sleep(0.006)
         return (zmap, ordered_owners, owner_vtables)
 
     def _read_zorder_map(
@@ -2052,14 +2061,59 @@ class OldGuiMemoryProvider:
         ordered_z_owners: list[int],
         raw_nodes: list[dict[str, Any]] | None,
         owner_vtables: dict[int, int] | None = None,
+        pid: int = 0,
+        exclude_addrs: set[int] | None = None,
     ) -> WindowSnapshot | None:
-        """Detect visible EventWindow popups from CGui roots or event_option_button Z-order."""
+        """Detect visible EventWindow popups from CGui roots, Z-order, or validated cached pointers."""
         ev_cfg = self._schema.get("events", {})
         if not isinstance(ev_cfg, dict):
             return None
         markers = tuple(str(m).lower() for m in ev_cfg.get("template_markers", ("eventwindow", "event_window")))
-        opt_btn_name = str(ev_cfg.get("option_button_type_name", "event_option_button"))
+        opt_btn_name = str(ev_cfg.get("option_button_type_name", "event_option_button")).lower()
+        # Only event-specific accessory buttons in free Z-order scan (never generic close/cancel from other windows).
+        acc_btn_names = (
+            "focus_button",
+            "tts_button",
+            "speech_replay_button",
+            "message_settings_button",
+            "event_chain_goto_button",
+            "situation_goto_button",
+        )
+        txt_names = ("title", "description", "event_chain", "situation_title", "alien_message")
         cw_sub = parse_int(self._schema["ccontainer_window"]["gui_object_offset"])
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+        excluded = exclude_addrs or set()
+
+        def _cache_and_return(ev_snap: WindowSnapshot, track_addrs: tuple[int, ...] | None = None) -> WindowSnapshot:
+            btn_addrs = track_addrs if track_addrs is not None else tuple(
+                w.address for w in ev_snap.widgets if w.kind == WidgetKind.BUTTON and w.visible
+            )
+            if pid > 0 and btn_addrs:
+                self._last_event_cache = (pid, btn_addrs, ev_snap)
+            return ev_snap
+
+        def _validate_cached_event() -> WindowSnapshot | None:
+            cache = self._last_event_cache
+            if cache is None:
+                return None
+            c_pid, c_btn_addrs, c_snap = cache
+            if pid <= 0 or c_pid != pid or not c_btn_addrs:
+                self._last_event_cache = None
+                return None
+            for addr in c_btn_addrs:
+                if not is_valid_user_ptr(addr):
+                    continue
+                if read_u64(self._reader, addr) != vt_btn:
+                    continue
+                if (read_u8(self._reader, addr + go_vis_off) or 0) != 0:
+                    return c_snap
+            self._last_event_cache = None
+            return None
 
         # 1. Primary path: check CGui root_objects_array for event window containers.
         roots = read_carray_ptrs(
@@ -2081,20 +2135,16 @@ class OldGuiMemoryProvider:
                 focused_addr=focused_addr, zmap=zmap, raw_nodes=raw_nodes,
             )
             if snap is not None and snap.visible:
-                return snap
+                return _cache_and_return(snap)
 
-        # 2. Fallback path: detect live visible event_option_button entries in Z-order.
+        # 2. Fallback path: detect live visible event option buttons in Z-order.
         if not ordered_z_owners:
-            return None
-        vts = self._schema["vtables_rva"]
-        vt_btn = module_base + parse_int(vts["CButton"])
-        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
-        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
-        type_name_off = parse_int(self._schema["widgets"].get("button_type_name_std_string", "0x48"))
-        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+            return _validate_cached_event()
 
         opt_buttons: list[RawWidgetNode] = []
+        opt_addrs: set[int] = set()
         first_opt_idx = -1
+        last_opt_idx = -1
         for idx, owner in enumerate(ordered_z_owners):
             if not is_valid_user_ptr(owner):
                 continue
@@ -2106,7 +2156,8 @@ class OldGuiMemoryProvider:
             tp = read_u64(self._reader, owner + go_type_off)
             if tp is None or not is_valid_user_ptr(tp):
                 continue
-            if read_std_string(self._reader, tp + type_name_off, max_len=64) != opt_btn_name:
+            tname_low = (read_std_string(self._reader, tp + type_name_off, max_len=64) or "").lower()
+            if tname_low != opt_btn_name or owner in excluded:
                 continue
             nd = self._read_widget_entry(
                 widget_ptr=owner, widget_name=f"event_option_button_{len(opt_buttons)}",
@@ -2117,41 +2168,64 @@ class OldGuiMemoryProvider:
             if nd is not None and nd.visible:
                 if first_opt_idx < 0:
                     first_opt_idx = idx
+                last_opt_idx = idx
                 opt_buttons.append(nd)
+                opt_addrs.add(owner)
         if not opt_buttons:
-            return None
+            return _validate_cached_event()
 
-        # Collect nearby preceding Title and description texts in Z-order.
+        # Collect nearby Title/description texts and accessory buttons in Z-order.
         event_widgets: list[RawWidgetNode] = []
-        start_scan = max(0, first_opt_idx - 20)
-        for idx in range(start_scan, first_opt_idx):
+        accessory_buttons: list[RawWidgetNode] = []
+        start_scan = max(0, first_opt_idx - 25)
+        end_scan = min(len(ordered_z_owners), last_opt_idx + 12)
+        for idx in range(start_scan, end_scan):
             owner = ordered_z_owners[idx]
-            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
-            if vt != vt_txt:
+            if owner in opt_addrs or owner in excluded:
                 continue
-            tp = read_u64(self._reader, owner + go_type_off)
-            tname = read_std_string(self._reader, tp + type_name_off, max_len=64) if (tp and is_valid_user_ptr(tp)) else ""
-            if tname.lower() in ("title", "description", "event_chain", "situation_title"):
-                tnd = self._read_widget_entry(
-                    widget_ptr=owner, widget_name=tname, kind=WidgetKind.TEXT,
-                    gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
-                    ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
-                    container_path="event_window",
-                )
-                if tnd is not None and tnd.visible and tnd.text.strip():
-                    event_widgets.append(tnd)
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt == vt_txt:
+                tp = read_u64(self._reader, owner + go_type_off)
+                tname = read_std_string(self._reader, tp + type_name_off, max_len=64) if (tp and is_valid_user_ptr(tp)) else ""
+                if tname.lower() in txt_names:
+                    tnd = self._read_widget_entry(
+                        widget_ptr=owner, widget_name=tname, kind=WidgetKind.TEXT,
+                        gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                        ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                        container_path="event_window",
+                    )
+                    if tnd is not None and tnd.visible and tnd.text.strip():
+                        event_widgets.append(tnd)
+            elif vt == vt_btn:
+                if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                    continue
+                tp = read_u64(self._reader, owner + go_type_off)
+                tname_low = (read_std_string(self._reader, tp + type_name_off, max_len=64) or "").lower() if (tp and is_valid_user_ptr(tp)) else ""
+                if tname_low in acc_btn_names:
+                    bnd = self._read_widget_entry(
+                        widget_ptr=owner, widget_name=tname_low, kind=WidgetKind.BUTTON,
+                        gui_ptr=gui_ptr, module_base=module_base, viewport=viewport,
+                        ancestor_visible=True, focused_addr=focused_addr, zmap=zmap,
+                        container_path="event_window",
+                    )
+                    if bnd is not None and bnd.visible:
+                        accessory_buttons.append(bnd)
         event_widgets.extend(opt_buttons)
+        event_widgets.extend(accessory_buttons)
         eff_z = max(w.z_index for w in event_widgets)
-        return WindowSnapshot(
-            name="event_window",
-            template_name="interface/eventwindow.gui",
-            address=opt_buttons[0].address,
-            source="event_window",
-            visible=True,
-            enabled=True,
-            active=False,
-            z_index=eff_z,
-            widgets=tuple(event_widgets),
+        return _cache_and_return(
+            WindowSnapshot(
+                name="event_window",
+                template_name="interface/eventwindow.gui",
+                address=opt_buttons[0].address,
+                source="event_window",
+                visible=True,
+                enabled=True,
+                active=False,
+                z_index=eff_z,
+                widgets=tuple(event_widgets),
+            ),
+            track_addrs=tuple(b.address for b in opt_buttons),
         )
 
     def _read_context_orders_window(
@@ -3207,6 +3281,7 @@ class OldGuiMemoryProvider:
                 if tech_snap is not None and tech_snap.visible:
                     seen_windows.add(tech_snap.address)
                     windows.append(tech_snap)
+                known_ev_exclude = {w.address for win in windows for w in win.widgets}
                 ev_snap = self._read_event_window(
                     gui_ptr=gui_ptr,
                     module_base=module_base,
@@ -3216,6 +3291,8 @@ class OldGuiMemoryProvider:
                     ordered_z_owners=ordered_z_owners,
                     raw_nodes=raw_nodes,
                     owner_vtables=owner_vtables,
+                    pid=pid,
+                    exclude_addrs=known_ev_exclude,
                 )
                 if ev_snap is not None and ev_snap.visible:
                     seen_windows.add(ev_snap.address)

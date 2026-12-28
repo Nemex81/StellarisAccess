@@ -1,6 +1,9 @@
-# StellarisAccess v1.8.5 (Fase 6 Lotto 5: Governo, Consiglio, Diplomazia, Scoperte, Motore Generico e Manuale)
+# StellarisAccess v1.8.6 (Stabilità Finestre Evento: Anti-Flicker, Avviso Console e Controlli Accessori)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.8.6
+- **Stabilità finestre evento (`oldgui_reader.py`, `window_readout.py`)**: retry breve su Z-order vuoto a metà frame, cache validata fail-closed sui soli pulsanti opzione dell'evento attivo, deduplica per firma `(titolo, descrizione, opzioni)` (`2.5s`), avviso bilingue IT/EN se la console di debug è aperta durante un evento ed estensione scansione pulsanti accessori specifici su Z-order (esclusi controlli di altre finestre note).
 
 ## Novita' v1.8.5
 - **Revisione finale Fase 6 (`10` moduli + manuale utente)**: estrazione del pannello secondario agende/seggi in `council_view` (`focus_key="council_view:side"` vs `"council_view:main"`) e `hint=desc` su `empire:menu`; hint bilingui sicuri in `edicts_policies_view.py` (tupla sezioni invariata), `leaders_traditions_view.py` (`focus_key` `traditions_view:alt`/`overview`), `diplomacy_view.py` (filtro `filters` invariato), `federation_war_view.py`, `discoveries_view.py` (`cull` protetto), `exploration_views.py` (`info_first=True`), `politics_extra_views.py`, `megastructure_system_views.py`; `generic_view_builder.py` con `announce_value=True` sui dropdown, `info_first: bool = False`, opzioni `/expanded` portate in cima (`focus_key="...:dropdown"`) e helper `enrich_generic_items_hints`. Manuale giocatore aggiornato a `v1.8.5`.
@@ -66,7 +69,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.5`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.6`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer
@@ -82,7 +85,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.8.5`: suite automatica `unittest` (`274/274` test superati, inclusi Fase 5 Lotti 1–6, Fase 6 Lotti 1–5 e verifiche E2E/audit live con `0` anomalie), purezza AST e contratti di packaging.
+Stato verificato su `v1.8.6`: suite automatica `unittest` (`278/278` test superati, inclusa stabilità `event_window`), purezza AST e contratti di packaging.
 
 ## Autori
 

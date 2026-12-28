@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>StellarisAccess 1.8.5</title>
+<title>StellarisAccess 1.8.6</title>
 </head>
 <body>
-<h1>StellarisAccess 1.8.5</h1>
+<h1>StellarisAccess 1.8.6</h1>
 <p>NVDA add-on making Paradox Interactive's Stellaris (4.6.2 Corona Borealis, checksum 9281, Steam build 27144646) accessible via keyboard and Numpad through strictly external read-only inspection (no OCR, no game file changes).</p>
 
 <h2>Requirements</h2>
@@ -18,11 +18,15 @@
 
 <h2>Installation</h2>
 <ul>
-<li>Open stellaris-1.8.5.nvda-addon with NVDA and confirm installation.</li>
+<li>Open stellaris-1.8.6.nvda-addon with NVDA and confirm installation.</li>
 <li>Restart NVDA.</li>
 <li>Launch Stellaris: the add-on activates automatically.</li>
 </ul>
 
+<h2>New in v1.8.6</h2>
+<ul>
+<li><strong>Event window stability</strong>: eliminated Z-order flicker that re-announced the same event (Z-order retry, fail-closed direct pointer validation, and event-signature deduplication), added an explicit warning when the debug console is open during an event, and expanded accessory/variant button scanning on Z-order.</li>
+</ul>
 <h2>New in v1.8.5</h2>
 <ul>
 <li><strong>Government, Council (Agendas), Edicts, Leaders, Traditions, Diplomacy, War, Discoveries, Exploration, and Generic Engine polish</strong>: extracted Council agenda/seat side panel with separate focus memory, expanded dropdown options lifted to top with auto-focus, narrative-first ordering on anomaly/archaeology/rift views, guarded bilingual hints across all remaining views, and updated user manual.</li>

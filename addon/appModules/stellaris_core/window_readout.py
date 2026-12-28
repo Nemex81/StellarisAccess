@@ -105,18 +105,27 @@ def format_window_readout(
     *,
     force_full: bool = False,
     summary_fn: Callable[[AccessibilityController, VirtualView], str] | None = None,
+    console_open: bool | None = None,
 ) -> str:
     """Format Level 1/2 window readout or full on-demand Ctrl+R summary (bilingual IT/EN)."""
     vid = view.view_id or ""
 
     # Event windows preserve full narrative / options contract at all times.
     if vid == "event_window":
+        is_console = bool(getattr(ctrl, "_last_console_open", False)) if console_open is None else bool(console_open)
         ev_text = format_event_full_text(view) if force_full else format_event_announcement(view)
         ev_hint = tr(
             "Tasti rapidi: Su e Giù; Invio; Ctrl R rilegge.",
             "Shortcuts: Up and Down; Enter; Ctrl R rereads.",
         )
         parts = [_ensure_period(ev_text)]
+        if is_console:
+            parts.append(
+                tr(
+                    "Attenzione: console di debug aperta, premi backslash o Escape per chiuderla prima di rispondere all'evento.",
+                    "Warning: debug console is open, press backslash or Escape to close it before answering the event.",
+                )
+            )
         if not _contains_ci(ev_text, "ctrl r"):
             parts.append(ev_hint)
         return " ".join(p for p in parts if p)
@@ -201,9 +210,19 @@ def announce_view_change(
 
     # Priority event windows always announce CRITICAL even with console open or auto-read off.
     if vid == "event_window":
+        ev_desc = next((i.value for i in view.items if i.item_id == "event:desc"), "")
+        ev_opts = tuple(i.label for i in view.items if i.item_id.startswith("event:opt:"))
+        ev_sig = (view.subtitle, ev_desc, ev_opts)
+        now = ctrl._clock()
+        last_sig = getattr(ctrl, "_last_event_sig", None)
+        last_ts = float(getattr(ctrl, "_last_event_ts", -999.0) or -999.0)
+        if last_sig == ev_sig and (now - last_ts) < 2.5:
+            return
+        ctrl._last_event_sig = ev_sig
+        ctrl._last_event_ts = now
         ctrl._telemetry.record_event("event_window", f"opened title={view.subtitle!r}")
-        ev_msg = format_window_readout(ctrl, view, force_full=False)
-        ctrl._feed_history.record("event", ev_msg, ctrl._clock())
+        ev_msg = format_window_readout(ctrl, view, force_full=False, console_open=console_open)
+        ctrl._feed_history.record("event", ev_msg, now)
         ctrl._speech.say(
             ev_msg,
             priority=SpeechPriority.CRITICAL,
