@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, WidgetKind, WindowSnapshot
-from .generic_view_builder import build_structured_items, clean_inline
+from .generic_view_builder import build_structured_items, clean_inline, enrich_generic_items_hints
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _SYS_META: dict[str, tuple[str, str, str]] = {
@@ -78,6 +78,7 @@ def build_megastructure_system_view(
             section_text=sec_info,
             assign_generic_close=False,
             max_items=240,
+            info_first=(vid in ("advisor_window", "tutorial_mission_window", "tutorial_mission_window_docked", "startup_info_view", "focus_completed", "credits")),
         )
     )
 
@@ -98,9 +99,13 @@ def build_megastructure_system_view(
                 section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
+                clipped=bool(close_btn.clipped),
             )
         )
 
+    items = enrich_generic_items_hints(items)
+    dd_sec_lbl = tr("Opzioni Menu a Tendina", "Dropdown Options")
+    fk = f"{vid}:dropdown" if any(i.section == dd_sec_lbl for i in items) else ""
     sections: list[str] = []
     for it in items:
         if it.section not in sections:
@@ -113,4 +118,5 @@ def build_megastructure_system_view(
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key=fk,
     )

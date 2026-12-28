@@ -7,7 +7,7 @@ import re
 from ..i18n import is_english, tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .edicts_policies_view import build_edicts_policies_view
-from .generic_view_builder import build_structured_items
+from .generic_view_builder import build_structured_items, enrich_generic_items_hints
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -83,7 +83,7 @@ def _add_tabs(
         btn = _find_btn(vis, names)
         if btn is not None:
             is_act = (iid == active_tab_id) if active_tab_id is not None else btn.name.lower().endswith("_active")
-            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.TAB, enabled=True, checked=is_act, focused=False, section=section, target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path))
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.TAB, enabled=True, checked=is_act, focused=False, section=section, target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path, clipped=bool(btn.clipped)))
 
 
 def _add_text_and_buttons(
@@ -102,15 +102,15 @@ def _add_text_and_buttons(
 def _add_close(items: list[VirtualItem], vis: list[RawWidgetNode], close_id: str, label: str, names: tuple[str, ...]) -> None:
     btn = _find_btn(vis, names)
     if btn is not None and btn.rect and btn.rect.client_center:
-        items.append(VirtualItem(item_id=close_id, label=label, value="", kind=VirtualItemKind.BUTTON, enabled=bool(btn.enabled), checked=None, focused=False, section=tr("Azioni", "Actions"), target_point=btn.rect.client_center, raw_path=btn.container_path))
+        items.append(VirtualItem(item_id=close_id, label=label, value="", kind=VirtualItemKind.BUTTON, enabled=bool(btn.enabled), checked=None, focused=False, section=tr("Azioni", "Actions"), target_point=btn.rect.client_center, raw_path=btn.container_path, clipped=bool(btn.clipped)))
 
 
 def build_empire_launcher_view() -> VirtualView:
     """Build the Alt+U quick launcher covering all 12 left-sidebar panels."""
     entries = get_empire_menu_entries()
     sec = tr("Impero e Diplomazia", "Empire and Diplomacy")
-    items = [VirtualItem(item_id=f"empire:open:{key}", label=label, value=desc, kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec, target_point=None) for key, label, desc, _path, _fy in entries]
-    items.append(VirtualItem(item_id="empire:close", label=tr("Chiudi Menu Impero", "Close Empire Menu"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec, target_point=None))
+    items = [VirtualItem(item_id=f"empire:open:{key}", label=label, value=desc, kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec, target_point=None, hint=desc) for key, label, desc, _path, _fy in entries]
+    items.append(VirtualItem(item_id="empire:close", label=tr("Chiudi Menu Impero", "Close Empire Menu"), value=tr("Torna alla schermata precedente.", "Returns to the previous screen."), kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec, target_point=None, hint=tr("Chiude il Menu Impero (Escape).", "Closes the Empire Menu (Escape).")))
     from ..shortcut_flow import enrich_view_shortcuts_and_hints
 
     return enrich_view_shortcuts_and_hints(
@@ -145,10 +145,19 @@ def _build_gov_family_view(
     vis = [w for w in win.widgets if w.visible and not w.covered]
     items: list[VirtualItem] = []
 
+    has_side = False
     if side_close_names:
         sc_btn = _find_btn(vis, side_close_names)
         if sc_btn is not None and sc_btn.rect and sc_btn.rect.client_center:
-            items.append(VirtualItem(item_id="gov:side:close", label=tr("Chiudi pannello agenda o sblocco", "Close agenda or unlock panel"), value="", kind=VirtualItemKind.BUTTON, enabled=bool(sc_btn.enabled), checked=None, focused=False, section=tr("Pannello Secondario", "Secondary Panel"), target_point=sc_btn.rect.client_center, raw_path=sc_btn.container_path))
+            has_side = True
+            sc_parent = (sc_btn.container_path.rsplit("/", 1)[0].lower() + "/") if ("/" in sc_btn.container_path and sc_btn.container_path.count("/") >= 2) else ""
+            if sc_parent:
+                side_nodes = [w for w in vis if w.container_path.lower().startswith(sc_parent)]
+                if side_nodes:
+                    items.extend(build_structured_items(side_nodes, prefix="gov:side", exclude_names=set(side_close_names) | {"close", "close_button"}, section_edit=tr("Pannello Secondario", "Secondary Panel"), section_ctrl=tr("Pannello Secondario", "Secondary Panel"), section_rows=tr("Pannello Secondario", "Secondary Panel"), section_text=tr("Pannello Secondario", "Secondary Panel"), assign_generic_close=False, max_items=120))
+                    side_addrs = {w.address for w in side_nodes}
+                    vis = [w for w in vis if w.address not in side_addrs]
+            items.append(VirtualItem(item_id="gov:side:close", label=tr("Chiudi pannello agenda o sblocco", "Close agenda or unlock panel"), value="", kind=VirtualItemKind.BUTTON, enabled=bool(sc_btn.enabled), checked=None, focused=False, section=tr("Pannello Secondario", "Secondary Panel"), target_point=sc_btn.rect.client_center, raw_path=sc_btn.container_path, clipped=bool(sc_btn.clipped)))
 
     _add_tabs(items, vis, tab_specs, tr("Schede", "Tabs"), active_tab_id=active_tab_id)
     exclude = {"close", "close_button", "close_agenda_button", "close_council_unlock_button"}
@@ -156,9 +165,12 @@ def _build_gov_family_view(
         exclude.update(n.lower() for n in names)
     _add_text_and_buttons(items, vis, prefix="gov", exclude_names=exclude, section_text=sec_main, section_btn=sec_act)
     _add_close(items, vis, "gov:action:close", tr(f"Chiudi {title}", f"Close {title}"), ("close", "close_button"))
+    items = enrich_generic_items_hints(items)
 
+    dd_sec_lbl = tr("Opzioni Menu a Tendina", "Dropdown Options")
+    fk = f"{view_id}:side" if has_side else (f"{view_id}:dropdown" if any(i.section == dd_sec_lbl for i in items) else "")
     first_txt = next((i.label for i in items if i.kind == VirtualItemKind.TEXT and i.label), "")
-    return VirtualView(view_id=view_id, title=title, subtitle=first_txt[:80] if first_txt else "", sections=_dedup_sections(items), items=tuple(items), escape_closes=True)
+    return VirtualView(view_id=view_id, title=title, subtitle=first_txt[:80] if first_txt else "", sections=_dedup_sections(items), items=tuple(items), escape_closes=True, focus_key=fk)
 
 
 def _council_tabs() -> tuple[tuple[str, tuple[str, ...], str], ...]:
@@ -204,6 +216,38 @@ def build_council_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
     sec_side = tr("Pannello Secondario", "Secondary Panel")
 
     sc_btn = _find_btn(vis, ("close_agenda_button", "close_council_unlock_button"))
+    sc_parent = (
+        sc_btn.container_path.rsplit("/", 1)[0].lower() + "/"
+        if (sc_btn is not None and "/" in sc_btn.container_path and sc_btn.container_path.count("/") >= 2)
+        else ""
+    )
+    _side_tokens = (
+        "/choose_agenda_view/", "/choose_council_slot_view/",
+        "/agenda_list_window/", "/agenda_list_box/",
+        "/council_slots_container/", "/unlock_council_list_box/",
+    )
+    side_nodes = [
+        w for w in vis
+        if any(t in w.container_path.lower() for t in _side_tokens)
+        or (sc_parent and w.container_path.lower().startswith(sc_parent))
+    ]
+    has_side = bool((sc_btn is not None and sc_btn.rect and sc_btn.rect.client_center) or side_nodes)
+    if side_nodes:
+        items.extend(
+            build_structured_items(
+                side_nodes,
+                prefix="gov:side",
+                exclude_names={"close_agenda_button", "close_council_unlock_button", "close", "close_button"},
+                section_edit=sec_side,
+                section_ctrl=sec_side,
+                section_rows=sec_side,
+                section_text=sec_side,
+                assign_generic_close=False,
+                max_items=120,
+            )
+        )
+        side_addrs = {w.address for w in side_nodes}
+        vis = [w for w in vis if w.address not in side_addrs]
     if sc_btn is not None and sc_btn.rect and sc_btn.rect.client_center:
         items.append(
             VirtualItem(
@@ -217,6 +261,8 @@ def build_council_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
                 section=sec_side,
                 target_point=sc_btn.rect.client_center,
                 raw_path=sc_btn.container_path,
+                clipped=bool(sc_btn.clipped),
+                hint=tr("Chiude il pannello agenda o sblocco seggio (Escape).", "Closes the agenda or council seat panel (Escape).") if (sc_btn.enabled and not sc_btn.clipped) else "",
             )
         )
 
@@ -465,6 +511,7 @@ def build_council_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
             )
 
     _add_close(items, vis, "gov:action:close", tr(f"Chiudi {title}", f"Close {title}"), ("close", "close_button"))
+    items = enrich_generic_items_hints(items)
     return VirtualView(
         view_id="council_view",
         title=title,
@@ -472,6 +519,7 @@ def build_council_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
         sections=_dedup_sections(items),
         items=tuple(items),
         escape_closes=True,
+        focus_key="council_view:side" if has_side else "council_view:main",
     )
 
 

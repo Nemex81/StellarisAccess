@@ -6,7 +6,7 @@ import re
 
 from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
-from .generic_view_builder import build_structured_items
+from .generic_view_builder import build_structured_items, enrich_generic_items_hints
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -58,16 +58,19 @@ def _build_fw_view(
         btn = _find_btn(vis, names)
         if btn is not None:
             is_act = btn.name.lower().endswith("_active")
-            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.TAB, enabled=True, checked=is_act, focused=False, section=tr("Schede", "Tabs"), target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path))
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.TAB, enabled=True, checked=is_act, focused=False, section=tr("Schede", "Tabs"), target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path, clipped=bool(btn.clipped)))
 
     items.extend(build_structured_items(vis, prefix="fw", exclude_names=exclude, section_edit=tr("Campi di Testo", "Text Fields"), section_ctrl=sec_act, section_rows=sec_act, section_text=sec_main, assign_generic_close=False, max_items=240))
 
     close_btn = _find_btn(vis, ("close", "close_button"))
     if close_btn is not None and close_btn.rect and close_btn.rect.client_center:
-        items.append(VirtualItem(item_id="fw:action:close", label=tr(f"Chiudi {title}", f"Close {title}"), value="", kind=VirtualItemKind.BUTTON, enabled=bool(close_btn.enabled), checked=None, focused=False, section=tr("Azioni", "Actions"), target_point=close_btn.rect.client_center, raw_path=close_btn.container_path))
+        items.append(VirtualItem(item_id="fw:action:close", label=tr(f"Chiudi {title}", f"Close {title}"), value="", kind=VirtualItemKind.BUTTON, enabled=bool(close_btn.enabled), checked=None, focused=False, section=tr("Azioni", "Actions"), target_point=close_btn.rect.client_center, raw_path=close_btn.container_path, clipped=bool(close_btn.clipped)))
 
+    items = enrich_generic_items_hints(items)
+    dd_sec_lbl = tr("Opzioni Menu a Tendina", "Dropdown Options")
+    fk = f"{view_id}:dropdown" if any(i.section == dd_sec_lbl for i in items) else ""
     sub = next((i.label for i in items if i.kind == VirtualItemKind.TEXT and i.label), "")
-    return VirtualView(view_id=view_id, title=title, subtitle=sub[:80], sections=_dedup_sections(items), items=tuple(items), escape_closes=True)
+    return VirtualView(view_id=view_id, title=title, subtitle=sub[:80], sections=_dedup_sections(items), items=tuple(items), escape_closes=True, focus_key=fk)
 
 
 def build_federation_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:

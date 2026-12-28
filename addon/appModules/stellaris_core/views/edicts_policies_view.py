@@ -157,6 +157,7 @@ def _build_policies_section(vis: list[RawWidgetNode], section: str) -> tuple[lis
                     section=section,
                     target_point=pt,
                     raw_path=bg_btn.container_path if bg_btn is not None else cat_node.container_path,
+                    hint=tr("Invio apre o chiude questa categoria di politiche.", "Enter expands or collapses this policy category.") if (btn_enabled and not (bg_btn.clipped if bg_btn is not None else False)) else "",
                 )
             )
             continue
@@ -181,6 +182,7 @@ def _build_policies_section(vis: list[RawWidgetNode], section: str) -> tuple[lis
                     section=section,
                     target_point=pt,
                     raw_path=bg_btn.container_path if bg_btn is not None else pol_node.container_path,
+                    hint=tr("Invio espande o chiude le opzioni per questa politica.", "Enter expands or collapses options for this policy.") if (btn_enabled and not (bg_btn.clipped if bg_btn is not None else False)) else "",
                 )
             )
 
@@ -207,6 +209,7 @@ def _build_policies_section(vis: list[RawWidgetNode], section: str) -> tuple[lis
                         section=section,
                         target_point=opt_pt,
                         raw_path=opt_btn.container_path if opt_btn is not None else (opt_name.container_path if opt_name else ""),
+                        hint=tr("Invio o Spazio seleziona questa opzione di politica.", "Enter or Space selects this policy option.") if (opt_enabled and not (opt_btn.clipped if opt_btn is not None else False)) else "",
                     )
                 )
 
@@ -275,6 +278,7 @@ def _build_edicts_section(vis: list[RawWidgetNode], section: str) -> tuple[list[
                 section=section,
                 target_point=pt,
                 raw_path=sel_btn.container_path if sel_btn is not None else (name_node.container_path if name_node else ""),
+                hint=tr("Invio o Spazio attiva o disattiva questo editto.", "Enter or Space toggles this edict.") if (enabled and not (sel_btn.clipped if sel_btn is not None else False)) else "",
             )
         )
 
@@ -309,6 +313,7 @@ def _build_tabs_section(vis: list[RawWidgetNode], section: str) -> list[VirtualI
                 section=section,
                 target_point=pt,
                 raw_path=btn.container_path,
+                hint=tr("Invio apre questa scheda di governo.", "Enter opens this government tab.") if (btn.enabled and pt is not None and not btn.clipped) else "",
             )
         )
     return items

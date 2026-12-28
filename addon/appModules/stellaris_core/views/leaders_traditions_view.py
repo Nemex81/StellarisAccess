@@ -7,7 +7,7 @@ import re
 
 from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, ScreenPoint, WidgetKind, WindowSnapshot
-from .generic_view_builder import build_structured_items
+from .generic_view_builder import build_structured_items, enrich_generic_items_hints
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -136,17 +136,20 @@ def _build_generic_lt_view(
         if matching_btns:
             is_act = any(b.name.lower().endswith(("_active", "_selected")) for b in matching_btns)
             btn = next((b for b in matching_btns if _clean(b.text)), matching_btns[0])
-            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.TAB, enabled=True, checked=is_act, focused=False, section=tr("Schede", "Tabs"), target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path))
+            items.append(VirtualItem(item_id=iid, label=_clean(btn.text) or fb_lbl, value=tr("attiva", "active") if is_act else "", kind=VirtualItemKind.TAB, enabled=True, checked=is_act, focused=False, section=tr("Schede", "Tabs"), target_point=btn.rect.client_center if btn.rect else None, raw_path=btn.container_path, clipped=bool(btn.clipped)))
 
     exclude_extra = {"leader_pool_close", "selected", "selected_entry"}
     items.extend(build_structured_items(vis, prefix="lt", exclude_names=exclude | exclude_extra, section_edit=tr("Campi di Testo", "Text Fields"), section_ctrl=sec_act, section_rows=sec_act, section_text=sec_main, assign_generic_close=False, max_items=240))
 
     close_btn = _find_btn(vis, ("close", "close_button", "leader_pool_close"))
     if close_btn is not None and close_btn.rect and close_btn.rect.client_center:
-        items.append(VirtualItem(item_id="lt:action:close", label=tr(f"Chiudi {title}", f"Close {title}"), value="", kind=VirtualItemKind.BUTTON, enabled=bool(close_btn.enabled), checked=None, focused=False, section=tr("Azioni", "Actions"), target_point=close_btn.rect.client_center, raw_path=close_btn.container_path))
+        items.append(VirtualItem(item_id="lt:action:close", label=tr(f"Chiudi {title}", f"Close {title}"), value="", kind=VirtualItemKind.BUTTON, enabled=bool(close_btn.enabled), checked=None, focused=False, section=tr("Azioni", "Actions"), target_point=close_btn.rect.client_center, raw_path=close_btn.container_path, clipped=bool(close_btn.clipped)))
 
+    items = enrich_generic_items_hints(items)
+    dd_sec_lbl = tr("Opzioni Menu a Tendina", "Dropdown Options")
+    fk = f"{view_id}:dropdown" if any(i.section == dd_sec_lbl for i in items) else ""
     sub = next((i.label for i in items if i.kind == VirtualItemKind.TEXT and i.label), "")
-    return VirtualView(view_id=view_id, title=title, subtitle=sub[:80], sections=_dedup_sections(items), items=tuple(items), escape_closes=True)
+    return VirtualView(view_id=view_id, title=title, subtitle=sub[:80], sections=_dedup_sections(items), items=tuple(items), escape_closes=True, focus_key=fk)
 
 
 def _build_traditions_alt_view(snapshot: ProbeSnapshot, win: WindowSnapshot) -> VirtualView:
@@ -192,6 +195,7 @@ def _build_traditions_alt_view(snapshot: ProbeSnapshot, win: WindowSnapshot) -> 
                     clipped=clipped,
                     scroll_container_point=spt,
                     scroll_direction=sdir,
+                    hint=tr("Invio adotta questo albero di tradizione.", "Enter adopts this tradition tree.") if (cat_btn.enabled and not clipped) else "",
                 )
             )
         elif lbl_nd is not None:
@@ -230,6 +234,7 @@ def _build_traditions_alt_view(snapshot: ProbeSnapshot, win: WindowSnapshot) -> 
                     clipped=clipped,
                     scroll_container_point=spt,
                     scroll_direction=sdir,
+                    hint=tr("Invio sblocca questa tradizione.", "Enter unlocks this tradition.") if (pb.enabled and not clipped) else "",
                 )
             )
 
@@ -268,9 +273,11 @@ def _build_traditions_alt_view(snapshot: ProbeSnapshot, win: WindowSnapshot) -> 
                 section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
+                clipped=bool(close_btn.clipped),
             )
         )
 
+    items = enrich_generic_items_hints(items)
     sub = tr(f"{len(rows)} alberi disponibili", f"{len(rows)} tradition trees") if rows else ""
     return VirtualView(
         view_id="traditions_view",
@@ -279,6 +286,7 @@ def _build_traditions_alt_view(snapshot: ProbeSnapshot, win: WindowSnapshot) -> 
         sections=_dedup_sections(items),
         items=tuple(items),
         escape_closes=True,
+        focus_key="traditions_view:alt",
     )
 
 
@@ -443,9 +451,11 @@ def _build_traditions_overview_view(snapshot: ProbeSnapshot, win: WindowSnapshot
                 section=tr("Azioni", "Actions"),
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
+                clipped=bool(close_btn.clipped),
             )
         )
 
+    items = enrich_generic_items_hints(items)
     sub = next((i.label for i in items if i.kind == VirtualItemKind.TEXT and i.label), "")
     return VirtualView(
         view_id="traditions_view",
@@ -454,6 +464,7 @@ def _build_traditions_overview_view(snapshot: ProbeSnapshot, win: WindowSnapshot
         sections=_dedup_sections(items),
         items=tuple(items),
         escape_closes=True,
+        focus_key="traditions_view:overview",
     )
 
 
@@ -525,6 +536,7 @@ def build_leaders_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
         sections=view.sections,
         items=tuple(new_items),
         escape_closes=view.escape_closes,
+        focus_key=view.focus_key,
     )
 
 

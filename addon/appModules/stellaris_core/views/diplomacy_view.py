@@ -6,7 +6,7 @@ import re
 
 from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
-from .generic_view_builder import build_structured_items
+from .generic_view_builder import build_structured_items, enrich_generic_items_hints
 from .models import VirtualItem, VirtualItemKind, VirtualView
 
 _WS_RE = re.compile(r"\s+")
@@ -70,6 +70,7 @@ def _build_dip_view(
                     section=tr("Schede", "Tabs"),
                     target_point=btn.rect.client_center if btn.rect else None,
                     raw_path=btn.container_path,
+                    clipped=bool(btn.clipped),
                 )
             )
 
@@ -100,6 +101,7 @@ def _build_dip_view(
             section_text=sec_main,
             assign_generic_close=False,
             max_items=240,
+            info_first=(view_id == "first_contact_view"),
         )
     )
 
@@ -117,9 +119,13 @@ def _build_dip_view(
                 section=tr("Azioni Diplomatiche", "Diplomatic Actions"),
                 target_point=close_btn.rect.client_center,
                 raw_path=close_btn.container_path,
+                clipped=bool(close_btn.clipped),
             )
         )
 
+    items = enrich_generic_items_hints(items)
+    dd_sec_lbl = tr("Opzioni Menu a Tendina", "Dropdown Options")
+    fk = f"{view_id}:dropdown" if any(i.section == dd_sec_lbl for i in items) else ""
     sub = next((i.label for i in items if i.kind == VirtualItemKind.TEXT and i.label), "")
     return VirtualView(
         view_id=view_id,
@@ -128,6 +134,7 @@ def _build_dip_view(
         sections=_dedup_sections(items),
         items=tuple(items),
         escape_closes=True,
+        focus_key=fk,
     )
 
 

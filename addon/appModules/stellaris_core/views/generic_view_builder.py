@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import re
 from typing import Iterable
 
@@ -169,17 +170,21 @@ def _emit_control_item(
             **ck,
         )
     if w.kind == WidgetKind.DROPDOWN:
+        val_txt = clean_inline(w.text)
+        en = bool(w.enabled and tp is not None)
         return VirtualItem(
             item_id=item_id,
             label=label,
-            value=clean_inline(w.text),
+            value=val_txt,
             kind=VirtualItemKind.BUTTON,
-            enabled=bool(w.enabled and tp is not None),
+            enabled=en,
             checked=None,
             focused=bool(w.focused),
             section=section,
             target_point=tp,
             raw_path=w.container_path,
+            announce_value=bool(val_txt),
+            hint=tr("Invio apre o seleziona un valore dall'elenco.", "Enter opens or selects a value from this list.") if (en and not ck.get("clipped")) else "",
             **ck,
         )
     is_checkbox_btn = w.checked is not None and "checkbox" in (w.sprite_name or "").lower()
@@ -198,6 +203,51 @@ def _emit_control_item(
     )
 
 
+_DESTR_TOKENS: tuple[str, ...] = (
+    "elimina", "delete", "distruggi", "destroy", "sciogli", "disband",
+    "cancella", "demolisci", "demolish", "congeda", "dismiss",
+    "arrenditi", "surrender", "resign", "cull",
+)
+
+
+def enrich_generic_items_hints(items: list[VirtualItem]) -> list[VirtualItem]:
+    """Attach safe bilingual hints and announce_value flags without masking disabled/clipped/destructive items."""
+    out: list[VirtualItem] = []
+    for it in items:
+        upd: dict[str, object] = {}
+        if (
+            it.kind == VirtualItemKind.BUTTON
+            and it.value
+            and not it.announce_value
+            and not it.item_id.startswith(("empire:", "discoveries:relic:", "edicts:policy"))
+            and it.item_id != "discoveries:action:close"
+        ):
+            upd["announce_value"] = True
+        low_l = it.label.lower()
+        low_id = it.item_id.lower()
+        is_destr = any(t in low_l for t in _DESTR_TOKENS) or any(
+            t in low_id for t in ("disband", "delete", "dismiss", "surrender", "cull")
+        )
+        if not it.hint and it.enabled and not it.clipped and not is_destr:
+            if it.kind == VirtualItemKind.TAB:
+                upd["hint"] = tr("Invio apre questa scheda.", "Enter opens this tab.")
+            elif it.kind == VirtualItemKind.CHECKBOX:
+                upd["hint"] = tr("Invio o Spazio attiva o disattiva questa opzione.", "Enter or Space toggles this option.")
+            elif it.kind == VirtualItemKind.EDITBOX:
+                upd["hint"] = tr("Campo modificabile: Invio entra in modifica testo.", "Editable field: Enter starts text editing.")
+            elif it.kind in (VirtualItemKind.SPIN_OPTION, VirtualItemKind.SLIDER):
+                upd["hint"] = tr("Freccia Sinistra diminuisce, Freccia Destra aumenta.", "Left Arrow decreases, Right Arrow increases.")
+            elif it.kind == VirtualItemKind.BUTTON:
+                if it.item_id == "generic:action:close" or it.item_id.endswith((":action:close", ":side:close", ":close")):
+                    upd["hint"] = tr("Chiude questa finestra o pannello (Escape).", "Closes this window or panel (Escape).")
+                elif ":dd:" in it.item_id or (":row:" in it.item_id and "dropdown" in (it.raw_path or "").lower()):
+                    upd["hint"] = tr("Invio apre o seleziona un valore dall'elenco.", "Enter opens or selects a value from this list.")
+                else:
+                    upd["hint"] = tr("Invio attiva questo controllo.", "Enter activates this control.")
+        out.append(replace(it, **upd) if upd else it)
+    return out
+
+
 def build_structured_items(
     vis: list[RawWidgetNode],
     *,
@@ -209,6 +259,7 @@ def build_structured_items(
     section_text: str | None = None,
     assign_generic_close: bool = False,
     max_items: int = 240,
+    info_first: bool = False,
 ) -> list[VirtualItem]:
     """Build coherent row-grouped items exposing every interactive Clausewitz widget type."""
     if section_edit is None:
@@ -376,18 +427,27 @@ def build_structured_items(
                 label = ctx if not clean_inline(c.text) else f"{ctx}, {own_lbl}"
             else:
                 label = own_lbl
-            row_items.append(
-                _emit_control_item(
-                    c,
-                    item_id=f"{prefix}:row:{g_idx}:{c_idx}:{c.name}",
-                    label=label,
-                    section=sec,
-                    adj_pairs=adj_pairs,
-                    row_clip_node=row_clip_node,
-                )
+            emitted = _emit_control_item(
+                c,
+                item_id=f"{prefix}:row:{g_idx}:{c_idx}:{c.name}",
+                label=label,
+                section=sec,
+                adj_pairs=adj_pairs,
+                row_clip_node=row_clip_node,
             )
+            if is_expanded_dd and emitted.kind == VirtualItemKind.BUTTON and emitted.enabled and not emitted.clipped and not emitted.hint and not any(t in emitted.label.lower() for t in _DESTR_TOKENS):
+                emitted = replace(
+                    emitted,
+                    hint=tr("Invio seleziona questa opzione del menu a tendina.", "Enter selects this dropdown option."),
+                )
+            row_items.append(emitted)
 
-    return edit_items + ctrl_items + row_items + info_items
+    dd_sec_lbl = tr("Opzioni Menu a Tendina", "Dropdown Options")
+    dd_opt_items = [i for i in row_items if i.section == dd_sec_lbl]
+    regular_row_items = [i for i in row_items if i.section != dd_sec_lbl]
+    if info_first:
+        return dd_opt_items + info_items + edit_items + ctrl_items + regular_row_items
+    return dd_opt_items + edit_items + ctrl_items + regular_row_items + info_items
 
 
 def build_enhanced_generic_view(
@@ -396,15 +456,17 @@ def build_enhanced_generic_view(
 ) -> VirtualView:
     """Build a row-grouped bilingual (IT/EN) virtual view for any unregistered or generic window."""
     vis = [w for w in win.widgets if w.visible and not w.covered]
-    items = build_structured_items(
-        vis,
-        prefix=win.name or "generic",
-        section_edit=tr("Campi di Testo", "Text Fields"),
-        section_ctrl=tr("Controlli e Azioni", "Controls and Actions"),
-        section_rows=tr("Elenco", "List"),
-        section_text=tr("Informazioni", "Information"),
-        assign_generic_close=True,
-        max_items=240,
+    items = enrich_generic_items_hints(
+        build_structured_items(
+            vis,
+            prefix=win.name or "generic",
+            section_edit=tr("Campi di Testo", "Text Fields"),
+            section_ctrl=tr("Controlli e Azioni", "Controls and Actions"),
+            section_rows=tr("Elenco", "List"),
+            section_text=tr("Informazioni", "Information"),
+            assign_generic_close=True,
+            max_items=240,
+        )
     )
     sections: list[str] = []
     for item in items:
@@ -423,6 +485,8 @@ def build_enhanced_generic_view(
         title = tr("Schermata Menu", "Menu Screen")
     else:
         title = tr("Finestra di Gioco", "Game Window")
+    dd_sec_lbl = tr("Opzioni Menu a Tendina", "Dropdown Options")
+    has_dd = any(i.section == dd_sec_lbl for i in items)
     return VirtualView(
         view_id=win.name or "generic",
         title=title,
@@ -430,4 +494,5 @@ def build_enhanced_generic_view(
         sections=tuple(sections),
         items=tuple(items),
         escape_closes=True,
+        focus_key=f"{win.name or 'generic'}:dropdown" if has_dd else "",
     )

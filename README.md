@@ -1,6 +1,9 @@
-# StellarisAccess v1.8.4 (Fase 6 Lotto 4: Eventi, Ricerca, Flotte, Gestore, Progettista, Basi e Combattimento)
+# StellarisAccess v1.8.5 (Fase 6 Lotto 5: Governo, Consiglio, Diplomazia, Scoperte, Motore Generico e Manuale)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.8.5
+- **Revisione finale Fase 6 (`10` moduli + manuale utente)**: estrazione del pannello secondario agende/seggi in `council_view` (`focus_key="council_view:side"` vs `"council_view:main"`) e `hint=desc` su `empire:menu`; hint bilingui sicuri in `edicts_policies_view.py` (tupla sezioni invariata), `leaders_traditions_view.py` (`focus_key` `traditions_view:alt`/`overview`), `diplomacy_view.py` (filtro `filters` invariato), `federation_war_view.py`, `discoveries_view.py` (`cull` protetto), `exploration_views.py` (`info_first=True`), `politics_extra_views.py`, `megastructure_system_views.py`; `generic_view_builder.py` con `announce_value=True` sui dropdown, `info_first: bool = False`, opzioni `/expanded` portate in cima (`focus_key="...:dropdown"`) e helper `enrich_generic_items_hints`. Manuale giocatore aggiornato a `v1.8.5`.
 
 ## Novita' v1.8.4
 - **Revisione `7` moduli militari/ricerca/eventi**: memoria focus separata (`focus_key`) in `technology_view`, `fleet_manager_view` e `starbase_view`; stato `checked` su `tech:res_tab:*`; `"Ordini Rapidi"` prima di `"Navi della Flotta"` e ID stabili in `fleet_view`; avvisi progettista isolati in `"Avvisi Progetto"` (`ship_designer_view`); `announce_value=True` su modelli/moduli/code; prefisso `Alleati`/`Nemici` su `combat_stats_view`; hint bilingui con guardie `enabled`/`clipped`/distruttive.
@@ -63,7 +66,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.4`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.5`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer

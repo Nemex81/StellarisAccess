@@ -1,6 +1,6 @@
-# Manuale Giocatore — StellarisAccess v1.7.0
+# Manuale Giocatore — StellarisAccess v1.8.5
 
-Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.7.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
+Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.8.5`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
 
 ---
 
@@ -10,7 +10,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - **Gioco**: Stellaris `4.6.2 (9281)` in esecuzione.
 - **Lingua dell'addon e del gioco**: StellarisAccess rileva automaticamente la lingua di NVDA (Italiano o Inglese) e consente di cambiarla in qualsiasi momento dalla finestra **Impostazioni StellarisAccess** (`Alt+Shift+S` o `NVDA+Alt+Shift+S`). Le stringhe del gioco restano gestite esclusivamente da Stellaris e dalle mod abilitate in `dlc_load.json`.
 - **Mod consigliata**: *Stellaris Traduzione Italiana* (Steam Workshop ID `2611194666`). La vecchia mod *Screen reader friendly UI* (`2184749828`) non e' necessaria ed e' sostituita dalle viste virtualizzate native.
-- **Installazione**: apri `dist\stellaris-1.7.0.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
+- **Installazione**: apri `dist\stellaris-1.8.5.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
 - **Sicurezza memoria e checksum**: StellarisAccess legge solo tramite `PROCESS_VM_READ`, non scrive mai nella memoria del gioco, non modifica alcun file nella cartella di installazione di Stellaris (`checksum_manifest.txt` intatto) ed e' pienamente compatibile con **Ironman**, **Obiettivi Steam** e **Multiplayer**.
 - **Nebbia di guerra rigorosa**: Atlante Galattico, segnalibri e monitor diplomatico espongono soltanto sistemi, iperlinee, corpi celesti e imperi legalmente conosciuti dal giocatore.
 
@@ -19,7 +19,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 ## 2. Aiuto e Guida Vocale in Gioco
 
 - `NVDA+H` o `Alt+H`: apre o chiude il catalogo generale dei comandi diviso per categorie (`F1` e' restituito al gioco nativo per aprire Governo).
-- `Alt+Shift+H` o `NVDA+Shift+H`: apre o chiude l'aiuto contestuale filtrato sulla schermata, pannello o finestra modale attiva (copertura 100%).
+- `Alt+Shift+H` o `NVDA+Shift+H`: apre o chiude l'aiuto contestuale filtrato sulla schermata, pannello o finestra modale attiva (copertura 100%). Include dinamicamente la sezione **Scorciatoie Dirette Controlli** con le combinazioni attive della finestra corrente.
 
 ---
 
@@ -40,8 +40,23 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - `Spazio`: attiva il controllo nei menu; mette o toglie la pausa quando sei in partita.
 - `Escape`: chiusura intelligente. Se e' attivo un campo di testo esce prima dalla modifica; se e' aperta la console di debug di Stellaris passa nativo per chiuderla; se e' aperto un popup modale sceglie `Annulla` in sicurezza; se e' aperto un editor o pannello laterale chiude prima il sottopannello; se sei nell'Outliner torna all'HUD senza aprire il menu di pausa.
 - `Numpad 5`: rilegge il controllo corrente.
-- `Numpad diviso`: legge il riepilogo completo della finestra attiva.
+- `Ctrl+R` o `Numpad diviso`: legge il riepilogo completo della finestra attiva (contenuto principale e controlli chiave).
 - `Numpad punto`: silenzio vocale immediato.
+
+---
+
+## 3B. Scorciatoie Dirette Controlli, Lettura Contestuale e Suggerimenti Ritardati (`v1.8.0` - `v1.8.5`)
+
+- `Alt+1` fino a `Alt+9` e `Alt+0`: attiva o raggiunge direttamente i controlli prioritari da `1` a `10` della finestra attiva (escludendo azioni distruttive come *Sciogli* o *Elimina* fuori dai menu).
+- `Ctrl+Tab` e `Ctrl+Shift+Tab`: passa alla scheda successiva o precedente da qualunque sezione della finestra.
+- `Alt+Shift+1` fino a `Alt+Shift+9`: apre direttamente la scheda corrispondente (`VirtualItemKind.TAB`).
+- `Ctrl+Invio` (oppure `Ctrl+Numpad Invio`): esegue la conferma primaria universale (*Conferma*, *Applica*, *Gioca*, *Salva*, *Carica*, *Colonizza*, primo risultato di *Ricerca Rapida Sistemi*).
+- `Ctrl+F`: porta subito il fuoco sul campo di ricerca della finestra attiva oppure apre il **Navigatore Rapido**.
+- `Alt+Freccia Sinistra` e `Alt+Freccia Destra`: passa all'entita' omologa precedente o successiva (esempio: pianeta o base stellare precedente/successiva).
+- **Lettura automatica contestuale a `3` livelli**: all'apertura di dialoghi, eventi o menu compatti legge contenuto integrale e tasti rapidi (Livello 1); sulle finestre gestionali legge sintesi di stato, sezioni e tasti rapidi (Livello 2); sui cambi interni aggiorna solo il titolo o sottotitolo senza spam (Livello 3). Disattivabile dalle Impostazioni con **Leggi automaticamente contenuto e tasti rapidi all'apertura delle finestre**.
+- **Suggerimenti e combinazioni tasti ritardati**: fermandosi su un controllo, dopo la pausa configurata nelle Impostazioni (`Alt+Shift+S`, campo **Pausa per suggerimenti nativi e tasti rapidi controllo (ms):**), NVDA annuncia senza interrompere la riga Braille la scorciatoia assegnata e una breve descrizione contestuale. Disattivabile con la casella **Annuncia tasti rapidi e suggerimenti dei controlli dopo la pausa**.
+- **Memoria di focus separata per sotto-finestre**: aprendo e chiudendo pannelli laterali (pianeta, ricerca, tradizioni, gestore flotte, base stellare, consiglio, menu a tendina espansi) la posizione del cursore nella schermata principale resta preservata.
+- **Chiusura sicura fuori schermo**: se un pulsante di chiusura o annullamento si trova oltre il bordo del viewport (su schermi portatili o DPI scalati), sia `Invio` sia `Escape` ricadono automaticamente su `Escape` nativo.
 
 ---
 
@@ -134,7 +149,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
   - Lingua dell'interfaccia dell'addon (`Automatica`, `Italiano`, `Inglese`) con aggiornamento immediato a caldo delle viste.
   - Verbosita' degli annunci automatici (`Standard`, `Essenziale`, `Silenzioso`, sincronizzata con `Alt+Shift+F`).
   - Annuncio posizione negli elenchi, output Braille, effetti sonori e volume earcon (`5-40` con tetto di sicurezza).
-  - Parcheggio automatico sicuro del cursore, attesa lettura tooltip (ms), frequenza di aggiornamento interfaccia (`150`, `200`, `300` ms) e livello log runtime (`Leggero` / `Debug`, sincronizzato con `Alt+Shift+L`).
+  - Parcheggio automatico sicuro del cursore, lettura automatica contenuto e tasti rapidi all'apertura, annuncio ritardato scorciatoie e suggerimenti controlli, attesa lettura tooltip/suggerimenti (ms), frequenza di aggiornamento interfaccia (`150`, `200`, `300` ms) e livello log runtime (`Leggero` / `Debug`, sincronizzato con `Alt+Shift+L`).
   - Azioni rapide: **Apri cartella log** e **Ripristina predefinite** (transazionale: si applica solo premendo `OK`).
 - **Console di debug di Stellaris (`interface/console.gui` / `console_edit`)**: quando la console viene aperta o chiusa (tipicamente con `\` backslash o `Escape`), StellarisAccess lo annuncia subito vocalmente (`"Console di debug aperta. Premi backslash o Escape per chiuderla."` / `"Console di debug chiusa."`), proteggendo digitazione e `Spazio` mentre la console ha il focus.
 - `NVDA+Shift+E`: sospende o riattiva temporaneamente StellarisAccess.

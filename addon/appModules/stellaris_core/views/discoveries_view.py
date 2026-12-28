@@ -95,6 +95,7 @@ def build_discoveries_view(
                 section=sec_tabs,
                 target_point=_safe_point(node),
                 raw_path=node.container_path if node is not None else "",
+                hint=tr("Invio apre questa scheda di Scoperte e Reliquie.", "Enter opens this Discoveries and Relics tab.") if (node is not None and node.enabled and not node.clipped) else "",
             )
         )
 
@@ -272,6 +273,7 @@ def build_discoveries_view(
                 section=sec_relics,
                 target_point=_safe_point(btn),
                 raw_path=btn.container_path,
+                hint=tr("Premi NVDA+D per dettagli ed effetti, Invio per attivare.", "Press NVDA+D for details and effects, Enter to activate.") if (btn.enabled and not btn.clipped) else "",
             )
         )
     if relic_prefixes and active_relic_idx == 0 and empty_relic_slots > 0:
@@ -335,6 +337,8 @@ def build_discoveries_view(
                 section=sec_artifacts,
                 target_point=_safe_point(btn),
                 raw_path=(btn or title_node).container_path,
+                announce_value=bool(cost_txt),
+                hint=tr("Invio attiva questa azione manufatti.", "Enter activates this artifact action.") if (btn is not None and btn.enabled and not btn.clipped) else "",
             )
         )
 
@@ -373,6 +377,8 @@ def build_discoveries_view(
                 section=sec_astral,
                 target_point=_safe_point(btn),
                 raw_path=(btn or cost_node or locked or unlocked).container_path,
+                announce_value=True,
+                hint=tr("Invio attiva questa azione astrale.", "Enter activates this astral action.") if (btn is not None and btn.enabled and not btn.clipped) else "",
             )
         )
 
@@ -425,6 +431,8 @@ def build_discoveries_view(
                 section=sec_collection,
                 target_point=_safe_point(btn),
                 raw_path=btn.container_path,
+                announce_value=bool(val),
+                hint=tr("Invio gestisce o sostituisce questo esemplare.", "Enter manages or replaces this specimen.") if (btn.enabled and not btn.clipped) else "",
             )
         )
 
@@ -451,6 +459,7 @@ def build_discoveries_view(
                     section=sec_vivarium,
                     target_point=_safe_point(chk),
                     raw_path=chk.container_path,
+                    hint=tr("Invio o Spazio attiva o disattiva lo sfoltimento automatico.", "Enter or Space toggles auto-cull for this category.") if (chk.enabled and not chk.clipped) else "",
                 )
             )
             continue
@@ -475,6 +484,8 @@ def build_discoveries_view(
                     section=sec_vivarium,
                     target_point=_safe_point(details),
                     raw_path=details.container_path,
+                    announce_value=bool(sz),
+                    hint=tr("Invio apre i dettagli di questa creatura.", "Enter opens details for this critter.") if (details.enabled and not details.clipped) else "",
                 )
             )
         if cull is not None:
@@ -490,6 +501,7 @@ def build_discoveries_view(
                     section=sec_vivarium,
                     target_point=_safe_point(cull),
                     raw_path=cull.container_path,
+                    announce_value=bool(sz),
                 )
             )
 
@@ -521,6 +533,7 @@ def build_discoveries_view(
                 section=sec_actions,
                 target_point=_safe_point(close_btn, vp),
                 raw_path=close_btn.container_path,
+                hint=tr("Chiude Scoperte e Reliquie (Escape).", "Closes Discoveries and Relics (Escape).") if (close_btn.enabled and not close_btn.clipped) else "",
             )
         )
 

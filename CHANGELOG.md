@@ -3,6 +3,14 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.8.5] — 2026-12-28 (Fase 6 Lotto 5: Governo, Consiglio Agende, Editti, Leader, Tradizioni, Diplomazia, Guerra, Scoperte, Esplorazione e Motore Generico)
+
+### Aggiunto e Migliorato
+- **Consiglio di Governo e Menu Impero (`government_view.py`)**: estratto il contenuto del pannello secondario agende/seggi (`choose_agenda_view`, `choose_council_slot_view`) in `"Pannello Secondario"` sopra `gov:side:close` con `focus_key="council_view:side"` vs `"council_view:main"`; aggiunto `hint=desc` su `empire:open:*` (mantenendo `announce_value=False`).
+- **Motore Generico (`generic_view_builder.py`)**: aggiunto `enrich_generic_items_hints` con guardie `enabled`/`clipped`/distruttive; `announce_value=True` e hint sui `WidgetKind.DROPDOWN`; parametro `info_first: bool = False` (default invariato); opzioni `/expanded` portate in cima con `focus_key=f"{vid}:dropdown"`.
+- **Editti, Leader, Tradizioni, Diplomazia, Guerra, Scoperte ed Esplorazione (`edicts_policies_view.py`, `leaders_traditions_view.py`, `diplomacy_view.py`, `federation_war_view.py`, `discoveries_view.py`, `exploration_views.py`, `politics_extra_views.py`, `megastructure_system_views.py`)**: preservate sezioni di `edicts_view` e filtro `filters` di `galaxy_view`; aggiunto `focus_key` in `traditions_view`; `info_first=True` sulle viste narrative di esplorazione/proposte/guida; `announce_value=True` e hint sicuri su tutti i controlli (senza mascherare azioni distruttive come `cull`/`disband`/`surrender`).
+- **Manuale Giocatore (`docs/manuale_utente/README.md`)**: aggiornato a `v1.8.5` in formato lineare italiano NVDA-friendly con tutte le scorciatoie e opzioni Fase 5 Lotto 6 e Fase 6.
+
 ## [1.8.4] — 2026-12-28 (Fase 6 Lotto 4: Eventi, Ricerca Scientifica, Flotte, Gestore Flotte, Progettista Navi, Basi Stellari e Combattimento)
 
 ### Aggiunto e Migliorato
