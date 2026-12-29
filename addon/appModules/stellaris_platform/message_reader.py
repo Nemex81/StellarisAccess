@@ -171,6 +171,10 @@ def find_cmessage_for_button(
                 owner_win = read_u64(reader, cand + window_off)
                 if owner_win == parent_win:
                     return cand
+                # Verified on Stellaris 4.6.2 (0x1403c05ca): CButton+0x28 can store
+                # CMessage's embedded base (cmsg + 0x08) while cmsg + 0xc00 holds CWindow*.
+                if cand + 0x08 == parent_win and owner_win is not None and is_valid_user_ptr(owner_win):
+                    return cand
         nxt = read_u64(reader, node + next_off)
         if nxt is None or not is_valid_user_ptr(nxt):
             break

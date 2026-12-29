@@ -131,6 +131,11 @@ class TestHudMessageReader(unittest.TestCase):
         self.assertEqual(find_cmessage_for_button(mem, btn, win, self.cfg), cmsg)
         mem2, btn2, win2, cmsg2, _ = self._build_fixture(observer_index=2)
         self.assertEqual(find_cmessage_for_button(mem2, btn2, win2, self.cfg), cmsg2)
+        # Real 4.6.2 layout: CButton+0x28 holds cmsg+0x08 (embedded base) while cmsg+0xc00 holds CWindow*
+        mem3, btn3, win3, cmsg3, _ = self._build_fixture(observer_index=0)
+        mem3.put_u64(btn3 + 0x28, cmsg3 + 0x08)
+        mem3.put_u64(cmsg3 + 0xC00, win3)
+        self.assertEqual(find_cmessage_for_button(mem3, btn3, cmsg3 + 0x08, self.cfg), cmsg3)
 
     def test_find_cmessage_fail_closed_cases(self) -> None:
         mem, btn, win, _, _ = self._build_fixture(wrong_owner_win=True)
