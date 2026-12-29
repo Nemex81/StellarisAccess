@@ -19,6 +19,24 @@ _MSG_BLOCK_RE = re.compile(r"^\s*message_type\s*=\s*\{([^}]+)\}", re.M)
 _KEY_RE = re.compile(r'^\s*key\s*=\s*"([^"]+)"', re.M)
 _ICON_RE = re.compile(r'^\s*icon\s*=\s*"([^"]+)"', re.M)
 _NAME_RE = re.compile(r'^\s*name\s*=\s*"([^"]+)"', re.M)
+_RAW_LOC_KEY_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
+_CLICK_HINT_TOKEN_RE = re.compile(r"\$(?:LEFT|RIGHT)?_?CLICK_[A-Za-z0-9_.\-|]+\$")
+_UNRESOLVED_SCOPE_RE = re.compile(r"\[[A-Za-z_][A-Za-z0-9_.]*\]")
+
+
+def _is_raw_loc_key(text: str) -> bool:
+    """Return True if text looks like an unresolved Paradox localisation key."""
+    s = (text or "").strip()
+    if not s or any(ch.isspace() for ch in s):
+        return False
+    if not _RAW_LOC_KEY_RE.match(s):
+        return False
+    if not any("a" <= ch.lower() <= "z" for ch in s):
+        return False
+    if "_" in s:
+        return True
+    parts = s.split(".")
+    return len(parts) >= 2 and all(len(p) >= 2 for p in parts)
 
 _DEFAULT_MSG_CFG: dict[str, Any] = {
     "button_observer_head": "0xe8",
@@ -429,18 +447,32 @@ def format_hud_message_text(
                 title = fallback_map[upper]
                 break
     if title:
+        title = _CLICK_HINT_TOKEN_RE.sub("", title)
         title = norm(substitute_message_vars(title, pairs, entries, norm, var_pattern))
+        title = norm(_CLICK_HINT_TOKEN_RE.sub("", title))
 
     desc = ""
     dk = str(desc_key or "").strip()
     if dk:
         raw_desc = entries.get(dk)
         if raw_desc is not None:
-            desc = norm(substitute_message_vars(raw_desc, pairs, entries, norm, var_pattern))
-        elif not (dk.upper() == dk and "_" in dk):
-            desc = norm(substitute_message_vars(dk, pairs, entries, norm, var_pattern))
+            cleaned_desc = _CLICK_HINT_TOKEN_RE.sub("", raw_desc)
+            desc = norm(substitute_message_vars(cleaned_desc, pairs, entries, norm, var_pattern))
+        elif not _is_raw_loc_key(dk):
+            cleaned_desc = _CLICK_HINT_TOKEN_RE.sub("", dk)
+            desc = norm(substitute_message_vars(cleaned_desc, pairs, entries, norm, var_pattern))
+    if desc:
+        desc = norm(_CLICK_HINT_TOKEN_RE.sub("", desc))
+        if var_pattern.search(desc) or _UNRESOLVED_SCOPE_RE.search(desc):
+            desc = ""
 
     extra = norm(extra_text) if extra_text else ""
+    if extra and (
+        _is_raw_loc_key(extra)
+        or var_pattern.search(extra)
+        or _UNRESOLVED_SCOPE_RE.search(extra)
+    ):
+        extra = ""
     if extra and extra.lower() not in (title.lower(), desc.lower()):
         desc = f"{desc} {extra}".strip() if desc else extra
     if desc and title and desc.lower() == title.lower():

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 import unittest
 
@@ -29,9 +30,11 @@ from stellaris_core.models import (
 from stellaris_core.views.diplomacy_view import build_contacts_view
 from stellaris_core.views.empire_mod_views import format_semantic_summary
 from stellaris_core.views.fleet_extra_views import build_home_base_view
+from stellaris_core.views.ingame_hud_view import format_alerts_summary
 from stellaris_core.views.models import VirtualItem, VirtualItemKind, VirtualView
 from stellaris_core.views.system_meta_views import build_credits_view, build_databank_view
 from stellaris_platform.localisation_loader import StellarisLocalisationResolver
+from stellaris_platform.message_reader import format_hud_message_text
 from stellaris_platform.oldgui_reader import OldGuiMemoryProvider
 
 
@@ -187,6 +190,68 @@ class TestLotto9HardeningAndUx(unittest.TestCase):
         self.assertNotIn("gv/selected_empire_flag", names)
         self.assertNotIn("gv/row_0/flag", names)
         self.assertIn("gv/open_diplo", names)
+
+    def test_format_hud_message_suppresses_lowercase_raw_loc_key(self) -> None:
+        loc = StellarisLocalisationResolver(entries={"MESSAGE_ETHIC_SHIFT_TITLE": "Etica Totalitaria Adottata"})
+        var_re = re.compile(r"\$([A-Za-z0-9_.\-]+)(?:\|[^$]*)?\$")
+        out = format_hud_message_text(
+            loc=loc,
+            title_keys=("MESSAGE_ETHIC_SHIFT_TITLE",),
+            desc_key="factions.2000.desc_type",
+            var_pairs=(),
+            extra_text="",
+            icon_sprite="",
+            fallback_map={},
+            var_pattern=var_re,
+        )
+        self.assertEqual(out, "Etica Totalitaria Adottata")
+
+    def test_format_hud_message_strips_click_hint_and_suppresses_unresolved_scope(self) -> None:
+        loc = StellarisLocalisationResolver(
+            entries={
+                "MESSAGE_ETHIC_SHIFT_TITLE": "Etica Totalitaria Adottata",
+                "factions.2000.desc_type": "[TargetFaction.Owner.GetName] ha abbracciato una nuova etica. $LEFT_CLICK_TO_OPEN_DIPLOMACY$",
+                "MESSAGE_CLEAN_DESC": "Proposta diplomatica in scadenza. $LEFT_CLICK_TO_OPEN_DIPLOMACY$",
+            }
+        )
+        var_re = re.compile(r"\$([A-Za-z0-9_.\-]+)(?:\|[^$]*)?\$")
+        # Unresolved [Scope.GetX] fails closed to clean title only
+        unresolved = format_hud_message_text(
+            loc=loc,
+            title_keys=("MESSAGE_ETHIC_SHIFT_TITLE",),
+            desc_key="factions.2000.desc_type",
+            var_pairs=(),
+            extra_text="",
+            icon_sprite="",
+            fallback_map={},
+            var_pattern=var_re,
+        )
+        self.assertEqual(unresolved, "Etica Totalitaria Adottata")
+
+        # Valid description keeps text and strips only $LEFT_CLICK_...$
+        clean = format_hud_message_text(
+            loc=loc,
+            title_keys=("MESSAGE_ETHIC_SHIFT_TITLE",),
+            desc_key="MESSAGE_CLEAN_DESC",
+            var_pairs=(),
+            extra_text="",
+            icon_sprite="",
+            fallback_map={},
+            var_pattern=var_re,
+        )
+        self.assertEqual(clean, "Etica Totalitaria Adottata: Proposta diplomatica in scadenza")
+
+    def test_format_alerts_summary_no_double_period_or_period_comma(self) -> None:
+        a1 = VirtualItem("hud:alert:1", "Ricerca Ingegneristica: pronta.", "", VirtualItemKind.BUTTON, True, None, False, "Avvisi", None)
+        a2 = VirtualItem("hud:alert:2", "Attesa risposta...", "", VirtualItemKind.BUTTON, True, None, False, "Avvisi", None)
+        a3 = VirtualItem("hud:alert:3", "Percorso disponibile!", "", VirtualItemKind.BUTTON, True, None, False, "Avvisi", None)
+        a4 = VirtualItem("hud:msg:1", "Leader Morto: servizio terminato.", "", VirtualItemKind.BUTTON, True, None, False, "Avvisi", None)
+        out = format_alerts_summary(_hud((a1, a2, a3, a4)))
+        self.assertNotIn(".,", out.replace("...,", ""))
+        self.assertNotIn("..", out.replace("...", ""))
+        self.assertIn("Attesa risposta...", out)
+        self.assertIn("Percorso disponibile!", out)
+        self.assertTrue(out.endswith("servizio terminato."))
 
 
 if __name__ == "__main__":

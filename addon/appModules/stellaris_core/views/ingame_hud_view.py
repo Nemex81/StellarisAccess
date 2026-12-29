@@ -413,6 +413,13 @@ def format_resources_summary(view: VirtualView) -> str:
     return tr("Risorse: ", "Resources: ") + ", ".join(parts) + "."
 
 
+def _strip_single_period(text: str) -> str:
+    s = (text or "").strip()
+    if s.endswith(".") and not s.endswith("..."):
+        return s[:-1]
+    return s
+
+
 def format_alerts_summary(view: VirtualView) -> str:
     """Format concise bilingual readout of active alerts and message notifications."""
     alerts = [i for i in view.items if i.item_id.startswith(("hud:alert:", "hud:msg:"))]
@@ -420,7 +427,7 @@ def format_alerts_summary(view: VirtualView) -> str:
         return tr("Nessun avviso o notifica attiva.", "No active alerts or notifications.")
     n_alerts = sum(1 for i in alerts if i.item_id.startswith("hud:alert:"))
     n_msgs = sum(1 for i in alerts if i.item_id.startswith("hud:msg:"))
-    labels = ", ".join(i.label for i in alerts[:6])
+    labels = ", ".join(_strip_single_period(i.label) for i in alerts[:6] if (i.label or "").strip())
     return tr(
         f"Avvisi attivi: {n_alerts}. Notifiche: {n_msgs}. {labels}.",
         f"Active alerts: {n_alerts}. Notifications: {n_msgs}. {labels}.",
