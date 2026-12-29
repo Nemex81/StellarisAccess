@@ -510,6 +510,19 @@ def format_view_summary(ctrl: AccessibilityController, view: VirtualView) -> str
         "army_view": format_semantic_summary,
         "home_base_view": format_semantic_summary,
         "fleet_action_view": format_semantic_summary,
+        "megastructure_view": format_semantic_summary,
+        "megastructure_selection": format_semantic_summary,
+        "the_shroud": format_semantic_summary,
+        "slave_pool_view": format_semantic_summary,
+        "ambient_object_view": format_semantic_summary,
+        "destination_selection": format_semantic_summary,
+        "federation_creation_view": format_semantic_summary,
+        "federation_switch_type_view": format_semantic_summary,
+        "diplomatic_favors_view": format_semantic_summary,
+        "alliance_view": format_semantic_summary,
+        "proxy_war_view": format_semantic_summary,
+        "contract_selection_view": format_semantic_summary,
+        "contract_accept_view": format_semantic_summary,
     }
     fmt = simple_formatters.get(view.view_id)
     if fmt is not None:

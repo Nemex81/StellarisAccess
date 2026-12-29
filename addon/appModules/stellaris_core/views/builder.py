@@ -7,6 +7,15 @@ from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
 from ..widget_labels import is_decorative_widget, resolve_widget_label
 from .anomaly_archaeology_views import build_anomaly_view, build_archaeology_view
 from .combat_view import build_combat_stats_view, build_combat_view
+from .diplomacy_advanced_views import (
+    build_alliance_view,
+    build_contract_accept_view,
+    build_contract_selection_view,
+    build_diplomatic_favors_view,
+    build_federation_creation_view,
+    build_federation_switch_type_view,
+    build_proxy_war_view,
+)
 from .diplomacy_trade_views import (
     build_diplomacy_incoming_view,
     build_diplomacy_voting_view,
@@ -72,6 +81,14 @@ from .leaders_traditions_view import (
 )
 from .loadgame_view import build_loadgame_view
 from .market_view import build_market_view, build_monthly_trade_view
+from .megastructure_shroud_views import (
+    build_ambient_object_view,
+    build_destination_selection_view,
+    build_megastructure_selection_view,
+    build_megastructure_view,
+    build_slave_pool_view,
+    build_the_shroud_view,
+)
 from .megastructure_system_views import build_megastructure_system_view
 from .models import VirtualItem, VirtualItemKind, VirtualView
 from ..shortcut_flow import enrich_view_shortcuts_and_hints
@@ -347,12 +364,38 @@ def _build_raw_virtual_view(
         return build_diplomacy_incoming_view(snapshot, active)
     if active.name == "diplomacy_voting_view" or active.source == "diplomacy_voting_view":
         return build_diplomacy_voting_view(snapshot, active)
+    if active.name == "megastructure_view" or active.source == "megastructure_view":
+        return build_megastructure_view(snapshot, active)
+    if active.name == "megastructure_selection" or active.source == "megastructure_selection":
+        return build_megastructure_selection_view(snapshot, active)
+    if active.name == "the_shroud" or active.source == "the_shroud":
+        return build_the_shroud_view(snapshot, active)
+    if active.name == "slave_pool_view" or active.source == "slave_pool_view":
+        return build_slave_pool_view(snapshot, active)
+    if active.name == "ambient_object_view" or active.source == "ambient_object_view":
+        return build_ambient_object_view(snapshot, active)
+    if active.name == "destination_selection" or active.source == "destination_selection":
+        return build_destination_selection_view(snapshot, active)
+    if active.name == "federation_creation_view" or active.source == "federation_creation_view":
+        return build_federation_creation_view(snapshot, active)
+    if active.name == "federation_switch_type_view" or active.source == "federation_switch_type_view":
+        return build_federation_switch_type_view(snapshot, active)
+    if active.name == "diplomatic_favors_view" or active.source == "diplomatic_favors_view":
+        return build_diplomatic_favors_view(snapshot, active)
+    if active.name == "alliance_view" or active.source == "alliance_view":
+        return build_alliance_view(snapshot, active)
+    if active.name == "proxy_war_view" or active.source == "proxy_war_view":
+        return build_proxy_war_view(snapshot, active)
+    if active.name == "contract_selection_view" or active.source == "contract_selection_view":
+        return build_contract_selection_view(snapshot, active)
+    if active.name == "contract_accept_view" or active.source == "contract_accept_view":
+        return build_contract_accept_view(snapshot, active)
     if active.name in (
         "astral_rift_view",
-        "cosmic_storm_visible_view", "ambient_object_view", "the_tempest_invocator_relic_view",
+        "cosmic_storm_visible_view", "the_tempest_invocator_relic_view",
     ) or active.source in (
         "astral_rift_view",
-        "cosmic_storm_visible_view", "ambient_object_view", "the_tempest_invocator_relic_view",
+        "cosmic_storm_visible_view", "the_tempest_invocator_relic_view",
     ):
         return build_exploration_view(snapshot, active)
     if active.name == "manual_resettlement_view" or active.source == "manual_resettlement_view":
@@ -390,35 +433,27 @@ def _build_raw_virtual_view(
     ):
         return build_ship_subview(snapshot, active)
     if active.name in (
-        "slave_pool_view", "synaptic_lathe_view", "outliner_options",
+        "synaptic_lathe_view", "outliner_options",
     ) or active.source in (
-        "slave_pool_view", "synaptic_lathe_view", "outliner_options",
+        "synaptic_lathe_view", "outliner_options",
     ):
         return build_resettlement_economy_view(snapshot, active)
     if active.name in (
         "ideologies_view", "ideology_editor_view", "select_new_tenet_view",
-        "diplomatic_favors_view",
-        "alliance_view", "proxy_war_view",
-        "federation_creation_view", "federation_switch_type_view",
-        "contract_selection_view", "contract_accept_view", "the_shroud",
     ) or active.source in (
         "ideologies_view", "ideology_editor_view", "select_new_tenet_view",
-        "diplomatic_favors_view",
-        "alliance_view", "proxy_war_view",
-        "federation_creation_view", "federation_switch_type_view",
-        "contract_selection_view", "contract_accept_view", "the_shroud",
     ):
         return build_politics_extra_view(snapshot, active)
     if active.name in (
-        "megastructure_view", "megastructure_selection", "waystation_view",
-        "waystation_network_view", "destination_selection", "databank_window",
+        "waystation_view",
+        "waystation_network_view", "databank_window",
         "endscreen", "endscreen_alt", "musicplayer", "advisor_window",
         "tutorial_mission_window", "tutorial_mission_window_docked",
         "additional_content", "credits", "startup_info_view",
         "focus_completed", "focus_progression", "bottombar_help_menu",
     ) or active.source in (
-        "megastructure_view", "megastructure_selection", "waystation_view",
-        "waystation_network_view", "destination_selection", "databank_window",
+        "waystation_view",
+        "waystation_network_view", "databank_window",
         "endscreen", "endscreen_alt", "musicplayer", "advisor_window",
         "tutorial_mission_window", "tutorial_mission_window_docked",
         "additional_content", "credits", "startup_info_view",

@@ -3,6 +3,11 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.9.4] — 2026-12-29 (Fase 8 Lotto 3: 13 Viste Semantiche Priorità 3 Fascia A)
+
+### Aggiunto
+- **Nuovi moduli semantici dedicati bilingue IT/EN (`megastructure_shroud_views.py`, `diplomacy_advanced_views.py`)**: promosse da Fascia B a Fascia A con sezioni strategiche e riepiloghi `Ctrl+R`: `megastructure_view`, `megastructure_selection`, `the_shroud`, `slave_pool_view`, `ambient_object_view`, `destination_selection`, `federation_creation_view`, `federation_switch_type_view`, `diplomatic_favors_view`, `alliance_view`, `proxy_war_view`, `contract_selection_view`, `contract_accept_view`.
+
 ## [1.9.3] — 2026-12-29 (Fase 8 Lotto 2: 15 Viste Semantiche Priorità 2 Fascia A)
 
 ### Aggiunto
