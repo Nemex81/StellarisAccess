@@ -44,6 +44,10 @@ class _FakeExecutor:
     def __init__(self) -> None:
         self.clicks: list[tuple[int, int]] = []
         self.escapes: int = 0
+        self.modifiers_down: bool = False
+
+    def are_modifiers_down(self) -> bool:
+        return self.modifiers_down
 
     def click_client(self, x: int, y: int) -> tuple[bool, str]:
         self.clicks.append((x, y))
@@ -125,16 +129,26 @@ class TestFase8Lotto6Quicksave(unittest.TestCase):
             _w(22, "hide", WidgetKind.BUTTON, "Chiudi", x=700, y=100),
         ])
         ctrl, prov, ex, sink, now = self._make_ctrl(main_s)
+        ex.modifiers_down = True
         ctrl.trigger_quicksave()
+        # Must NOT send Escape while Ctrl is physically held (would trigger Windows Start menu!)
+        self.assertEqual(ex.escapes, 0)
+        now[0] += 0.3
+        ctrl.poll_once()
+        self.assertEqual(ex.escapes, 0)
+        # Once Ctrl is released, Escape is sent cleanly
+        ex.modifiers_down = False
+        now[0] += 0.1
+        ctrl.poll_once()
         self.assertEqual(ex.escapes, 1)
 
         prov.set_snap(pause_s)
-        now[0] += 0.3
+        now[0] += 0.5
         ctrl.poll_once()
         self.assertEqual(ex.clicks[-1], (560, 164))
 
         prov.set_snap(save_s)
-        now[0] += 0.3
+        now[0] += 0.5
         ctrl.poll_once()
         self.assertEqual(ex.clicks[-1], (460, 214))
 
@@ -143,9 +157,9 @@ class TestFase8Lotto6Quicksave(unittest.TestCase):
         ctrl.poll_once()
         self.assertEqual(ex.clicks[-1], (760, 114))
 
-        # Back to pause_menu, clicks resume
+        # Back to pause_menu, clicks resume (after min gap)
         prov.set_snap(pause_s)
-        now[0] += 0.3
+        now[0] += 0.5
         ctrl.poll_once()
         self.assertEqual(ex.clicks[-1], (560, 464))
 

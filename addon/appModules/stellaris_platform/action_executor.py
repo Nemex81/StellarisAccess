@@ -83,13 +83,16 @@ class Win32ActionExecutor:
             self._motion_seq += 1
             return self._motion_seq
 
+    def are_modifiers_down(self) -> bool:
+        """Return True while Shift, Ctrl, or Alt is physically held down."""
+        return any((int(_U32.GetAsyncKeyState(vk)) & 0x8000) != 0 for vk in (VK_SHIFT, VK_CONTROL, VK_MENU))
+
     def _wait_modifiers_release(self, max_wait_s: float = 0.35) -> None:
         if not self._async_mode:
             return
         deadline = time.monotonic() + max_wait_s
-        vk_codes = (VK_SHIFT, VK_CONTROL, VK_MENU)
         while time.monotonic() < deadline:
-            if not any((int(_U32.GetAsyncKeyState(vk)) & 0x8000) != 0 for vk in vk_codes):
+            if not self.are_modifiers_down():
                 return
             time.sleep(0.015)
 
@@ -581,6 +584,10 @@ class Win32ActionExecutor:
 
     def send_escape(self) -> tuple[bool, str]:
         if self._nvda_key_sender is not None:
+            if self._async_mode:
+                self._wait_modifiers_release(max_wait_s=0.45)
+                if self.are_modifiers_down():
+                    return self.send_key_vk(VK_ESCAPE)
             self._nvda_key_sender("escape")
             if self._async_mode:
                 def _wait_done() -> None:

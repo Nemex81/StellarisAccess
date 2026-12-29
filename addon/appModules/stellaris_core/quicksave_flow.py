@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 
 _STEP_TIMEOUT_SEC = 5.0
 _SAVE_SETTLE_SEC = 1.1
+_ESCAPE_DEFER_SEC = 0.22
+_MIN_ACTION_GAP_SEC = 0.45
 
 _BLOCKED_NON_GAME_VIEWS = frozenset({
     "frontendgui",
@@ -279,13 +281,9 @@ def trigger_quicksave(ctrl: AccessibilityController) -> None:
         _step_click_pause_save(ctrl, st, view, now)
         return
 
-    ok, _reason = ctrl._executor.send_escape()
-    if not ok:
-        _fail(ctrl, st, tr("Salvataggio rapido non riuscito: impossibile aprire il menu di pausa.", "Quick save failed: could not open pause menu."))
-        return
     st.opened_pause = True
     ctrl._speech.say(tr("Salvataggio rapido in corso.", "Quick saving."), priority=SpeechPriority.USER_ACTION, interrupt=True)
-    _enter_stage(st, "wait_pause", now)
+    _enter_stage(st, "pending_open_pause", now)
 
 
 def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> None:
@@ -301,6 +299,26 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
         return
 
     vid = view.view_id
+    if st.stage == "pending_open_pause":
+        if vid == "pause_menu":
+            _step_click_pause_save(ctrl, st, view, now)
+            return
+        if (now - st.stage_started_at) < _ESCAPE_DEFER_SEC:
+            return
+        mods_fn = getattr(ctrl._executor, "are_modifiers_down", None)
+        if callable(mods_fn):
+            try:
+                if bool(mods_fn()):
+                    return
+            except Exception:
+                pass
+        ok, _reason = ctrl._executor.send_escape()
+        if not ok:
+            _fail(ctrl, st, tr("Salvataggio rapido non riuscito: impossibile aprire il menu di pausa.", "Quick save failed: could not open pause menu."))
+            return
+        _enter_stage(st, "wait_pause", now)
+        return
+
     if st.stage == "wait_pause":
         if vid == "pause_menu":
             _step_click_pause_save(ctrl, st, view, now)
@@ -325,6 +343,8 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
             _enter_stage(st, "after_overwrite_click", now)
             return
         if vid == "pause_menu":
+            if (now - st.action_sent_at) < _MIN_ACTION_GAP_SEC:
+                return
             if st.opened_pause:
                 res = _find_pause_resume_btn(view)
                 if res is not None and _click_btn(ctrl, res):
@@ -352,6 +372,8 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
 
     if st.stage == "after_overwrite_click":
         if vid == "pause_menu":
+            if (now - st.action_sent_at) < _MIN_ACTION_GAP_SEC:
+                return
             if st.opened_pause:
                 res = _find_pause_resume_btn(view)
                 if res is not None and _click_btn(ctrl, res):
