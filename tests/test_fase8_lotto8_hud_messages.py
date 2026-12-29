@@ -272,6 +272,30 @@ class TestHudMessageReader(unittest.TestCase):
         active_name2, _updated2 = provider._apply_active_and_coverage([main_win, gc_real])
         self.assertEqual(active_name2, "galactic_community_view")
 
+    def test_format_handles_color_suffix_vars_brackets_and_trailing_period(self) -> None:
+        loc = StellarisLocalisationResolver(
+            entries={
+                "MESSAGE_LEADER_DEATH_TITLE": "Leader Morto",
+                "MESSAGE_LEADER_LOST_DESC": "$CLASS|Y$ $LEADER|Y$ ha servito l'impero per 67 Anni Morto all'età di $AGE$.",
+                "MESSAGE_EMBASSY_TITLE": "Stabilire un'Ambasciata",
+                "ACTION_EMBASSY_PROPOSAL_FAILED_RECIPIENT": "La proposta da §H[Actor.GetName]§! è scaduta.",
+            }
+        )
+        out1 = loc.format_hud_message(
+            title_keys=("MESSAGE_LEADER_DEATH_TITLE",),
+            desc_key="MESSAGE_LEADER_LOST_DESC",
+            var_pairs=(("CLASS", "Ministro di Stato"), ("LEADER", "Peng He"), ("AGE", "95")),
+        )
+        self.assertEqual(out1, "Leader Morto: Ministro di Stato Peng He ha servito l'impero per 67 Anni Morto all'età di 95")
+        self.assertFalse(out1.endswith("."))
+
+        out2 = loc.format_hud_message(
+            title_keys=("MESSAGE_EMBASSY_TITLE",),
+            desc_key="ACTION_EMBASSY_PROPOSAL_FAILED_RECIPIENT",
+            var_pairs=(("[Actor.GetName]", "Imperium Sirgogg"),),
+        )
+        self.assertEqual(out2, "Stabilire un'Ambasciata: La proposta da Imperium Sirgogg è scaduta")
+
 
 if __name__ == "__main__":
     unittest.main()

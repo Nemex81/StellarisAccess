@@ -28,13 +28,13 @@ _RELEVANT_PREFIXES = (
     "alert_", "ALERT_", "MESSAGE_", "message_",
     "r_", "relic_", "astral_action_", "specimen_",
     "FLEET_NAME_", "SHIP_NAME_", "EMPIRE_NAME_", "ORDINAL_",
-    "NOTIFICATION_", "SHIP_", "CONSTRUCTION_",
+    "NOTIFICATION_", "SHIP_", "CONSTRUCTION_", "ACTION_", "DIPLO_",
     "building_", "district_", "tech_", "edicts_", "policy_",
     "tradition_", "tr_", "ap_", "decision_", "ethic_", "civic_", "leader_trait_", "trait_",
 )
-_RELEVANT_SUFFIXES = (".title", "_title", "_instant", "_TITLE", "_MESSAGE", "_desc")
+_RELEVANT_SUFFIXES = (".title", "_title", "_instant", "_TITLE", "_MESSAGE", "_desc", "_DESC")
 _WS_RE = re.compile(r"\s+")
-_VAR_PATTERN = re.compile(r"\$([A-Za-z0-9_.\-]+)\$")
+_VAR_PATTERN = re.compile(r"\$([A-Za-z0-9_.\-]+)(?:\|[^$]*)?\$")
 _VDF_PATH_RE = re.compile(r'"path"\s+"([^"]+)"')
 _KNOWN_KEY_PREFIXES = ("NAME_", "pc_", "sc_", "r_", "relic_", "astral_action_", "specimen_", "tr_", "ethic_", "civic_", "leader_trait_", "trait_", "building_")
 _FLEET_FALLBACK_RE = re.compile(r"^[A-Z0-9]+_(?:SHIP|FLEET)_")
@@ -685,19 +685,24 @@ class StellarisLocalisationResolver:
         return ""
 
     def _substitute_msg_vars(self, template: str, var_pairs: Iterable[tuple[str, str]]) -> str:
-        if "$" not in template or not var_pairs:
+        if ("$" not in template and "[" not in template) or not var_pairs:
             return template
         var_map: dict[str, str] = {}
         for sa, sb in var_pairs:
             a, b = str(sa or "").strip(), str(sb or "").strip()
-            if a and b:
-                if f"${a}$" in template:
-                    var_map[a] = b
-                elif f"${b}$" in template:
-                    var_map[b] = a
-                else:
-                    var_map.setdefault(a, b)
-        if not var_map:
+            if not (a and b):
+                continue
+            if a.startswith("[") and a in template:
+                template = template.replace(a, b)
+            elif b.startswith("[") and b in template:
+                template = template.replace(b, a)
+            elif f"${a}$" in template or f"${a}|" in template:
+                var_map[a] = b
+            elif f"${b}$" in template or f"${b}|" in template:
+                var_map[b] = a
+            else:
+                var_map.setdefault(a, b)
+        if not var_map or "$" not in template:
             return template
 
         def _repl(match: re.Match[str]) -> str:
@@ -756,9 +761,8 @@ class StellarisLocalisationResolver:
         if len(desc) > 180:
             cut = desc[:177].rsplit(" ", 1)[0].rstrip(",;:")
             desc = (cut or desc[:177]) + "..."
-        if title and desc:
-            return f"{title}: {desc}"
-        return title or desc
+        out = f"{title}: {desc}" if (title and desc) else (title or desc)
+        return out[:-1] if (out.endswith(".") and not out.endswith("...")) else out
 
     def resolve_template(self, key: str, variables: dict[str, str] | None = None) -> str:
         """Resolve a parameterized CLocalisationString template (e.g. PLANET_NAME_FORMAT)."""
