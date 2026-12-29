@@ -176,3 +176,6 @@ msgstr "Elemento omologo precedente o successivo nella finestra attiva"
 
 msgid "Go back in General Help or pass Backspace to game"
 msgstr "Torna indietro nell'Aiuto Generale o invia Backspace al gioco"
+
+msgid "Quick save active game"
+msgstr "Salvataggio rapido della partita attiva"

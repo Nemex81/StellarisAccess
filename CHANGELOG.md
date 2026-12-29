@@ -6,6 +6,7 @@ Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27
 ## [2.0.0] — 2026-12-29 (Fase 8 Lotto 5: 13 Viste Semantiche Sistema/Meta Fascia A e Completamento Promozione Fascia B a A)
 
 ### Aggiunto
+- **Salvataggio rapido con un solo tasto (`Control+S`, `quicksave_flow.py`)**: apre automaticamente il Menu di Pausa, clicca su `Salva Partita`, conferma `Salva` (gestendo eventuali avvisi di sovrascrittura), richiude i menu e conferma l'avvenuto salvataggio con un breve effetto sonoro ascendente (rispettando `earcons_enabled` ed `earcon_volume`) più annuncio vocale. Protezioni fail-closed su menu principale, Ironman, console di debug ed eventi/dialoghi attivi.
 - **Nuovo modulo semantico dedicato bilingue IT/EN (`system_meta_views.py`)**: promosse da Fascia B a Fascia A con sezioni strategiche e riepiloghi `Ctrl+R`: `endscreen`, `endscreen_alt`, `advisor_window`, `tutorial_mission_window`, `tutorial_mission_window_docked`, `focus_completed`, `focus_progression`, `databank_window`, `musicplayer`, `bottombar_help_menu`, `startup_info_view`, `additional_content`, `credits`.
 - **Hardening thread-safety auto-updater (`update_manager.py`)**: annunci vocali e dialogbox di aggiornamento eseguiti sempre sul main thread `wx.CallAfter` con ricontrollo `_is_active()`.
 - **Completamento Fase 8 (`v1.9.1` - `v2.0.0`)**: boot pulito, annuncio versione, controllo aggiornamenti GitHub Releases e promozione semantica di tutte le 60 viste Fascia B a Fascia A.

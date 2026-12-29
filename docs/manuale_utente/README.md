@@ -90,6 +90,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - `Alt+R` o `NVDA+Shift+R`: legge tutte le risorse principali con i saldi mensili.
 - `Alt+I` o `NVDA+Shift+I`: legge il Bilancio Imperiale evidenziando subito eventuali deficit.
 - `Alt+A` o `NVDA+Shift+A`: legge avvisi attivi (`Ricerca Fisica`, `Ricerca Sociologica`, `Ricerca Ingegneristica`, ecc.) e notifiche tradotte in italiano.
+- `Control+S`: esegue un **salvataggio rapido automatico** della partita corrente (apre il menu di pausa, clicca `Salva Partita`, conferma `Salva`, richiude i menu e conferma l'esito con un breve effetto sonoro e annuncio vocale; protetto su Ironman, menu principale, console ed eventi attivi).
 - `Piu'` e `Meno`: aumenta o riduce la velocita' di gioco.
 - `Spazio`: mette o toglie la pausa in partita.
 

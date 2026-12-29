@@ -10,7 +10,7 @@ from . import atlas_flow as _atlas_flow
 from . import hud_readout_flow as _hud_readout_flow
 from . import interaction_flow as _interaction_flow
 from . import overlay_flow as _overlay_flow
-from . import shortcut_flow as _shortcut_flow
+from . import shortcut_flow as _shortcut_flow; from . import quicksave_flow as _quicksave_flow
 from . import window_readout as _window_readout
 from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity
 from .galaxy_atlas import GalaxySnapshot
@@ -372,6 +372,7 @@ class AccessibilityController:
             return snap
 
         view_changed, _item_changed = self._nav.apply_view(view)
+        if getattr(self, "_qs_state", None) is not None and self._qs_state.stage: _quicksave_flow.tick_quicksave(self, view)
         if not self.is_editing_text() or view_changed:
             self._last_exit_edit_key = None
         if view_changed:
@@ -1495,3 +1496,4 @@ class AccessibilityController:
     def trigger_in_window_search(self, open_quick_nav_cb: Callable[[], None] | None = None) -> None: _shortcut_flow.trigger_in_window_search(self, open_quick_nav_cb)
     def cycle_sibling_entity(self, direction: int) -> None: _shortcut_flow.cycle_sibling_entity(self, direction)
     def cancel_pending_hint(self) -> None: _shortcut_flow.cancel_pending_hint(self)
+    def trigger_quicksave(self) -> None: _quicksave_flow.trigger_quicksave(self)

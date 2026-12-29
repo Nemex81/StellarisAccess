@@ -43,10 +43,8 @@ class AppModule(appModuleHandler.AppModule):
         if self._has_app_focus: wx.CallAfter(self._safe_poll)
         self._logger.log_info("lifecycle", f"StellarisAccess {ADDON_VERSION} loaded for PID {self._pid} level={self._logger.level_name}")
         log.info(f"StellarisAccess {ADDON_VERSION} loaded for PID {self._pid}")
-    def _on_setting_changed(self, key: str, value: object) -> None:
-        if not self._terminated: self._settings_mgr.update_field(key, value)
-    def _on_async_action_done(self, ok: bool, reason: str) -> None:
-        if not self._terminated and self._controller is not None: self._controller.on_async_action_done(ok, reason)
+    def _on_setting_changed(self, key: str, value: object) -> None: (self._settings_mgr.update_field(key, value) if not self._terminated else None)
+    def _on_async_action_done(self, ok: bool, reason: str) -> None: (self._controller.on_async_action_done(ok, reason) if (not self._terminated and self._controller is not None) else None)
     def _sync_focus(self) -> bool:
         try:
             fg = api.getForegroundObject()
@@ -245,5 +243,7 @@ class AppModule(appModuleHandler.AppModule):
     def script_saveDiag(self, g) -> None: self._controller.save_diagnostic_snapshot(DIAG_DIR)
     @script(gestures=["kb:alt+shift+s", "kb:NVDA+alt+shift+s"], description=_("Open StellarisAccess settings dialog"))
     def script_openSettings(self, g) -> None: open_settings_dialog_for_app(self)
+    @script(gesture="kb:control+s", description=_("Quick save active game"))
+    def script_quickSave(self, g) -> None: self._handle_or_pass(g, self._controller.trigger_quicksave, respect_edit=False)
     @script(gesture="kb:NVDA+shift+e", description=_("Enable or suspend StellarisAccess"))
     def script_toggleAddon(self, g) -> None: self._controller.toggle_enabled()

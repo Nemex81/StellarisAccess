@@ -63,6 +63,7 @@ GLOBAL_CATEGORIES_IT: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
             ("Alt T o NVDA Shift T", "Legge data corrente, stato di pausa e velocità di gioco."),
             ("Alt R o NVDA Shift R", "Legge tutte le risorse principali con i saldi mensili."),
             ("Alt A o NVDA Shift A", "Legge gli avvisi e le notifiche attive."),
+            ("Control S", "Salvataggio rapido automatico della partita corrente con conferma sonora e vocale."),
             ("Più e Meno", "Aumenta o riduce la velocità di gioco in partita."),
         ),
     ),
