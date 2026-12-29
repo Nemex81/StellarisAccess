@@ -321,7 +321,7 @@ class AccessibilityController:
         if console_now != self._last_console_open:
             self._last_console_open = console_now
             if console_now:
-                _shortcut_flow.cancel_pending_hint(self)
+                _shortcut_flow.cancel_pending_hint(self); self._outliner_mode = False; self._reset_atlas_state(); self._empire_menu_mode = False; self._system_bodies_mode = False
                 c_msg = tr(
                     "Console di debug aperta. Premi backslash o Escape per chiuderla.",
                     "Debug console opened. Press backslash or Escape to close it.",

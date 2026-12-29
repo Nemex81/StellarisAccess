@@ -173,6 +173,9 @@ def show_atlas_bookmarks(
 
 def toggle_galaxy_atlas(ctrl: AccessibilityController) -> None:
     """Open or close the dynamic fog-of-war-safe Galaxy Atlas (Alt+G)."""
+    from .overlay_flow import guard_console_open
+    if guard_console_open(ctrl):
+        return
     if ctrl._help_mode:
         ctrl._close_help_overlay(announce=False)
     if ctrl._atlas_mode in ("overview", "system"):
@@ -190,6 +193,9 @@ def toggle_galaxy_atlas(ctrl: AccessibilityController) -> None:
 
 def toggle_bookmarks_view(ctrl: AccessibilityController) -> None:
     """Open or close persistent campaign Bookmarks (Alt+Shift+B)."""
+    from .overlay_flow import guard_console_open
+    if guard_console_open(ctrl):
+        return
     if ctrl._help_mode:
         ctrl._close_help_overlay(announce=False)
     if ctrl._atlas_mode == "bookmarks":
@@ -208,6 +214,9 @@ def toggle_bookmarks_view(ctrl: AccessibilityController) -> None:
 def handle_bookmark_slot(ctrl: AccessibilityController, slot: int, *, save: bool) -> None:
     """Save or jump to a persistent bookmark slot (1..9)."""
     if not (1 <= int(slot) <= 9):
+        return
+    from .overlay_flow import guard_console_open
+    if guard_console_open(ctrl):
         return
     slot_num = int(slot)
     if ctrl._help_mode:

@@ -27,6 +27,12 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 
 ## 3. Navigazione Schermate, Sezioni, Cursori e Testo
 
+- **Tastierino Numerico tematico a 4 livelli (solo con Bloc Num acceso)**: con Bloc Num spento l'intero tastierino resta libero per il cursore di controllo di NVDA; nei campi di testo le cifre `0..9` e `.` passano al gioco per scrivere numeri.
+  - **Livello 1 (nessun modificatore — navigazione e controllo immediato)**: `8`/`2` voce precedente/successiva, `4`/`6` valore/categoria, `7`/`9` sezione, `1`/`3` salto di `5` voci, `5` rilegge, `0` Pausa o attiva, `Invio` attiva, `/` riepilogo, `*` tooltip nativo, `.` silenzio, `+`/`-` velocità nativa di Stellaris.
+  - **Livello 2 (`Shift + Numpad` — azioni estese finestra)**: `Shift+7`/`Shift+1` prima/ultima voce, `Shift+4`/`Shift+6` regolazione di `5` passi, `Shift+8`/`Shift+2` scorri elenco, `Shift+9`/`Shift+3` scheda successiva/precedente, `Shift+5` dove sono, `Shift+0` indietro/chiudi, `Shift+Invio` clic destro, `Shift+/` aiuto contestuale, `Shift+*` Navigatore Rapido, `Shift+.` parcheggia cursore.
+  - **Livello 3 (`Alt + Numpad` — schermate e letture HUD)**: `Alt+7` Outliner, `Alt+8` Atlante, `Alt+9` Corpi Celesti, `Alt+4` Ricerca, `Alt+5` Governo, `Alt+6` Mercato, `Alt+1` Gestore Flotte, `Alt+2` Espansione, `Alt+3` Menu Impero, `Alt+0` Ricerca Sistemi, `Alt+/` data, `Alt+*` risorse, `Alt+-` avvisi, `Alt++` ordini flotta, `Alt+Invio` menu ordini mappa, `Alt+.` bilancio.
+  - **Livello 4 (`Control + Numpad` — segnalibri, salvataggio e servizio)**: `Control+1..9` vai allo slot segnalibro, `Control+Shift+1..9` salva nello slot segnalibro, `Control+0` elenco segnalibri, `Control+Invio` conferma primaria, `Control+.` salvataggio rapido, `Control+/` aiuto generale, `Control+*` impostazioni addon, `Control+-`/`+` cronologia annunci.
+
 - `Freccia Su` e `Freccia Giu'` (oppure `Numpad 8` e `Numpad 2`): sposta la selezione alla voce precedente o successiva con ciclo sicuro (`Safe Loop`).
 - `Tab` e `Shift+Tab` (oppure `Numpad 9` e `Numpad 7`): salta alla sezione o categoria successiva o precedente.
 - `Alt+PagSu` e `Alt+PagGiu'`: scorre manualmente verso l'alto o verso il basso l'elenco attivo.

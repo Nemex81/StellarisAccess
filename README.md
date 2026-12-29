@@ -3,6 +3,8 @@
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
 
 ## Novita' v2.0.0
+- **Tastierino Numerico tematico a 4 livelli (solo Bloc Num acceso)**: navigazione e controllo immediato senza modificatore (`1/3` salto di 5 voci, `0` Pausa/attiva, `+`/`-` velocità nativa), azioni estese su `Shift+Numpad`, schermate e letture HUD su `Alt+Numpad`, segnalibri/salvataggio rapido/servizio su `Control+Numpad` (zero conflitti con `clipboardEnhancement`). Con Bloc Num spento il tastierino resta libero per NVDA.
+- **Fix console di debug e fluidità NVDA**: `send_key_vk` asincrono con attesa rilascio modificatori, avvisi espliciti se la console di debug è aperta e backoff polling ammorbidito sulle viste pesanti (`planet_view`).
 - **Salvataggio rapido (`Control+S`)**: apre il Menu di Pausa, clicca `Salva Partita`, conferma il salvataggio, richiude i menu e conferma con effetto sonoro dedicato e annuncio vocale (protetto su Ironman, menu principale, console e dialoghi).
 - **Copertura semantica completa Fascia A (`v1.9.2` - `v2.0.0`)**: promosse 60 viste da Fascia B a Fascia A in moduli bilingue IT/EN dedicati (`anomaly_archaeology_views.py`, `savegame_election_views.py`, `diplomacy_trade_views.py`, `empire_mod_views.py`, `fleet_extra_views.py`, `megastructure_shroud_views.py`, `diplomacy_advanced_views.py`, `dlc_expansion_views.py`, `system_meta_views.py`) con sezioni strategiche e riepiloghi `Ctrl+R`.
 - **Hardening thread-safety auto-updater**: annunci e dialoghi GitHub Releases sempre serializzati sul main thread `wx.CallAfter`.

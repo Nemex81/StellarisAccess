@@ -1,20 +1,15 @@
 """NVDA AppModule router for StellarisAccess (<= 250 lines)."""
 from __future__ import annotations
-import sys, time
-import api, appModuleHandler, gui, wx
-from logHandler import log
-from NVDAObjects import NVDAObject
-from scriptHandler import script
+import sys, time, api, appModuleHandler, gui, wx
+from logHandler import log; from NVDAObjects import NVDAObject; from scriptHandler import script
 try: import keyboardHandler as _kb_handler
 except Exception: _kb_handler = None
 try: import addonHandler as _addon_handler; _addon_handler.initTranslation()
 except Exception: pass
 if "_" not in globals(): _ = lambda s: s
-from .stellaris_core.controller import AccessibilityController; from .stellaris_core.speech_pipeline import SpeechPipeline; from .stellaris_core.version import ADDON_VERSION
-from .stellaris_platform.action_executor import Win32ActionExecutor; from .stellaris_platform.bookmark_store import JsonBookmarkStore; from .stellaris_platform.galaxy_reader import GalaxyMemoryProvider; from .stellaris_platform.localisation_loader import StellarisLocalisationResolver
-from .stellaris_platform.nvda_settings import bootstrap_settings_for_app, finalize_settings_for_app, open_settings_dialog_for_app, shutdown_settings_for_app
-from .stellaris_platform.nvda_speech import NvdaSpeechSink; from .stellaris_platform.oldgui_reader import OldGuiMemoryProvider; from .stellaris_platform.quick_navigator_dialog import show_quick_navigator
-from .stellaris_platform.runtime_logger import RuntimeFileLogger, resolve_diagnostics_dir; from .stellaris_platform.win32_memory_backend import Win32MemoryBackend
+from .stellaris_core.controller import AccessibilityController; from .stellaris_core.overlay_flow import notify_console_nav_passthrough; from .stellaris_core.speech_pipeline import SpeechPipeline; from .stellaris_core.version import ADDON_VERSION
+from .stellaris_platform.action_executor import Win32ActionExecutor; from .stellaris_platform.bookmark_store import JsonBookmarkStore; from .stellaris_platform.galaxy_reader import GalaxyMemoryProvider; from .stellaris_platform.localisation_loader import StellarisLocalisationResolver; from .stellaris_platform.numpad_keymap import NUMPAD_GESTURE_MAP, is_numlock_on, is_numpad_gesture
+from .stellaris_platform.nvda_settings import bootstrap_settings_for_app, finalize_settings_for_app, open_settings_dialog_for_app, shutdown_settings_for_app; from .stellaris_platform.nvda_speech import NvdaSpeechSink; from .stellaris_platform.oldgui_reader import OldGuiMemoryProvider; from .stellaris_platform.quick_navigator_dialog import show_quick_navigator; from .stellaris_platform.runtime_logger import RuntimeFileLogger, resolve_diagnostics_dir; from .stellaris_platform.win32_memory_backend import Win32MemoryBackend
 POLL_INTERVAL_MS, DIAG_DIR = 200, resolve_diagnostics_dir()
 def _purge_submodules(*, force: bool = False) -> int:
     if not force and "unittest" in sys.modules: return 0
@@ -26,8 +21,9 @@ class _SilentMouseMoveOverlay(NVDAObject):
 class AppModule(appModuleHandler.AppModule):
     """Read-only native NVDA accessibility layer for Stellaris (pdx_oldgui)."""
     scriptCategory = "StellarisAccess"
+    def getScript(self, gesture): return None if (is_numpad_gesture(gesture) and not is_numlock_on()) else super().getScript(gesture)
     def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs); self.bindGestures(NUMPAD_GESTURE_MAP)
         self._pid, self._fg_hwnd, self._has_app_focus, self._terminated = int(getattr(self, "processID", 0) or 0), 0, False, False
         self._sync_focus(); cur_settings = bootstrap_settings_for_app(self)
         self._logger = RuntimeFileLogger(default_level=cur_settings.log_level, use_config_file=False)
@@ -78,10 +74,10 @@ class AppModule(appModuleHandler.AppModule):
         except Exception:
             self._logger.log_error("poll", "poll error", exc_info=True); log.error("StellarisAccess: poll error", exc_info=True); return
         elapsed, new_iv = (time.perf_counter() - t0) * 1000.0, self._timer_interval_ms
-        if elapsed > 150.0: self._fast_streak, new_iv = 0, min(500, max(self._base_poll_interval_ms, int(elapsed * 2.5)))
-        elif elapsed < 90.0:
+        if elapsed > 120.0: self._fast_streak, new_iv = 0, min(650, max(self._base_poll_interval_ms, int(elapsed * 3.0)))
+        elif elapsed < 85.0:
             self._fast_streak += 1
-            if self._fast_streak >= 5: new_iv = self._base_poll_interval_ms
+            if self._fast_streak >= 6: new_iv = self._base_poll_interval_ms
         else: self._fast_streak = 0
         if self._timer is not None and new_iv != self._timer_interval_ms:
             self._timer_interval_ms = new_iv
@@ -115,32 +111,36 @@ class AppModule(appModuleHandler.AppModule):
         if nav_ready:
             if not self._controller.ensure_view_ready(): return
         elif self._controller.navigation.current_view is None: self._controller.poll_once()
-        if respect_edit and self._controller.is_editing_text(allow_gotobox_nav=allow_gotobox_nav): gesture.send(); return
+        if respect_edit and self._controller.is_editing_text(allow_gotobox_nav=allow_gotobox_nav):
+            if self._controller._last_console_open: notify_console_nav_passthrough(self._controller)
+            gesture.send(); return
         fn()
     def _handle_slot(self, g, *, save: bool) -> None:
         key = str(getattr(g, "mainKeyName", ""))
         if key and key[-1].isdigit() and 1 <= int(key[-1]) <= 9: self._handle_or_pass(g, lambda: self._controller.handle_bookmark_slot(int(key[-1]), save=save), respect_edit=False)
-    @script(gestures=["kb:upArrow", "kb:numpad8"], description=_("Previous item (safe loop)"))
+    @script(gesture="kb:upArrow", description=_("Previous item (safe loop)"))
     def script_navPrev(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_prev, nav_ready=True, allow_gotobox_nav=True)
-    @script(gestures=["kb:downArrow", "kb:numpad2"], description=_("Next item (safe loop)"))
+    @script(gesture="kb:downArrow", description=_("Next item (safe loop)"))
     def script_navNext(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_next, nav_ready=True, allow_gotobox_nav=True)
     @script(gestures=["kb:home", "kb:end"], description=_("First or last item on screen"))
-    def script_navEdge(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_first if str(getattr(g, "mainKeyName", "")).lower() == "home" else self._controller.navigate_last, respect_edit=True, nav_ready=True)
-    @script(gestures=["kb:leftArrow", "kb:numpad4"], description=_("Previous value or item"))
+    def script_navEdge(self, g) -> None: self._handle_or_pass(g, self._controller.navigate_first if str(getattr(g, "mainKeyName", "")).lower() in ("home", "numlocknumpad7", "numpad7") else self._controller.navigate_last, respect_edit=True, nav_ready=True)
+    @script(gesture="kb:leftArrow", description=_("Previous value or item"))
     def script_adjustPrev(self, g) -> None: self._handle_or_pass(g, self._controller.adjust_prev, nav_ready=True)
-    @script(gestures=["kb:rightArrow", "kb:numpad6"], description=_("Next value or item"))
+    @script(gesture="kb:rightArrow", description=_("Next value or item"))
     def script_adjustNext(self, g) -> None: self._handle_or_pass(g, self._controller.adjust_next, nav_ready=True)
     @script(gestures=["kb:pageDown", "kb:shift+leftArrow"], description=_("Fast adjust back or jump 5 items"))
     def script_adjustCoarsePrev(self, g) -> None: self._handle_or_pass(g, self._controller.adjust_coarse_prev, nav_ready=True)
     @script(gestures=["kb:pageUp", "kb:shift+rightArrow"], description=_("Fast adjust forward or jump 5 items"))
     def script_adjustCoarseNext(self, g) -> None: self._handle_or_pass(g, self._controller.adjust_coarse_next, nav_ready=True)
-    @script(gestures=["kb:tab", "kb:numpad9"], description=_("Next section"))
+    @script(gesture="kb:tab", description=_("Next section"))
     def script_nextSection(self, g) -> None: self._handle_or_pass(g, self._controller.next_section, nav_ready=True, allow_gotobox_nav=True)
-    @script(gestures=["kb:shift+tab", "kb:numpad7"], description=_("Previous section"))
+    @script(gesture="kb:shift+tab", description=_("Previous section"))
     def script_prevSection(self, g) -> None: self._handle_or_pass(g, self._controller.prev_section, nav_ready=True, allow_gotobox_nav=True)
     @script(gestures=["kb:enter", "kb:numpadEnter", "kb:space"], description=_("Activate control (Space pauses in game)"))
     def script_activate(self, g) -> None:
-        if str(getattr(g, "mainKeyName", "")).lower() == "space" and self._controller.should_passthrough_space(): g.send(); return
+        k = str(getattr(g, "mainKeyName", "")).lower()
+        if k == "numlocknumpad0" and self._controller.is_editing_text(): g.send(); return
+        if k in ("space", "numlocknumpad0") and self._controller.should_passthrough_space(): (g.send() if k == "space" else self._executor.send_key_vk(0x20)); return
         self._handle_or_pass(g, self._controller.activate_current, respect_edit=True)
     @script(gestures=["kb:alt+t", "kb:NVDA+shift+t"], description=_("Read date, pause state, and speed in game"))
     def script_readHudTime(self, g) -> None: self._handle_or_pass(g, self._controller.read_hud_time, respect_edit=False)
@@ -154,9 +154,9 @@ class AppModule(appModuleHandler.AppModule):
     def script_toggleBookmarks(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_bookmarks_view, respect_edit=False)
     @script(gestures=["kb:alt+b", "kb:NVDA+alt+b"], description=_("Open or close Celestial Bodies in active system"))
     def script_toggleSystemBodies(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_system_bodies_view, respect_edit=False)
-    @script(gestures=[f"kb:control+numpad{i}" for i in range(1, 10)], description=_("Jump to bookmarked system slot"))
+    @script(description=_("Jump to bookmarked system slot"))
     def script_bookmarkJump(self, g) -> None: self._handle_slot(g, save=False)
-    @script(gestures=[f"kb:control+shift+numpad{i}" for i in range(1, 10)], description=_("Save system to bookmark slot"))
+    @script(description=_("Save system to bookmark slot"))
     def script_bookmarkSave(self, g) -> None: self._handle_slot(g, save=True)
     @script(gestures=["kb:alt+o", "kb:NVDA+shift+o"], description=_("Toggle between HUD and virtualized Outliner"))
     def script_toggleOutliner(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_outliner_mode, respect_edit=False)
@@ -182,20 +182,20 @@ class AppModule(appModuleHandler.AppModule):
     def script_readDiplomacyWar(self, g) -> None: self._handle_or_pass(g, self._controller.read_diplomacy_war_status, respect_edit=False)
     @script(gestures=["kb:alt+q", "kb:NVDA+shift+q"], description=_("Read selected fleet status and order queue"))
     def script_readFleetOrders(self, g) -> None: self._handle_or_pass(g, self._controller.read_fleet_orders, respect_edit=False)
-    @script(gestures=["kb:alt+shift+enter", "kb:alt+shift+numpadEnter", "kb:control+shift+enter", "kb:control+shift+numpadEnter"], description=_("Open Orders Menu on celestial body or map center"))
+    @script(gestures=["kb:alt+shift+enter", "kb:alt+shift+numpadEnter", "kb:control+shift+enter"], description=_("Open Orders Menu on celestial body or map center"))
     def script_mapCenterOrder(self, g) -> None: self._handle_or_pass(g, self._controller.issue_map_center_order, respect_edit=False)
     @script(gestures=["kb:applications", "kb:shift+f10"], description=_("Right-click current control"))
     def script_rightClickCurrent(self, g) -> None: self._handle_or_pass(g, self._controller.right_click_current, respect_edit=False)
     @script(gestures=["kb:alt+pageUp", "kb:alt+pageDown"], description=_("Scroll active list up or down"))
-    def script_scrollList(self, g) -> None: self._handle_or_pass(g, lambda: self._controller.scroll_current_list(-1 if str(getattr(g, "mainKeyName", "")).lower() == "pageup" else 1), respect_edit=False)
+    def script_scrollList(self, g) -> None: self._handle_or_pass(g, lambda: self._controller.scroll_current_list(-1 if str(getattr(g, "mainKeyName", "")).lower() in ("pageup", "numlocknumpad8", "numpad8") else 1), respect_edit=False)
     @script(gesture="kb:escape", description=_("Close help, Outliner, or secondary window with Escape"))
     def script_goBack(self, g) -> None:
         if not self._controller.enabled: g.send(); return
-        self._has_app_focus = True; self._sync_focus(); self._start_timer(); (self._controller.poll_once() if self._controller.navigation.current_view is None else None); (g.send() if not self._controller.go_back() else None)
+        k = str(getattr(g, "mainKeyName", "")).lower(); self._has_app_focus = True; self._sync_focus(); self._start_timer(); (self._controller.poll_once() if self._controller.navigation.current_view is None else None); ((g.send() if k == "escape" else self._executor.send_key_vk(0x1B)) if not self._controller.go_back() else None)
     @script(gesture="kb:backspace", description=_("Go back in General Help or pass Backspace to game"))
     def script_backspace(self, g) -> None:
         if not self._controller.enabled or not self._controller.help_mode or not self._controller.handle_backspace(): g.send()
-    @script(gesture="kb:numpad5", description=_("Repeat current control"))
+    @script(description=_("Repeat current control"))
     def script_readCurrent(self, g) -> None: self._handle_or_pass(g, self._controller.read_current, respect_edit=False)
     @script(gestures=["kb:NVDA+d", "kb:alt+shift+d", "kb:numpadMultiply"], description=_("Read native tooltip of current control"))
     def script_readTooltip(self, g) -> None: self._handle_or_pass(g, self._controller.read_current_tooltip, respect_edit=False)
@@ -205,8 +205,8 @@ class AppModule(appModuleHandler.AppModule):
     def script_whereAmI(self, g) -> None: self._handle_or_pass(g, self._controller.read_where_am_i, respect_edit=False)
     @script(gestures=["kb:numpadDivide", "kb:control+r"], description=_("Active window summary"))
     def script_readSummary(self, g) -> None: self._handle_or_pass(g, self._controller.read_summary, respect_edit=False)
-    @script(gestures=["kb:numpadDelete", "kb:numpadDecimal"], description=_("Stop speech immediately"))
-    def script_silence(self, g) -> None: self._controller.silence()
+    @script(description=_("Stop speech immediately"))
+    def script_silence(self, g) -> None: (g.send() if (str(getattr(g, "mainKeyName", "")).lower() == "numpaddecimal" and self._controller.is_editing_text()) else self._controller.silence())
     @script(gestures=["kb:alt+shift+n", "kb:NVDA+shift+n"], description=_("Open searchable Quick Navigator"))
     def script_quickNavigator(self, g) -> None: self._handle_or_pass(g, lambda: self._open_quick_nav(), respect_edit=False, nav_ready=True)
     def _open_quick_nav(self) -> None:
@@ -218,11 +218,9 @@ class AppModule(appModuleHandler.AppModule):
     @script(gestures=["kb:control+tab", "kb:control+shift+tab"] + [f"kb:alt+shift+{i}" for i in range(1, 10)], description=_("Switch tab in active window"))
     def script_switchTab(self, g) -> None:
         k = str(getattr(g, "mainKeyName", "")).lower(); mods = {m.lower() for m in getattr(g, "modifierNames", ())}
-        self._handle_or_pass(g, lambda: self._controller.switch_window_tab(tab_number=int(k)) if k.isdigit() else self._controller.switch_window_tab(delta=-1 if "shift" in mods else 1), nav_ready=True)
-    @script(gestures=["kb:control+enter", "kb:control+numpadEnter"], description=_("Primary confirm action in active window"))
-    def script_primaryConfirm(self, g) -> None:
-        if self._controller._last_console_open: g.send(); return
-        self._handle_or_pass(g, self._controller.activate_primary_confirm, respect_edit=False, nav_ready=True)
+        self._handle_or_pass(g, lambda: self._controller.switch_window_tab(delta=1) if k in ("numlocknumpad9", "numpad9") else (self._controller.switch_window_tab(delta=-1) if k in ("numlocknumpad3", "numpad3") else (self._controller.switch_window_tab(tab_number=int(k)) if k.isdigit() else self._controller.switch_window_tab(delta=-1 if "shift" in mods else 1))), nav_ready=True)
+    @script(gestures=["kb:control+enter"], description=_("Primary confirm action in active window"))
+    def script_primaryConfirm(self, g) -> None: (g.send() if self._controller._last_console_open else self._handle_or_pass(g, self._controller.activate_primary_confirm, respect_edit=False, nav_ready=True))
     @script(gesture="kb:control+f", description=_("Focus search field or open Quick Navigator"))
     def script_inWindowSearch(self, g) -> None: self._handle_or_pass(g, lambda: self._controller.trigger_in_window_search(self._open_quick_nav), nav_ready=True)
     @script(gestures=["kb:alt+leftArrow", "kb:alt+rightArrow"], description=_("Previous or next sibling entity in active window"))
@@ -230,7 +228,7 @@ class AppModule(appModuleHandler.AppModule):
     @script(gesture="kb:alt+shift+f", description=_("Cycle automatic announcement verbosity profile"))
     def script_cycleVerbosity(self, g) -> None: self._handle_or_pass(g, self._controller.cycle_feed_verbosity, respect_edit=False)
     @script(gestures=["kb:control+alt+pageUp", "kb:control+alt+pageDown", "kb:control+alt+home", "kb:control+alt+end"], description=_("Browse announcement history"))
-    def script_historyNav(self, g) -> None: self._handle_or_pass(g, lambda: self._controller.navigate_history({"pageup": "prev", "pagedown": "next", "home": "first", "end": "last"}.get(str(getattr(g, "mainKeyName", "")).lower(), "last")), respect_edit=False)
+    def script_historyNav(self, g) -> None: self._handle_or_pass(g, lambda: self._controller.navigate_history({"pageup": "prev", "pagedown": "next", "numpadminus": "prev", "numpadplus": "next", "home": "first", "end": "last"}.get(str(getattr(g, "mainKeyName", "")).lower(), "last")), respect_edit=False)
     @script(gestures=["kb:NVDA+h", "kb:alt+h"], description=_("Open or close StellarisAccess General Help"))
     def script_help(self, g) -> None: self._controller.toggle_global_help()
     @script(gestures=["kb:alt+shift+h", "kb:NVDA+shift+h"], description=_("Open or close Contextual Help"))

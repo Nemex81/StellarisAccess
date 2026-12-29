@@ -82,6 +82,16 @@ GLOBAL_CATEGORIES_EN: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
             ("NVDA Shift E", "Temporarily suspends or resumes StellarisAccess."),
         ),
     ),
+    (
+        "numpad",
+        "Numeric Keypad (NumLock On)",
+        (
+            ("Level 1 (no modifier) — Navigation and immediate control", "8 and 2 previous or next item; 4 and 6 value or category; 7 and 9 section; 1 and 3 jump 5 items; 5 repeat; 0 Pause or activate; Enter activate; / summary; * native tooltip; . silence; + and - native game speed."),
+            ("Level 2 (Shift + Numpad) — Extended window actions", "Shift 7 and Shift 1 first and last item; Shift 4 and Shift 6 5-step adjust; Shift 8 and Shift 2 scroll list; Shift 9 and Shift 3 next or previous tab; Shift 5 where am I; Shift 0 back; Shift Enter right-click; Shift / context help; Shift * Quick Navigator; Shift . park cursor."),
+            ("Level 3 (Alt + Numpad) — Screens and HUD readouts", "Alt 7 Outliner; Alt 8 Atlas; Alt 9 System Bodies; Alt 4 Research; Alt 5 Government; Alt 6 Market; Alt 1 Fleet Manager; Alt 2 Expansion; Alt 3 Empire Menu; Alt 0 System Search; Alt / date; Alt * resources; Alt - alerts; Alt + fleet orders; Alt Enter map orders; Alt . budget."),
+            ("Level 4 (Control + Numpad) — Bookmarks, quick save, and service", "Control 1..9 jump to bookmark slot; Control Shift 1..9 save bookmark slot; Control 0 bookmarks list; Control Enter primary confirm; Control . quick save; Control / general help; Control * add-on settings; Control - and + announcement history."),
+        ),
+    ),
 )
 
 CONTEXT_HINTS_EN: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {

@@ -183,8 +183,57 @@ def handle_help_back(ctrl: AccessibilityController) -> bool:
     return False
 
 
+def guard_console_open(ctrl: AccessibilityController, *, interrupt: bool = True) -> bool:
+    """Block overlay/panel launchers cleanly when Stellaris debug console is open."""
+    if not bool(getattr(ctrl, "_last_console_open", False)):
+        return False
+    ctrl._outliner_mode = False
+    if getattr(ctrl, "_atlas_mode", None):
+        ctrl._reset_atlas_state()
+    if getattr(ctrl, "_empire_menu_mode", False):
+        ctrl._empire_menu_mode = False
+        ctrl._empire_menu_return_view = None
+    if getattr(ctrl, "_system_bodies_mode", False):
+        ctrl._system_bodies_mode = False
+        ctrl._system_bodies_return_view = None
+        ctrl._system_bodies_system_name = ""
+    ctrl._speech.beep(260.0, 40, volume=24)
+    ctrl._speech.say(
+        tr(
+            "Console di debug aperta. Premi backslash o Escape per chiuderla.",
+            "Debug console is open. Press backslash or Escape to close it.",
+        ),
+        priority=SpeechPriority.USER_ACTION,
+        interrupt=interrupt,
+        dedup_key="console:blocked",
+    )
+    return True
+
+
+def notify_console_nav_passthrough(ctrl: AccessibilityController) -> None:
+    """Remind the player periodically (4s cooldown) when navigation keys pass to an open debug console."""
+    if not bool(getattr(ctrl, "_last_console_open", False)):
+        return
+    now = float(ctrl._clock())
+    last_ts = float(getattr(ctrl, "_last_console_nag_ts", -1e9))
+    if (now - last_ts) < 4.0:
+        return
+    ctrl._last_console_nag_ts = now
+    ctrl._speech.say(
+        tr(
+            "Console di debug aperta. Premi backslash o Escape per chiuderla.",
+            "Debug console is open. Press backslash or Escape to close it.",
+        ),
+        priority=SpeechPriority.STATUS,
+        interrupt=False,
+        dedup_key="console:nag",
+    )
+
+
 def toggle_outliner_mode(ctrl: AccessibilityController) -> None:
     """Switch between main in-game HUD and virtualized Outliner view."""
+    if guard_console_open(ctrl):
+        return
     if ctrl._help_mode:
         close_help_overlay(ctrl, announce=False)
     snap = ctrl._last_snapshot
@@ -275,6 +324,8 @@ def open_sidebar_panel(
     cmd_name: str,
 ) -> None:
     """Open or toggle an in-game left-sidebar panel via viewport-scaled hover-and-click."""
+    if guard_console_open(ctrl):
+        return
     if ctrl._help_mode:
         close_help_overlay(ctrl, announce=False)
     snap = ctrl._last_snapshot
@@ -355,6 +406,8 @@ def close_empire_menu(ctrl: AccessibilityController, *, announce: bool = True) -
 
 def toggle_empire_menu(ctrl: AccessibilityController) -> None:
     """Open or close the Empire & Diplomacy quick launcher overlay (Alt+U)."""
+    if guard_console_open(ctrl):
+        return
     if ctrl._help_mode:
         close_help_overlay(ctrl, announce=False)
     if ctrl._atlas_mode:
@@ -374,6 +427,8 @@ def toggle_empire_menu(ctrl: AccessibilityController) -> None:
 
 def open_technology_view(ctrl: AccessibilityController) -> None:
     """Open or toggle Stellaris Technology View (shortcut F4)."""
+    if guard_console_open(ctrl):
+        return
     if ctrl._help_mode:
         close_help_overlay(ctrl, announce=False)
     snap = ctrl._last_snapshot
@@ -401,6 +456,8 @@ def open_technology_view(ctrl: AccessibilityController) -> None:
 
 def open_gotobox(ctrl: AccessibilityController) -> None:
     """Open or toggle Stellaris quick solar system search (gotobox, shortcut F)."""
+    if guard_console_open(ctrl):
+        return
     if ctrl._help_mode:
         close_help_overlay(ctrl, announce=False)
     snap = ctrl._last_snapshot
@@ -501,6 +558,8 @@ def open_system_bodies_view(ctrl: AccessibilityController, *, announce: bool = T
 
 def toggle_system_bodies_view(ctrl: AccessibilityController) -> None:
     """Open or close live single celestial-body targeting view (Alt+B / NVDA+Alt+B)."""
+    if guard_console_open(ctrl):
+        return
     if ctrl._help_mode:
         close_help_overlay(ctrl, announce=False)
     if ctrl._empire_menu_mode:

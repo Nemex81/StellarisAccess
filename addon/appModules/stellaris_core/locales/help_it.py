@@ -82,6 +82,16 @@ GLOBAL_CATEGORIES_IT: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
             ("NVDA Shift E", "Sospende o riattiva temporaneamente StellarisAccess."),
         ),
     ),
+    (
+        "numpad",
+        "Tastierino Numerico (Bloc Num Acceso)",
+        (
+            ("Livello 1 (senza modificatore) — Navigazione e controllo", "8 e 2 voce precedente o successiva; 4 e 6 valore o categoria; 7 e 9 sezione; 1 e 3 salto di 5 voci; 5 rilegge; 0 Pausa o attiva; Invio attiva; / riepilogo; * tooltip nativo; . silenzio; + e - velocità nativa di gioco."),
+            ("Livello 2 (Shift + Numpad) — Azioni estese finestra", "Shift 7 e Shift 1 prima e ultima voce; Shift 4 e Shift 6 regolazione rapida di 5 passi; Shift 8 e Shift 2 scorri elenco; Shift 9 e Shift 3 scheda successiva o precedente; Shift 5 dove sono; Shift 0 indietro; Shift Invio clic destro; Shift / aiuto contestuale; Shift * Navigatore Rapido; Shift . parcheggia cursore."),
+            ("Livello 3 (Alt + Numpad) — Schermate e letture HUD", "Alt 7 Outliner; Alt 8 Atlante; Alt 9 Corpi Celesti; Alt 4 Ricerca; Alt 5 Governo; Alt 6 Mercato; Alt 1 Gestore Flotte; Alt 2 Espansione; Alt 3 Menu Impero; Alt 0 Ricerca Sistemi; Alt / data; Alt * risorse; Alt - avvisi; Alt + ordini flotta; Alt Invio ordini mappa; Alt . bilancio."),
+            ("Livello 4 (Control + Numpad) — Segnalibri, salvataggio e servizio", "Control 1..9 vai allo slot segnalibro; Control Shift 1..9 salva nello slot segnalibro; Control 0 elenco segnalibri; Control Invio conferma primaria; Control . salvataggio rapido; Control / aiuto generale; Control * impostazioni addon; Control - e + cronologia annunci."),
+        ),
+    ),
 )
 
 CONTEXT_HINTS_IT: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {

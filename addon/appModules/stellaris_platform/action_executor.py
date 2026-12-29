@@ -558,29 +558,47 @@ class Win32ActionExecutor:
         hwnd, pid = self._resolve_hwnd()
         if hwnd is None:
             return (False, "target_window_unavailable")
-        if pid > 0:
-            proc_id = wt.DWORD()
-            _U32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
-            if int(proc_id.value) != pid:
-                return (False, "window_pid_mismatch")
-        if not _focus_window_strict(hwnd):
-            return (False, "target_window_not_foreground")
+        expected_pid = pid if pid > 0 else None
+        vk_int = int(vk)
 
-        scan = int(_U32.MapVirtualKeyW(int(vk), 0))
-        down = _INPUT()
-        down.type = INPUT_KEYBOARD
-        down.union.ki = _KEYBDINPUT(int(vk), scan, 0, 0, 0)
-        up = _INPUT()
-        up.type = INPUT_KEYBOARD
-        up.union.ki = _KEYBDINPUT(int(vk), scan, KEYEVENTF_KEYUP, 0, 0)
+        def _do_send() -> tuple[bool, str]:
+            if expected_pid is not None:
+                proc_id = wt.DWORD()
+                _U32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+                if int(proc_id.value) != expected_pid:
+                    return (False, "window_pid_mismatch")
+            if not _focus_window_strict(hwnd):
+                return (False, "target_window_not_foreground")
+            scan = int(_U32.MapVirtualKeyW(vk_int, 0))
+            down = _INPUT()
+            down.type = INPUT_KEYBOARD
+            down.union.ki = _KEYBDINPUT(vk_int, scan, 0, 0, 0)
+            up = _INPUT()
+            up.type = INPUT_KEYBOARD
+            up.union.ki = _KEYBDINPUT(vk_int, scan, KEYEVENTF_KEYUP, 0, 0)
+            sent_down = int(_U32.SendInput(1, ctypes.byref(down), ctypes.sizeof(_INPUT)))
+            time.sleep(0.05)
+            sent_up = int(_U32.SendInput(1, ctypes.byref(up), ctypes.sizeof(_INPUT)))
+            time.sleep(0.06)
+            if sent_down != 1 or sent_up != 1:
+                return (False, f"send_key_incomplete:{sent_down}:{sent_up}")
+            return (True, f"sent_vk(0x{vk_int:X},scan=0x{scan:X})")
 
-        sent_down = int(_U32.SendInput(1, ctypes.byref(down), ctypes.sizeof(_INPUT)))
-        time.sleep(0.05)
-        sent_up = int(_U32.SendInput(1, ctypes.byref(up), ctypes.sizeof(_INPUT)))
-        time.sleep(0.06)
-        if sent_down != 1 or sent_up != 1:
-            return (False, f"send_key_incomplete:{sent_down}:{sent_up}")
-        return (True, f"sent_vk(0x{int(vk):X},scan=0x{scan:X})")
+        if not self._async_mode:
+            return _do_send()
+
+        def _worker() -> None:
+            with self._lock:
+                if self._closed:
+                    return
+                self._wait_modifiers_release(max_wait_s=0.45)
+                if self._closed:
+                    return
+                ok, reason = _do_send()
+            self._emit_done(ok, reason)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return (True, "dispatched_async")
 
     def send_escape(self) -> tuple[bool, str]:
         if self._nvda_key_sender is not None:
