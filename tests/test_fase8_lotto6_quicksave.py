@@ -157,6 +157,9 @@ class TestFase8Lotto6Quicksave(unittest.TestCase):
         self.assertEqual(sink.tones[-2], (587.33, 70, 24))
         self.assertEqual(sink.tones[-1], (880.0, 95, 24))
         self.assertTrue(any("Salvataggio rapido completato: 2220.01.01." in s for s in sink.spoken))
+        self.assertFalse(any("Menu di Pausa" in s for s in sink.spoken))
+        self.assertFalse(any("Salva Partita" in s for s in sink.spoken))
+        self.assertEqual(sink.spoken[-1], "Salvataggio rapido completato: 2220.01.01.")
 
     def test_blocked_in_frontend_and_ironman(self) -> None:
         fe = _snap("frontendgui", [_w(1, "new_game", WidgetKind.BUTTON, "Nuova Partita")])

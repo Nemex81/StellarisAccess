@@ -385,7 +385,7 @@ class AccessibilityController:
                     i.item_id for i in view.items if i.item_id.startswith("hud:msg:")
                 }
                 self._feed_tracker.seed(view)
-            _window_readout.announce_view_change(self, view, console_open=console_now)
+            if not _quicksave_flow.is_quicksave_silencing(self): _window_readout.announce_view_change(self, view, console_open=console_now)
         elif view.view_id in ("maingui", "outliner"):
             hud_view = self._resolve_hud_view()
             if hud_view is not None:

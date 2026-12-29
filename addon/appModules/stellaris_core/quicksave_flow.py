@@ -45,9 +45,20 @@ class QuicksaveState:
     stage: str = ""
     stage_started_at: float = 0.0
     action_sent_at: float = 0.0
+    silence_until: float = 0.0
     save_name: str = ""
     opened_pause: bool = False
     opened_save: bool = False
+
+
+def is_quicksave_silencing(ctrl: AccessibilityController) -> bool:
+    """Return True while Quick Save owns view transitions or right after completion."""
+    st = getattr(ctrl, "_qs_state", None)
+    if not isinstance(st, QuicksaveState):
+        return False
+    if st.stage:
+        return True
+    return float(ctrl._clock()) < st.silence_until
 
 
 def _get_state(ctrl: AccessibilityController) -> QuicksaveState:
@@ -83,6 +94,7 @@ def _play_error_beep(ctrl: AccessibilityController) -> None:
 
 def _fail(ctrl: AccessibilityController, st: QuicksaveState, msg: str) -> None:
     st.stage = ""
+    st.silence_until = 0.0
     st.save_name = ""
     st.opened_pause = False
     st.opened_save = False
@@ -94,6 +106,7 @@ def _fail(ctrl: AccessibilityController, st: QuicksaveState, msg: str) -> None:
 def _succeed(ctrl: AccessibilityController, st: QuicksaveState) -> None:
     name = st.save_name.strip()
     st.stage = ""
+    st.silence_until = float(ctrl._clock()) + 1.5
     st.save_name = ""
     st.opened_pause = False
     st.opened_save = False
@@ -384,4 +397,4 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
             _succeed(ctrl, st)
 
 
-__all__ = ["QuicksaveState", "tick_quicksave", "trigger_quicksave"]
+__all__ = ["QuicksaveState", "is_quicksave_silencing", "tick_quicksave", "trigger_quicksave"]
