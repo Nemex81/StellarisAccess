@@ -37,6 +37,7 @@ except ImportError:
     from stellaris_core.text_cleaner import clean_stellaris_text
 
 from .localisation_loader import StellarisLocalisationResolver
+from .message_reader import read_hud_message_label
 from .oldgui_structures import (
     compute_widget_rect,
     is_in_rdata,
@@ -2864,9 +2865,6 @@ class OldGuiMemoryProvider:
         widgets_cfg = self._schema["widgets"]
         go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
         type_name_off = parse_int(widgets_cfg.get("button_type_name_std_string", "0x48"))
-        owner_off = parse_int(widgets_cfg.get("button_owner_obj", "0x28"))
-        msg_key_off = parse_int(widgets_cfg.get("message_owner_key_std_string", "0x28"))
-        max_len = int(self._schema["limits"]["max_string_len"])
 
         out: list[RawWidgetNode] = []
         alert_idx = 0
@@ -2887,7 +2885,7 @@ class OldGuiMemoryProvider:
                 continue
             node = self._read_widget_entry(
                 widget_ptr=owner,
-                widget_name=(f"alert_{alert_idx}" if tname == "alerticon_banner" else f"message_{msg_idx}"),
+                widget_name=(f"alert_{alert_idx}" if tname == "alerticon_banner" else f"message_{owner:x}"),
                 kind=WidgetKind.BUTTON,
                 gui_ptr=gui_ptr,
                 module_base=module_base,
@@ -2924,20 +2922,15 @@ class OldGuiMemoryProvider:
                     label = _tr(f"Avviso attivo {alert_idx}", f"Active alert {alert_idx}")
             else:
                 msg_idx += 1
-                msg_key = ""
-                parent_obj = read_u64(self._reader, owner + owner_off)
-                if parent_obj is not None and is_valid_user_ptr(parent_obj):
-                    raw_key = read_std_string(self._reader, parent_obj + msg_key_off, max_len=min(128, max_len))
-                    if raw_key:
-                        msg_key = self._get_loc().resolve_message_key(raw_key)
-                if msg_key:
-                    label = msg_key
-                else:
-                    try:
-                        from ..stellaris_core.i18n import tr as _tr
-                    except ImportError:
-                        from stellaris_core.i18n import tr as _tr
-                    label = _tr(f"Notifica {msg_idx}", f"Notification {msg_idx}")
+                label = read_hud_message_label(
+                    self._reader,
+                    owner,
+                    ordered_z_owners,
+                    idx,
+                    self._schema,
+                    self._get_loc(),
+                    msg_idx,
+                )
             out.append(
                 RawWidgetNode(
                     address=node.address,

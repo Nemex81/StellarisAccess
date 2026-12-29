@@ -473,6 +473,9 @@ class StellarisLocalisationResolver:
         self._entries: dict[str, str] = dict(entries) if entries is not None else {}
         self._loaded = entries is not None
         self._last_exe_path = ""
+        self._message_type_titles: dict[str, str] = {}
+        self._message_icon_titles: dict[str, str] = {}
+        self._message_types_loaded = False
 
     @property
     def entry_count(self) -> int:
@@ -601,17 +604,55 @@ class StellarisLocalisationResolver:
                 return label
         return "Active alert" if en else "Avviso attivo"
 
+    def _ensure_message_types_loaded(self) -> None:
+        if self._message_types_loaded:
+            return
+        self._message_types_loaded = True
+        try:
+            from .message_reader import load_message_types_index
+            self._message_type_titles, self._message_icon_titles = load_message_types_index(
+                self._search_dirs,
+                self._last_exe_path,
+            )
+        except Exception:
+            self._message_type_titles = {}
+            self._message_icon_titles = {}
+
+    def _lookup_message_title_key(self, raw_key: str) -> str:
+        """Resolve a title key candidate from localisation entries, returning '' if absent."""
+        key = str(raw_key or "").strip()
+        if not key:
+            return ""
+        self._ensure_message_types_loaded()
+        candidates: list[str] = [key]
+        mapped = self._message_type_titles.get(key)
+        if mapped and mapped not in candidates:
+            candidates.append(mapped)
+        for suffix_key in (f"MESSAGE_{key}_TITLE", f"{key}_TITLE"):
+            if suffix_key not in candidates:
+                candidates.append(suffix_key)
+        for cand in candidates:
+            found = self._entries.get(cand)
+            if found is not None:
+                norm = self._normalize_text(found)
+                if norm:
+                    return norm
+        return ""
+
     def resolve_message_key(self, raw_key: str) -> str:
         """Resolve a notification message_icon_button key into clean single-line text."""
         raw = str(raw_key or "").strip()
         if not raw:
             return ""
         self._ensure_loaded()
-        found = self._entries.get(raw)
-        if found is not None:
-            norm = self._normalize_text(found)
+        direct = self._entries.get(raw)
+        if direct is not None:
+            norm = self._normalize_text(direct)
             if norm:
                 return norm
+        mapped = self._lookup_message_title_key(raw)
+        if mapped:
+            return mapped
         upper = raw.upper()
         en = _i18n.is_english()
         msg_map = _MESSAGE_FALLBACK_EN if en else _MESSAGE_FALLBACK_IT
@@ -620,6 +661,104 @@ class StellarisLocalisationResolver:
         if "_" in raw and raw.upper() == raw:
             return "Game notification" if en else "Notifica di gioco"
         return clean_stellaris_text(raw)
+
+    def resolve_message_sprite(self, sprite_name: str) -> str:
+        """Resolve a message_icon GFX_message_* sprite name using common/message_types/*.txt."""
+        raw = str(sprite_name or "").strip()
+        if not raw:
+            return ""
+        self._ensure_loaded()
+        self._ensure_message_types_loaded()
+        tkey = self._message_icon_titles.get(raw)
+        if tkey:
+            found = self._lookup_message_title_key(tkey)
+            if found:
+                return found
+        # Try direct GFX/stripped lookup as safe secondary check
+        base = raw[4:] if raw.upper().startswith("GFX_") else raw
+        for cand in (base, base.upper(), f"{base.upper()}_TITLE"):
+            found = self._entries.get(cand)
+            if found is not None:
+                norm = self._normalize_text(found)
+                if norm:
+                    return norm
+        return ""
+
+    def _substitute_msg_vars(self, template: str, var_pairs: Iterable[tuple[str, str]]) -> str:
+        if "$" not in template or not var_pairs:
+            return template
+        var_map: dict[str, str] = {}
+        for sa, sb in var_pairs:
+            a, b = str(sa or "").strip(), str(sb or "").strip()
+            if a and b:
+                if f"${a}$" in template:
+                    var_map[a] = b
+                elif f"${b}$" in template:
+                    var_map[b] = a
+                else:
+                    var_map.setdefault(a, b)
+        if not var_map:
+            return template
+
+        def _repl(match: re.Match[str]) -> str:
+            tok = match.group(1)
+            val = var_map.get(tok)
+            if val is None:
+                return match.group(0)
+            resolved = self._entries.get(val)
+            return self._normalize_text(resolved) if resolved else val
+
+        return _VAR_PATTERN.sub(_repl, template)
+
+    def format_hud_message(
+        self,
+        title_keys: Iterable[str] = (),
+        desc_key: str = "",
+        var_pairs: Iterable[tuple[str, str]] = (),
+        extra_text: str = "",
+        icon_sprite: str = "",
+    ) -> str:
+        """Format a live CMessage notification into concise single-line NVDA speech text."""
+        self._ensure_loaded()
+        pairs = tuple(var_pairs)
+        title = ""
+        for tk in title_keys:
+            cand = self._lookup_message_title_key(tk)
+            if cand:
+                title = cand
+                break
+        if not title and icon_sprite:
+            title = self.resolve_message_sprite(icon_sprite)
+        if not title:
+            for tk in title_keys:
+                upper = str(tk or "").strip().upper()
+                msg_map = _MESSAGE_FALLBACK_EN if _i18n.is_english() else _MESSAGE_FALLBACK_IT
+                if upper in msg_map:
+                    title = msg_map[upper]
+                    break
+        if title:
+            title = self._normalize_text(self._substitute_msg_vars(title, pairs))
+
+        desc = ""
+        dk = str(desc_key or "").strip()
+        if dk:
+            raw_desc = self._entries.get(dk)
+            if raw_desc is not None:
+                desc = self._normalize_text(self._substitute_msg_vars(raw_desc, pairs))
+            elif not (dk.upper() == dk and "_" in dk):
+                desc = self._normalize_text(self._substitute_msg_vars(dk, pairs))
+
+        extra = self._normalize_text(extra_text) if extra_text else ""
+        if extra and extra.lower() not in (title.lower(), desc.lower()):
+            desc = f"{desc} {extra}".strip() if desc else extra
+        if desc and title and desc.lower() == title.lower():
+            desc = ""
+        if len(desc) > 180:
+            cut = desc[:177].rsplit(" ", 1)[0].rstrip(",;:")
+            desc = (cut or desc[:177]) + "..."
+        if title and desc:
+            return f"{title}: {desc}"
+        return title or desc
 
     def resolve_template(self, key: str, variables: dict[str, str] | None = None) -> str:
         """Resolve a parameterized CLocalisationString template (e.g. PLANET_NAME_FORMAT)."""
