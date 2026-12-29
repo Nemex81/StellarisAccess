@@ -36,17 +36,40 @@ def build_loadgame_view(
     texts = [w for w in vis if w.kind == WidgetKind.TEXT and w.text.strip()]
 
     items: list[VirtualItem] = []
+    _row_re = re.compile(r"(.*/row_\d+)(?:/|$)", re.IGNORECASE)
+
+    # Pre-index per-row context (campaign name, date, filename) so row buttons like load_latest are unique.
+    row_meta: dict[str, dict[str, str]] = {}
+    for txt in texts:
+        m_row = _row_re.search(txt.container_path or "")
+        if m_row is None:
+            continue
+        rkey = m_row.group(1)
+        wname = (txt.name or "").strip().lower()
+        tval = txt.text.strip()
+        if wname in ("name", "date", "save_name", "filename") and tval:
+            row_meta.setdefault(rkey, {}).setdefault(wname, tval)
 
     # 1. Action buttons (e.g. Carica Ultimo Salvataggio, Carica Selezionato, Annulla)
     for idx, btn in enumerate(sorted(buttons, key=_sort_pos)):
-        label = btn.text.strip()
-        low_l = label.lower()
+        base_label = btn.text.strip()
+        label = base_label
+        m_btn_row = _row_re.search(btn.container_path or "")
+        if m_btn_row is not None:
+            meta = row_meta.get(m_btn_row.group(1), {})
+            ctx_name = meta.get("name", "")
+            ctx_date = meta.get("date", "")
+            if ctx_name and ctx_date and ctx_name.lower() not in label.lower():
+                label = f"{base_label}: {ctx_name} ({ctx_date})"
+            elif ctx_name and ctx_name.lower() not in label.lower():
+                label = f"{base_label}: {ctx_name}"
+        low_l = base_label.lower()
         hint = ""
         if ("carica" in low_l or "load" in low_l) and "elimina" not in low_l and "delete" not in low_l:
             hint = tr("Avvia la partita dal salvataggio selezionato (Ctrl Invio).", "Loads the selected save game (Ctrl Enter).")
         items.append(
             VirtualItem(
-                item_id=f"load_btn:{label.lower()}:{idx}",
+                item_id=f"load_btn:{base_label.lower()}:{idx}",
                 label=label,
                 value="",
                 kind=VirtualItemKind.BUTTON,
@@ -67,7 +90,6 @@ def build_loadgame_view(
         "dlc aggiuntivi", "additional content", "impostazioni", "settings",
         "crediti", "credits", "esci", "exit", "scenari", "scenarios",
     }
-    _row_re = re.compile(r"(.*/row_\d+)(?:/|$)", re.IGNORECASE)
     row_groups: dict[str, list[tuple[int, int, RawWidgetNode, str]]] = {}
     loose_with_rect: list[tuple[int, int, RawWidgetNode, str]] = []
     unmerged_no_rect: list[tuple[RawWidgetNode, str]] = []

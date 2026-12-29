@@ -240,6 +240,39 @@ class TestFase8Lotto6Quicksave(unittest.TestCase):
             )
         )
 
+    def test_loadgame_view_disambiguates_load_latest_buttons(self) -> None:
+        from stellaris_core.views.loadgame_view import build_loadgame_view
+
+        def _rw(addr: int, name: str, kind: WidgetKind, text: str, path: str, y: int) -> RawWidgetNode:
+            return RawWidgetNode(addr, name, kind, text, True, True, False, None, False, False, 10, GuiRect(100, y, 120, 28, ScreenPoint(160, y + 14)), path)
+
+        win = WindowSnapshot(
+            "loadgame_view",
+            "interface/loadgame_view.gui",
+            0x2000,
+            "loadgame_view",
+            True,
+            True,
+            True,
+            50,
+            (
+                _rw(1, "load_latest", WidgetKind.BUTTON, "Carica Ultimo Salvataggio", "loadgame_view/list/row_0/load_latest", 100),
+                _rw(2, "name", WidgetKind.TEXT, "Nazioni Unite della Terra 4", "loadgame_view/list/row_0/name", 100),
+                _rw(3, "date", WidgetKind.TEXT, "2221.12.27", "loadgame_view/list/row_0/date", 100),
+                _rw(4, "load_latest", WidgetKind.BUTTON, "Carica Ultimo Salvataggio", "loadgame_view/list/row_1/load_latest", 180),
+                _rw(5, "name", WidgetKind.TEXT, "Nazioni Unite della Terra 3", "loadgame_view/list/row_1/name", 180),
+                _rw(6, "date", WidgetKind.TEXT, "2206.07.01", "loadgame_view/list/row_1/date", 180),
+            ),
+        )
+        vp = ViewportInfo(1280, 720, 1.0, 1.0, 1280, 720, 0, 0)
+        snap = ProbeSnapshot(ProviderStatus.READY, "ok", 1.0, 1, "4.6.2", "loadgame_view", 0, vp, (win,), 0.5, {})
+        v = build_loadgame_view(snap, win)
+        labels = [i.label for i in v.items if i.item_id.startswith("load_btn:")]
+        self.assertEqual(labels, [
+            "Carica Ultimo Salvataggio: Nazioni Unite della Terra 4 (2221.12.27)",
+            "Carica Ultimo Salvataggio: Nazioni Unite della Terra 3 (2206.07.01)",
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()
