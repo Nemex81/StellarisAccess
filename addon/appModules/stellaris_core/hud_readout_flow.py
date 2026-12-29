@@ -533,6 +533,19 @@ def format_view_summary(ctrl: AccessibilityController, view: VirtualView) -> str
         "ideology_editor_view": format_semantic_summary,
         "select_new_tenet_view": format_semantic_summary,
         "country_select_view": format_semantic_summary,
+        "endscreen": format_semantic_summary,
+        "endscreen_alt": format_semantic_summary,
+        "advisor_window": format_semantic_summary,
+        "tutorial_mission_window": format_semantic_summary,
+        "tutorial_mission_window_docked": format_semantic_summary,
+        "focus_completed": format_semantic_summary,
+        "focus_progression": format_semantic_summary,
+        "databank_window": format_semantic_summary,
+        "musicplayer": format_semantic_summary,
+        "bottombar_help_menu": format_semantic_summary,
+        "startup_info_view": format_semantic_summary,
+        "additional_content": format_semantic_summary,
+        "credits": format_semantic_summary,
     }
     fmt = simple_formatters.get(view.view_id)
     if fmt is not None:

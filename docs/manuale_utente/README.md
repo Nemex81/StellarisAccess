@@ -1,6 +1,6 @@
-# Manuale Giocatore — StellarisAccess v1.8.6
+# Manuale Giocatore — StellarisAccess v2.0.0
 
-Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v1.8.6`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
+Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v2.0.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
 
 ---
 
@@ -10,7 +10,9 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - **Gioco**: Stellaris `4.6.2 (9281)` in esecuzione.
 - **Lingua dell'addon e del gioco**: StellarisAccess rileva automaticamente la lingua di NVDA (Italiano o Inglese) e consente di cambiarla in qualsiasi momento dalla finestra **Impostazioni StellarisAccess** (`Alt+Shift+S` o `NVDA+Alt+Shift+S`). Le stringhe del gioco restano gestite esclusivamente da Stellaris e dalle mod abilitate in `dlc_load.json`.
 - **Mod consigliata**: *Stellaris Traduzione Italiana* (Steam Workshop ID `2611194666`). La vecchia mod *Screen reader friendly UI* (`2184749828`) non e' necessaria ed e' sostituita dalle viste virtualizzate native.
-- **Installazione**: apri `dist\stellaris-1.8.6.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
+- **Installazione**: apri `dist\stellaris-2.0.0.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
+- **Avvio pulito e controllo aggiornamenti (`v2.0.0`)**: durante lo splash screen iniziale StellarisAccess sopprime per `60` secondi i falsi avvisi di memoria non disponibile, annuncia in automatico nome e versione dell'addon (`"StellarisAccess versione 2.0.0."`) e verifica in background se è disponibile una nuova release pubblica su `Nemex81/StellarisAccess`. Se presente, propone una finestra accessibile `Sì, aggiorna ora` / `No, più tardi` / `Ignora questa versione` (verifica HTTPS, manifest e SHA-256 prima di installare e riavviare solo NVDA). Puoi disattivare il controllo automatico nelle Impostazioni (`Alt+Shift+S`).
+- **Copertura semantica completa Fascia A (`v2.0.0`)**: tutte le viste di gioco principali, secondarie, DLC e di sistema (anomalie, archeologia, salvataggi, elezioni, leader, scambi, diplomazia avanzata, economia, specie, governo, flotta, megastrutture, Sudario, Banca Dati, Lettore Musicale, Consigliere, Tutorial, Fine Partita, Crediti, Contenuti Aggiuntivi) sono virtualizzate in italiano e inglese con riepilogo `Ctrl+R`.
 - **Sicurezza memoria e checksum**: StellarisAccess legge solo tramite `PROCESS_VM_READ`, non scrive mai nella memoria del gioco, non modifica alcun file nella cartella di installazione di Stellaris (`checksum_manifest.txt` intatto) ed e' pienamente compatibile con **Ironman**, **Obiettivi Steam** e **Multiplayer**.
 - **Nebbia di guerra rigorosa**: Atlante Galattico, segnalibri e monitor diplomatico espongono soltanto sistemi, iperlinee, corpi celesti e imperi legalmente conosciuti dal giocatore.
 
@@ -149,7 +151,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
   - Lingua dell'interfaccia dell'addon (`Automatica`, `Italiano`, `Inglese`) con aggiornamento immediato a caldo delle viste.
   - Verbosita' degli annunci automatici (`Standard`, `Essenziale`, `Silenzioso`, sincronizzata con `Alt+Shift+F`).
   - Annuncio posizione negli elenchi, output Braille, effetti sonori e volume earcon (`5-40` con tetto di sicurezza).
-  - Parcheggio automatico sicuro del cursore, lettura automatica contenuto e tasti rapidi all'apertura, annuncio ritardato scorciatoie e suggerimenti controlli, attesa lettura tooltip/suggerimenti (ms), frequenza di aggiornamento interfaccia (`150`, `200`, `300` ms) e livello log runtime (`Leggero` / `Debug`, sincronizzato con `Alt+Shift+L`).
+  - Parcheggio automatico sicuro del cursore, lettura automatica contenuto e tasti rapidi all'apertura, annuncio ritardato scorciatoie e suggerimenti controlli, controllo automatico aggiornamenti su GitHub all'avvio (`check_updates_on_startup`, attivo di default), attesa lettura tooltip/suggerimenti (ms), frequenza di aggiornamento interfaccia (`150`, `200`, `300` ms) e livello log runtime (`Leggero` / `Debug`, sincronizzato con `Alt+Shift+L`).
   - Azioni rapide: **Apri cartella log** e **Ripristina predefinite** (transazionale: si applica solo premendo `OK`).
 - **Console di debug di Stellaris (`interface/console.gui` / `console_edit`)**: quando la console viene aperta o chiusa (tipicamente con `\` backslash o `Escape`), StellarisAccess lo annuncia subito vocalmente (`"Console di debug aperta. Premi backslash o Escape per chiuderla."` / `"Console di debug chiusa."`), proteggendo digitazione e `Spazio` mentre la console ha il focus.
 - `NVDA+Shift+E`: sospende o riattiva temporaneamente StellarisAccess.

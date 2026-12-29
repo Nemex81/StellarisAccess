@@ -337,7 +337,7 @@ class TestLotto12AAccessibilityPolish(unittest.TestCase):
         self.assertIn("Essenziale", sink.spoken[-1])
 
     def test_v11_governance_invariants(self) -> None:
-        self.assertRegex(ADDON_VERSION, r"^1\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
         manifest = (_REPO_ROOT / "addon" / "manifest.ini").read_text(encoding="utf-8")
         self.assertIn(f"version = {ADDON_VERSION}", manifest)
 

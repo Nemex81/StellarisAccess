@@ -230,7 +230,7 @@ class TestLotto12BWindowsAndScroll(unittest.TestCase):
         self.assertTrue(any("fuori vista" in s.lower() for s in sink.spoken))
 
     def test_version_and_crlf_lotto12b(self) -> None:
-        self.assertRegex(ADDON_VERSION, r"^1\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
         for rel in (
             "addon/appModules/stellaris_core/models.py",
             "addon/appModules/stellaris_core/views/models.py",

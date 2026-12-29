@@ -101,7 +101,6 @@ from .megastructure_shroud_views import (
     build_slave_pool_view,
     build_the_shroud_view,
 )
-from .megastructure_system_views import build_megastructure_system_view
 from .models import VirtualItem, VirtualItemKind, VirtualView
 from ..shortcut_flow import enrich_view_shortcuts_and_hints
 from .outliner_view import build_outliner_view
@@ -117,6 +116,20 @@ from .savegame_election_views import (
 from .settings_view import build_settings_view
 from .ship_designer_view import build_ship_subview
 from .starbase_view import build_starbase_view
+from .system_meta_views import (
+    build_additional_content_view,
+    build_advisor_view,
+    build_bottombar_help_menu_view,
+    build_credits_view,
+    build_databank_view,
+    build_endscreen_view,
+    build_focus_completed_view,
+    build_focus_progression_view,
+    build_musicplayer_view,
+    build_startup_info_view,
+    build_tutorial_docked_view,
+    build_tutorial_mission_view,
+)
 from .technology_view import build_technology_view
 
 _WINDOW_TITLES_IT: dict[str, str] = {
@@ -455,18 +468,28 @@ def _build_raw_virtual_view(
         return build_ship_subview(snapshot, active)
     if active.name == "outliner_options" or active.source == "outliner_options":
         return build_resettlement_economy_view(snapshot, active)
-    if active.name in (
-        "databank_window",
-        "endscreen", "endscreen_alt", "musicplayer", "advisor_window",
-        "tutorial_mission_window", "tutorial_mission_window_docked",
-        "additional_content", "credits", "startup_info_view",
-        "focus_completed", "focus_progression", "bottombar_help_menu",
-    ) or active.source in (
-        "databank_window",
-        "endscreen", "endscreen_alt", "musicplayer", "advisor_window",
-        "tutorial_mission_window", "tutorial_mission_window_docked",
-        "additional_content", "credits", "startup_info_view",
-        "focus_completed", "focus_progression", "bottombar_help_menu",
-    ):
-        return build_megastructure_system_view(snapshot, active)
+    if active.name in ("endscreen", "endscreen_alt") or active.source in ("endscreen", "endscreen_alt"):
+        return build_endscreen_view(snapshot, active)
+    if active.name == "advisor_window" or active.source == "advisor_window":
+        return build_advisor_view(snapshot, active)
+    if active.name == "tutorial_mission_window" or active.source == "tutorial_mission_window":
+        return build_tutorial_mission_view(snapshot, active)
+    if active.name == "tutorial_mission_window_docked" or active.source == "tutorial_mission_window_docked":
+        return build_tutorial_docked_view(snapshot, active)
+    if active.name == "focus_completed" or active.source == "focus_completed":
+        return build_focus_completed_view(snapshot, active)
+    if active.name == "focus_progression" or active.source == "focus_progression":
+        return build_focus_progression_view(snapshot, active)
+    if active.name == "databank_window" or active.source == "databank_window":
+        return build_databank_view(snapshot, active)
+    if active.name == "musicplayer" or active.source == "musicplayer":
+        return build_musicplayer_view(snapshot, active)
+    if active.name == "bottombar_help_menu" or active.source == "bottombar_help_menu":
+        return build_bottombar_help_menu_view(snapshot, active)
+    if active.name == "startup_info_view" or active.source == "startup_info_view":
+        return build_startup_info_view(snapshot, active)
+    if active.name == "additional_content" or active.source == "additional_content":
+        return build_additional_content_view(snapshot, active)
+    if active.name == "credits" or active.source == "credits":
+        return build_credits_view(snapshot, active)
     return _build_generic_view(active)

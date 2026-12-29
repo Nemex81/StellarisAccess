@@ -551,7 +551,7 @@ class TestLotto11V10Release(unittest.TestCase):
         self.assertIn("Finestra di Conferma", ctx_help.title)
 
     def test_v10_manuals_version_and_governance(self) -> None:
-        self.assertRegex(ADDON_VERSION, r"^1\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
         manifest = (_REPO_ROOT / "addon" / "manifest.ini").read_text(encoding="utf-8")
         self.assertIn(f"version = {ADDON_VERSION}", manifest)
 

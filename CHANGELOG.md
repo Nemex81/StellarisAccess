@@ -3,6 +3,13 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [2.0.0] — 2026-12-29 (Fase 8 Lotto 5: 13 Viste Semantiche Sistema/Meta Fascia A e Completamento Promozione Fascia B a A)
+
+### Aggiunto
+- **Nuovo modulo semantico dedicato bilingue IT/EN (`system_meta_views.py`)**: promosse da Fascia B a Fascia A con sezioni strategiche e riepiloghi `Ctrl+R`: `endscreen`, `endscreen_alt`, `advisor_window`, `tutorial_mission_window`, `tutorial_mission_window_docked`, `focus_completed`, `focus_progression`, `databank_window`, `musicplayer`, `bottombar_help_menu`, `startup_info_view`, `additional_content`, `credits`.
+- **Hardening thread-safety auto-updater (`update_manager.py`)**: annunci vocali e dialogbox di aggiornamento eseguiti sempre sul main thread `wx.CallAfter` con ricontrollo `_is_active()`.
+- **Completamento Fase 8 (`v1.9.1` - `v2.0.0`)**: boot pulito, annuncio versione, controllo aggiornamenti GitHub Releases e promozione semantica di tutte le 60 viste Fascia B a Fascia A.
+
 ## [1.9.5] — 2026-12-29 (Fase 8 Lotto 4: 11 Viste Semantiche DLC e Selezione Impero Fascia A)
 
 ### Aggiunto

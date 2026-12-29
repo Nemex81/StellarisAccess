@@ -127,7 +127,7 @@ class TestFase6Lotto1ShortcutsAndHints(unittest.TestCase):
         i18n.set_language("it")
 
     def test_version_semver(self) -> None:
-        self.assertRegex(ADDON_VERSION, r"^1\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
 
     def test_subview_focus_memory_key(self) -> None:
         nav = NavigationState()

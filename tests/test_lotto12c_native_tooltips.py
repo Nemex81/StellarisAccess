@@ -159,7 +159,7 @@ class TestLotto12CNativeTooltips(unittest.TestCase):
         self.assertIn('"kb:numpadMultiply"', router_src)
         self.assertIn('"kb:NVDA+shift+d"', router_src)
         self.assertIn("NVDA D", format_global_help_text())
-        self.assertRegex(ADDON_VERSION, r"^1\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
 
 
 if __name__ == "__main__":

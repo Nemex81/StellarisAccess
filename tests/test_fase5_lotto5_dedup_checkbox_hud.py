@@ -130,7 +130,7 @@ class TestLotto5DedupCheckboxHud(unittest.TestCase):
         i18n.set_language("it")
 
     def test_version_semver(self) -> None:
-        self.assertRegex(ADDON_VERSION, r"^1\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
 
     def test_l51_text_cleaner_allowlist_and_stat_dedup(self) -> None:
         i18n.set_language("it")

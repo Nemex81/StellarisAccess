@@ -159,7 +159,7 @@ class TestLotto6WindowReadoutCtrlR(unittest.TestCase):
         i18n.set_language("it")
 
     def test_version_semver(self) -> None:
-        self.assertRegex(ADDON_VERSION, r"^1\.\d+\.\d+$")
+        self.assertRegex(ADDON_VERSION, r"^\d+\.\d+\.\d+$")
 
     def test_normalize_volatile_label_and_navigation_change_kind(self) -> None:
         self.assertEqual(normalize_volatile_label("2200.01.01 Energia +12.5% (3/10)"), "# Energia # (#)")
