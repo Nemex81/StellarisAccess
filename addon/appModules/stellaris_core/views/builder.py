@@ -5,7 +5,13 @@ from __future__ import annotations
 from ..i18n import t, tr
 from ..models import ProbeSnapshot, ProviderStatus, WidgetKind, WindowSnapshot
 from ..widget_labels import is_decorative_widget, resolve_widget_label
+from .anomaly_archaeology_views import build_anomaly_view, build_archaeology_view
 from .combat_view import build_combat_stats_view, build_combat_view
+from .diplomacy_trade_views import (
+    build_diplomacy_incoming_view,
+    build_diplomacy_voting_view,
+    build_trade_view,
+)
 from .discoveries_view import build_discoveries_view
 from .empire_creation_view import build_empire_creation_view, is_empire_creation_window
 from .diplomacy_view import (
@@ -57,6 +63,11 @@ from .politics_extra_views import build_politics_extra_view
 from .popup_dialog_view import build_popup_dialog_view
 from .planet_view import build_planet_view
 from .resettlement_economy_views import build_resettlement_economy_view
+from .savegame_election_views import (
+    build_election_view,
+    build_leader_view,
+    build_savegame_view,
+)
 from .settings_view import build_settings_view
 from .ship_designer_view import build_ship_subview
 from .starbase_view import build_starbase_view
@@ -302,11 +313,27 @@ def _build_raw_virtual_view(
         return build_popup_dialog_view(snapshot, active)
     if active.name == "discoveries_view" or active.source == "discoveries_view":
         return build_discoveries_view(snapshot, active)
+    if active.name == "anomaly_view" or active.source == "anomaly_view":
+        return build_anomaly_view(snapshot, active)
+    if active.name == "archaeology_view" or active.source == "archaeology_view":
+        return build_archaeology_view(snapshot, active)
+    if active.name == "savegame_view" or active.source == "savegame_view":
+        return build_savegame_view(snapshot, active)
+    if active.name in ("election_view", "democratic_election_view") or active.source in ("election_view", "democratic_election_view"):
+        return build_election_view(snapshot, active)
+    if active.name == "leader_view" or active.source == "leader_view":
+        return build_leader_view(snapshot, active)
+    if active.name == "trade_view" or active.source == "trade_view":
+        return build_trade_view(snapshot, active)
+    if active.name == "diplomacy_incoming_view" or active.source == "diplomacy_incoming_view":
+        return build_diplomacy_incoming_view(snapshot, active)
+    if active.name == "diplomacy_voting_view" or active.source == "diplomacy_voting_view":
+        return build_diplomacy_voting_view(snapshot, active)
     if active.name in (
-        "anomaly_view", "archaeology_view", "astral_rift_view",
+        "astral_rift_view",
         "cosmic_storm_visible_view", "ambient_object_view", "the_tempest_invocator_relic_view",
     ) or active.source in (
-        "anomaly_view", "archaeology_view", "astral_rift_view",
+        "astral_rift_view",
         "cosmic_storm_visible_view", "ambient_object_view", "the_tempest_invocator_relic_view",
     ):
         return build_exploration_view(snapshot, active)
@@ -320,27 +347,27 @@ def _build_raw_virtual_view(
         return build_ship_subview(snapshot, active)
     if active.name in (
         "manual_resettlement_view", "slave_pool_view", "sector_edit_view",
-        "sector_resources_transfer_view", "synaptic_lathe_view", "savegame_view", "outliner_options",
+        "sector_resources_transfer_view", "synaptic_lathe_view", "outliner_options",
     ) or active.source in (
         "manual_resettlement_view", "slave_pool_view", "sector_edit_view",
-        "sector_resources_transfer_view", "synaptic_lathe_view", "savegame_view", "outliner_options",
+        "sector_resources_transfer_view", "synaptic_lathe_view", "outliner_options",
     ):
         return build_resettlement_economy_view(snapshot, active)
     if active.name in (
-        "election_view", "democratic_election_view", "category_policies_view",
+        "category_policies_view",
         "ideologies_view", "ideology_editor_view", "select_new_tenet_view",
         "government_mod_window", "species_mod_window", "species_mod_apply_window",
-        "leader_view", "envoy_selection_view", "diplomatic_favors_view",
-        "alliance_view", "proxy_war_view", "trade_view", "diplomacy_incoming_view",
-        "diplomacy_voting_view", "federation_creation_view", "federation_switch_type_view",
+        "envoy_selection_view", "diplomatic_favors_view",
+        "alliance_view", "proxy_war_view",
+        "federation_creation_view", "federation_switch_type_view",
         "contract_selection_view", "contract_accept_view", "the_shroud",
     ) or active.source in (
-        "election_view", "democratic_election_view", "category_policies_view",
+        "category_policies_view",
         "ideologies_view", "ideology_editor_view", "select_new_tenet_view",
         "government_mod_window", "species_mod_window", "species_mod_apply_window",
-        "leader_view", "envoy_selection_view", "diplomatic_favors_view",
-        "alliance_view", "proxy_war_view", "trade_view", "diplomacy_incoming_view",
-        "diplomacy_voting_view", "federation_creation_view", "federation_switch_type_view",
+        "envoy_selection_view", "diplomatic_favors_view",
+        "alliance_view", "proxy_war_view",
+        "federation_creation_view", "federation_switch_type_view",
         "contract_selection_view", "contract_accept_view", "the_shroud",
     ):
         return build_politics_extra_view(snapshot, active)

@@ -1,4 +1,4 @@
-# StellarisAccess v1.9.1 (Avvio Pulito, Annuncio Versione e Auto-Updater GitHub Releases)
+# StellarisAccess v1.9.2 (Fase 8 Lotto 1: Viste Semantiche Priorità 1)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
 

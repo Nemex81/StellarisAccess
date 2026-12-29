@@ -3,6 +3,11 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.9.2] — 2026-12-29 (Fase 8 Lotto 1: 9 Viste Semantiche Priorità 1 Fascia A)
+
+### Aggiunto
+- **Nuovi moduli semantici dedicati bilingue IT/EN (`anomaly_archaeology_views.py`, `savegame_election_views.py`, `diplomacy_trade_views.py`)**: promosse da Fascia B a Fascia A con sezioni strategiche e riepiloghi `Ctrl+R` dedicati: `anomaly_view`, `archaeology_view`, `savegame_view`, `election_view`, `democratic_election_view`, `leader_view`, `trade_view`, `diplomacy_incoming_view`, `diplomacy_voting_view`.
+
 ## [1.9.1] — 2026-12-29 (Fase 8 Lotto 0: Avvio Pulito, Annuncio Versione e Auto-Updater GitHub Releases)
 
 ### Aggiunto e Corretto

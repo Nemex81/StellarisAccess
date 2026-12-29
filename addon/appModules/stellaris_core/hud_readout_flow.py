@@ -21,7 +21,13 @@ from .overlay_flow import is_in_game_snapshot
 from .reason_labels import translate_reason_it, translate_status_it
 from .speech_priority import SpeechPriority
 from .version import ADDON_VERSION
+from .views.anomaly_archaeology_views import format_anomaly_summary, format_archaeology_summary
 from .views.combat_view import format_combat_summary
+from .views.diplomacy_trade_views import (
+    format_diplomacy_incoming_summary,
+    format_diplomacy_voting_summary,
+    format_trade_summary,
+)
 from .views.diplomacy_view import format_diplomacy_summary
 from .views.discoveries_view import format_discoveries_summary
 from .views.empire_creation_view import format_empire_creation_summary
@@ -46,6 +52,11 @@ from .views.market_view import format_market_summary, format_monthly_trade_summa
 from .views.models import VirtualView
 from .views.planet_view import format_planet_summary
 from .views.popup_dialog_view import format_popup_dialog_summary
+from .views.savegame_election_views import (
+    format_election_summary,
+    format_leader_summary,
+    format_savegame_summary,
+)
 from .views.ship_designer_view import format_ship_designer_summary
 from .views.starbase_view import format_starbase_summary
 from .views.system_bodies_view import format_system_bodies_summary
@@ -476,6 +487,15 @@ def format_view_summary(ctrl: AccessibilityController, view: VirtualView) -> str
         "help:context": _format_help_summary,
         "ship_designer_role_selection": lambda v: _format_concise_list_view(v, max_items=5),
         "rename_dialog": lambda v: _format_concise_list_view(v, max_items=4),
+        "anomaly_view": format_anomaly_summary,
+        "archaeology_view": format_archaeology_summary,
+        "savegame_view": format_savegame_summary,
+        "election_view": format_election_summary,
+        "democratic_election_view": format_election_summary,
+        "leader_view": format_leader_summary,
+        "trade_view": format_trade_summary,
+        "diplomacy_incoming_view": format_diplomacy_incoming_summary,
+        "diplomacy_voting_view": format_diplomacy_voting_summary,
     }
     fmt = simple_formatters.get(view.view_id)
     if fmt is not None:
