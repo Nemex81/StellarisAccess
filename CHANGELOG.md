@@ -3,6 +3,12 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.9.1] — 2026-12-29 (Fase 8 Lotto 0: Avvio Pulito, Annuncio Versione e Auto-Updater GitHub Releases)
+
+### Aggiunto e Corretto
+- **Soppressione falso `READ_ERROR` al caricamento (`update_model.py`, `controller.py`)**: `BootGraceTracker` (`60 s`) sopprime `invalid_g_pGui` prima del primo stato `READY` durante lo splash screen di Stellaris; continua ad annunciare regolarmente eventuali errori dopo il timeout di grazia o dopo il primo `READY`.
+- **Annuncio versione e auto-updater asincrono GitHub Releases (`update_model.py`, `update_manager.py`, `settings_model.py`, `nvda_settings.py`, `settings_dialog.py`)**: all'avvio annuncia `"StellarisAccess versione X.Y.Z"` e (se abilitato in Impostazioni `Alt+Shift+S`, default attivo) verifica in background l'ultima release pubblica su `Nemex81/StellarisAccess` con timeout `4.5 s`, dialogbox accessibile Sì/No/Ignora, controllo HTTPS/manifest/SHA-256, installazione atomica `AddonBundle` e riavvio automatico di NVDA senza chiudere Stellaris.
+
 ## [1.9.0] — 2026-12-29 (Fase 7: Stabilità, Fallback Eventi/Dialoghi e Aiuto Generale Categorizzato)
 
 ### Aggiunto

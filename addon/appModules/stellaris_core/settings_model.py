@@ -107,6 +107,8 @@ class AddonSettings:
     auto_park_enabled: bool = True
     auto_read_window_content: bool = True
     announce_control_hints: bool = True
+    check_updates_on_startup: bool = True
+    ignored_update_version: str = ""
     tooltip_wait_ms: int = 550
     poll_interval_ms: int = 200
     log_level: str = "light"
@@ -131,6 +133,8 @@ class AddonSettings:
             "auto_park_enabled": self.auto_park_enabled,
             "auto_read_window_content": self.auto_read_window_content,
             "announce_control_hints": self.announce_control_hints,
+            "check_updates_on_startup": self.check_updates_on_startup,
+            "ignored_update_version": self.ignored_update_version,
             "tooltip_wait_ms": self.tooltip_wait_ms,
             "poll_interval_ms": self.poll_interval_ms,
             "log_level": self.log_level,
@@ -179,6 +183,10 @@ def coerce_settings(mapping: Mapping[str, object] | None) -> AddonSettings:
             announce_control_hints=_coerce_bool(
                 mapping.get("announce_control_hints"), DEFAULT_SETTINGS.announce_control_hints
             ),
+            check_updates_on_startup=_coerce_bool(
+                mapping.get("check_updates_on_startup"), DEFAULT_SETTINGS.check_updates_on_startup
+            ),
+            ignored_update_version=str(mapping.get("ignored_update_version") or "").strip()[:32],
             tooltip_wait_ms=_coerce_stepped_int(
                 mapping.get("tooltip_wait_ms"),
                 TOOLTIP_WAIT_MIN_MS,

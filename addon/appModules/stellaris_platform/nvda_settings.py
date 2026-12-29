@@ -55,6 +55,7 @@ except ImportError:
 
 from .runtime_logger import resolve_runtime_log_dir
 from .settings_dialog import close_settings_dialog, show_settings_dialog
+from .update_manager import UpdateManager
 
 CONFIG_SECTION = "stellarisAccess"
 
@@ -68,6 +69,8 @@ CONFIG_SPEC: dict[str, str] = {
     "auto_park_enabled": "boolean(default=True)",
     "auto_read_window_content": "boolean(default=True)",
     "announce_control_hints": "boolean(default=True)",
+    "check_updates_on_startup": "boolean(default=True)",
+    "ignored_update_version": 'string(default="")',
     "tooltip_wait_ms": f"integer(min={TOOLTIP_WAIT_MIN_MS}, max={TOOLTIP_WAIT_MAX_MS}, default=550)",
     "poll_interval_ms": "integer(min=150, max=300, default=200)",
     "log_level": 'string(default="light")',
@@ -399,16 +402,28 @@ def bootstrap_settings_for_app(app) -> AddonSettings:
 
 
 def finalize_settings_for_app(app, settings: AddonSettings) -> None:
-    """Apply loaded settings live and subscribe to NVDA profile switches."""
+    """Apply loaded settings live, subscribe to profile switches, and start boot update flow."""
     apply_runtime_settings(app, settings, announce_saved=False, rebuild_view=False)
     mgr = getattr(app, "_settings_mgr", None)
     if mgr is not None:
         mgr.subscribe_profile_switch(lambda s: apply_runtime_settings(app, s, rebuild_view=True))
+    try:
+        um = UpdateManager(app)
+        app._update_mgr = um
+        um.start_startup_flow(
+            check_updates=bool(settings.check_updates_on_startup),
+            ignored_version=settings.ignored_update_version,
+        )
+    except Exception:
+        pass
 
 
 def shutdown_settings_for_app(app) -> None:
-    """Close any open settings modal and detach profile-switch hooks before purge."""
+    """Close any open settings/update modals and detach hooks before purge."""
     close_settings_dialog()
+    um = getattr(app, "_update_mgr", None)
+    if um is not None and hasattr(um, "close"):
+        um.close()
     mgr = getattr(app, "_settings_mgr", None)
     if mgr is not None:
         mgr.close()

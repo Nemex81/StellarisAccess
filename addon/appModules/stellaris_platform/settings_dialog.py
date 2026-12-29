@@ -151,6 +151,7 @@ def show_settings_dialog(
         park_chk = helper.addItem(wx.CheckBox(dlg, label=t("settings.auto_park_enabled")))
         auto_read_chk = helper.addItem(wx.CheckBox(dlg, label=t("settings.auto_read_window_content")))
         hints_chk = helper.addItem(wx.CheckBox(dlg, label=t("settings.announce_control_hints")))
+        updates_chk = helper.addItem(wx.CheckBox(dlg, label=t("settings.check_updates_on_startup")))
         tt_spin = helper.addLabeledControl(
             t("settings.tooltip_wait_ms"),
             wx.SpinCtrl,
@@ -187,9 +188,11 @@ def show_settings_dialog(
         park_chk = wx.CheckBox(dlg, label=t("settings.auto_park_enabled"))
         auto_read_chk = wx.CheckBox(dlg, label=t("settings.auto_read_window_content"))
         hints_chk = wx.CheckBox(dlg, label=t("settings.announce_control_hints"))
+        updates_chk = wx.CheckBox(dlg, label=t("settings.check_updates_on_startup"))
         main_sizer.Add(park_chk, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
         main_sizer.Add(auto_read_chk, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
         main_sizer.Add(hints_chk, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        main_sizer.Add(updates_chk, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
 
         form2 = wx.FlexGridSizer(cols=2, vgap=6, hgap=10)
         form2.AddGrowableCol(1, 1)
@@ -215,6 +218,7 @@ def show_settings_dialog(
         park_chk.SetValue(bool(cfg.auto_park_enabled))
         auto_read_chk.SetValue(bool(cfg.auto_read_window_content))
         hints_chk.SetValue(bool(cfg.announce_control_hints))
+        updates_chk.SetValue(bool(cfg.check_updates_on_startup))
         tt_spin.SetValue(int(cfg.tooltip_wait_ms))
         poll_choice.SetSelection(_index_of(POLL_INTERVAL_CHOICES, cfg.poll_interval_ms, 1))
         log_choice.SetSelection(_index_of(SUPPORTED_LOG_LEVELS, cfg.log_level))
@@ -235,6 +239,8 @@ def show_settings_dialog(
                 "auto_park_enabled": bool(park_chk.GetValue()),
                 "auto_read_window_content": bool(auto_read_chk.GetValue()),
                 "announce_control_hints": bool(hints_chk.GetValue()),
+                "check_updates_on_startup": bool(updates_chk.GetValue()),
+                "ignored_update_version": "" if reset_flag[0] else current_settings.ignored_update_version,
                 "tooltip_wait_ms": int(tt_spin.GetValue()),
                 "poll_interval_ms": POLL_INTERVAL_CHOICES[p_idx] if 0 <= p_idx < len(POLL_INTERVAL_CHOICES) else DEFAULT_SETTINGS.poll_interval_ms,
                 "log_level": SUPPORTED_LOG_LEVELS[g_idx] if 0 <= g_idx < len(SUPPORTED_LOG_LEVELS) else DEFAULT_SETTINGS.log_level,
@@ -244,8 +250,11 @@ def show_settings_dialog(
     def _on_earcon_toggle(_evt) -> None:
         vol_spin.Enable(bool(earcon_chk.GetValue()))
 
+    reset_flag = [False]
+
     def _on_reset(_evt) -> None:
         # Transactional reset: updates controls only; persisted only when user clicks OK.
+        reset_flag[0] = True
         _populate_controls(DEFAULT_SETTINGS)
         _announce_dialog_message(t("settings.msg.reset_done"))
 

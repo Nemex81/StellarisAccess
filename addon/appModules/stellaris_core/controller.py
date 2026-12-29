@@ -23,7 +23,7 @@ from .settings_model import AddonSettings, DEFAULT_SETTINGS
 from .speech_pipeline import SpeechPipeline
 from .speech_priority import SpeechPriority
 from .telemetry import TelemetryLogger, TelemetryRecorder
-from .version import ADDON_VERSION
+from .version import ADDON_VERSION; from .update_model import BootGraceTracker
 from .views.builder import build_virtual_view
 from .views.fleet_view import format_fleet_orders_summary
 from .views.government_view import EMPIRE_MENU_ENTRIES, get_empire_menu_entries
@@ -182,7 +182,7 @@ class AccessibilityController:
         self._last_console_open: bool = False
         self._last_exit_edit_key: tuple[str, str] | None = None
         self._last_gotobox_readout_ts: float = 0.0
-        self._hint_token: int = 0
+        self._hint_token: int = 0; self._boot_grace = BootGraceTracker()
 
     @staticmethod
     def _parse_verbosity(value: str) -> FeedVerbosity:
@@ -308,10 +308,12 @@ class AccessibilityController:
                 if snap.status == ProviderStatus.SCHEMA_MISMATCH:
                     self._speech.say(tr("Versione di Stellaris non compatibile con lo schema attuale. Comandi nativi preservati.", "Stellaris version is incompatible with the current schema. Native controls preserved."), priority=SpeechPriority.CRITICAL, dedup_key=err_key)
                 elif snap.status == ProviderStatus.READ_ERROR:
-                    self._speech.say(tr("Lettura memoria Stellaris non disponibile. Comandi nativi preservati.", "Stellaris memory read unavailable. Native controls preserved."), priority=SpeechPriority.STATUS, dedup_key=err_key)
+                    if self._boot_grace.should_suppress_read_error(snap.status, snap.reason, self._clock()): self._last_error_key = ""
+                    else: self._speech.say(tr("Lettura memoria Stellaris non disponibile. Comandi nativi preservati.", "Stellaris memory read unavailable. Native controls preserved."), priority=SpeechPriority.STATUS, dedup_key=err_key)
                 self._log(f"Provider non pronto: {err_key}")
             return snap
 
+        self._boot_grace.mark_ready()
         if self._last_error_key:
             self._log(f"Provider pronto: active={snap.active_window_name or 'none'}")
         self._last_error_key = ""

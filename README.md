@@ -1,6 +1,9 @@
-# StellarisAccess v1.9.0 (Stabilità, Fallback Eventi/Dialoghi e Aiuto Generale Categorizzato)
+# StellarisAccess v1.9.1 (Avvio Pulito, Annuncio Versione e Auto-Updater GitHub Releases)
 
 Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna** (`PROCESS_VM_READ`) per rendere *Stellaris* (`4.6.2 (9281) Corona Borealis`, Build Steam `27144646`) accessibile con sintesi vocale, tastiera completa e tastierino numerico.
+
+## Novita' v1.9.1
+- **Avvio pulito e auto-updater GitHub**: soppressione del falso errore di lettura memoria durante il caricamento iniziale (`BootGraceTracker` `60 s`), annuncio automatico nome e versione dell'addon all'avvio, controllo asincrono fail-silent delle release pubbliche su `Nemex81/StellarisAccess` con dialogbox Sì/No/Ignora, verifica manifest/SHA-256, installazione atomica `AddonBundle` e opzione in Impostazioni (`Alt+Shift+S`).
 
 ## Novita' v1.9.0
 - **Aiuto Generale categorizzato a due livelli (`NVDA+H` / `Alt+H`)**: elenco categorie con nome e conteggio comandi, `Su`/`Giù` scorre, `Freccia Destra`/`Invio` apre categoria, `Freccia Sinistra` esce ripristinando la stessa categoria, `Escape` e `Backspace` fungono da Indietro (chiudono l'aiuto dall'elenco categorie). Dentro una categoria `Freccia Destra` resta sulla voce segnalando che non ci sono sottomenù disponibili. `Backspace` fuori dall'aiuto passa nativamente al gioco.
