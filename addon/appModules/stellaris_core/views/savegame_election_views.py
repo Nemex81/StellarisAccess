@@ -115,7 +115,12 @@ def build_savegame_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None =
         )
     items = enrich_generic_items_hints(items)
     rows_cnt = sum(1 for i in items if i.section == sec_list and i.kind == VirtualItemKind.BUTTON and "delete" not in i.item_id)
-    sub = tr(f"{rows_cnt} controlli salvataggio", f"{rows_cnt} save controls") if rows_cnt else (clean_inline(edit.text) if edit else "")
+    if rows_cnt == 1:
+        sub = tr("1 controllo salvataggio", "1 save control")
+    elif rows_cnt > 1:
+        sub = tr(f"{rows_cnt} controlli salvataggio", f"{rows_cnt} save controls")
+    else:
+        sub = clean_inline(edit.text) if edit else ""
     return VirtualView(
         view_id="savegame_view",
         title=tr("Salva Partita", "Save Game"),

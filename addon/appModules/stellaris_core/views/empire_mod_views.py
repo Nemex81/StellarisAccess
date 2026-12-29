@@ -128,15 +128,34 @@ def _build_spec_view(
 
 def format_semantic_summary(view: VirtualView, max_stats: int = 4) -> str:
     """Generic concise semantic summary for Ctrl+R on Fascia A structured views."""
-    stats = [f"{i.label}: {i.value}" for i in view.items if ":stat:" in i.item_id and i.value][:max_stats]
+    title_low = (view.title or "").strip().lower()
+    stats: list[str] = []
+    for i in view.items:
+        if ":stat:" not in i.item_id or not i.value:
+            continue
+        val = i.value.strip().rstrip(".;:")
+        lbl = (i.label or "").strip().rstrip(".;:")
+        if not val or val.lower() == title_low:
+            continue
+        if lbl and val.lower().startswith(lbl.lower()):
+            stats.append(val)
+        elif lbl:
+            stats.append(f"{lbl}: {val}")
+        else:
+            stats.append(val)
+        if len(stats) >= max_stats:
+            break
     btns = sum(1 for i in view.items if i.kind == VirtualItemKind.BUTTON and not i.item_id.endswith(":close"))
-    parts = [f"{view.title}."]
+    parts = [f"{view.title.strip().rstrip('.')}."]
     if stats:
         parts.append(". ".join(stats) + ".")
     elif view.subtitle:
-        parts.append(f"{view.subtitle}.")
+        sub_clean = view.subtitle.strip().rstrip(".;:")
+        if sub_clean and sub_clean.lower() != title_low:
+            parts.append(f"{sub_clean}.")
     if btns:
-        parts.append(tr(f"{btns} comandi disponibili.", f"{btns} controls available."))
+        ctrl_txt = tr("1 comando disponibile", "1 control available") if btns == 1 else tr(f"{btns} comandi disponibili", f"{btns} controls available")
+        parts.append(f"{ctrl_txt}.")
     return " ".join(parts)
 
 

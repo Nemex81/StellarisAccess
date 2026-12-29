@@ -576,11 +576,28 @@ def build_species_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = 
 
 def format_leaders_traditions_summary(view: VirtualView) -> str:
     """Return concise linear bilingual (IT/EN) readout for Numpad Divide on leader/tradition/species views."""
-    texts = [i.label for i in view.items if i.kind == VirtualItemKind.TEXT and i.label][:4]
+    title_low = (view.title or "").strip().lower()
+    texts: list[str] = []
+    for i in view.items:
+        if i.kind != VirtualItemKind.TEXT:
+            continue
+        lbl = (i.label or "").strip()
+        val = (i.value or "").strip()
+        if not lbl and not val:
+            continue
+        if not val and (lbl.lower() == title_low or lbl.endswith(":")):
+            continue
+        entry = f"{lbl.rstrip(':')}: {val}" if (lbl and val) else (lbl or val)
+        entry = entry.rstrip(".;:")
+        if entry:
+            texts.append(entry)
+        if len(texts) >= 4:
+            break
     btns = sum(1 for i in view.items if i.kind == VirtualItemKind.BUTTON and i.item_id.startswith("lt:btn:"))
-    head = f"{view.title}."
-    if view.subtitle and not any(t == view.subtitle or t.startswith(view.subtitle) for t in texts):
-        head += f" {view.subtitle}."
+    head = f"{view.title.strip().rstrip('.')}."
+    sub_clean = (view.subtitle or "").strip().rstrip(".;:")
+    if sub_clean and sub_clean.lower() != title_low and not any(t == sub_clean or t.startswith(sub_clean) for t in texts):
+        head += f" {sub_clean}."
     if texts:
         head += " " + ", ".join(texts) + "."
     if btns:

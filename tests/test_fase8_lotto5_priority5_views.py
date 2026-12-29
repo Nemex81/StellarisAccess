@@ -57,6 +57,61 @@ class TestFase8Lotto5Priority5Views(unittest.TestCase):
             v_en = build_virtual_view(_snap(vid, widgets))
             self.assertTrue(v_en.title, vid)
 
+    def test_live_audit_summary_and_grammar_fixes(self) -> None:
+        from stellaris_core.views.empire_mod_views import format_semantic_summary
+        from stellaris_core.views.leaders_traditions_view import format_leaders_traditions_summary
+        from stellaris_core.views.models import VirtualItem, VirtualItemKind, VirtualView
+
+        # 1. databank_window: skip title duplicate, dedup label prefix, no double periods, singular button
+        i18n.set_language("it")
+        db_snap = _snap("databank_window", [
+            _w(1, "header", WidgetKind.TEXT, "Banca Dati"),
+            _w(2, "description", WidgetKind.TEXT, "Selezionare una voce dall'elenco."),
+            _w(3, "results_count_text", WidgetKind.TEXT, "Risultati (176)"),
+            _w(4, "clear_filter", WidgetKind.BUTTON, "Cancella filtro"),
+            _w(5, "close", WidgetKind.BUTTON),
+        ])
+        db_view = build_virtual_view(db_snap)
+        db_sum = format_semantic_summary(db_view)
+        self.assertNotIn("Intestazione: Banca Dati", db_sum)
+        self.assertNotIn("Risultati: Risultati", db_sum)
+        self.assertNotIn("..", db_sum)
+        self.assertIn("Risultati (176)", db_sum)
+        self.assertIn("1 comando disponibile.", db_sum)
+
+        i18n.set_language("en")
+        db_sum_en = format_semantic_summary(build_virtual_view(db_snap))
+        self.assertIn("1 control available.", db_sum_en)
+
+        # 2. savegame_view: singular "1 controllo salvataggio"
+        i18n.set_language("it")
+        sg_snap = _snap("savegame_view", [
+            _w(1, "filename_editbox", WidgetKind.EDITBOX, "2220.01.01"),
+            _w(2, "save", WidgetKind.BUTTON, "Salva"),
+            _w(3, "hide", WidgetKind.BUTTON, "Chiudi"),
+        ])
+        sg_view = build_virtual_view(sg_snap)
+        self.assertEqual(sg_view.subtitle, "1 controllo salvataggio")
+        i18n.set_language("en")
+        self.assertEqual(build_virtual_view(sg_snap).subtitle, "1 save control")
+
+        # 3. species_view: drop title duplicate and trailing empty "Diritti:"
+        i18n.set_language("it")
+        sp_view = VirtualView(
+            "species_view",
+            "Specie",
+            "Specie",
+            ("Specie e Diritti",),
+            (
+                VirtualItem("lt:txt:1", "Specie", "", VirtualItemKind.TEXT, True, None, False, "Specie e Diritti", None),
+                VirtualItem("lt:txt:2", "Umanoide", "", VirtualItemKind.TEXT, True, None, False, "Specie e Diritti", None),
+                VirtualItem("lt:txt:3", "Diritti:", "", VirtualItemKind.TEXT, True, None, False, "Specie e Diritti", None),
+                VirtualItem("lt:btn:1", "Modifica", "", VirtualItemKind.BUTTON, True, None, False, "Azioni", None),
+            ),
+        )
+        sp_sum = format_leaders_traditions_summary(sp_view)
+        self.assertEqual(sp_sum, "Specie. Umanoide. 1 comando disponibile.")
+
 
 if __name__ == "__main__":
     unittest.main()
