@@ -12,7 +12,7 @@ from . import interaction_flow as _interaction_flow
 from . import overlay_flow as _overlay_flow
 from . import shortcut_flow as _shortcut_flow; from . import quicksave_flow as _quicksave_flow
 from . import window_readout as _window_readout
-from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity
+from .announcement_feed import AnnouncementHistory, FeedDiffTracker, FeedVerbosity, process_hud_feed_tick
 from .galaxy_atlas import GalaxySnapshot
 from .help_catalog import format_global_help_text
 from .i18n import set_language, tr
@@ -389,43 +389,16 @@ class AccessibilityController:
         elif view.view_id in ("maingui", "outliner"):
             hud_view = self._resolve_hud_view()
             if hud_view is not None:
-                speed_now = self._extract_speed_label(hud_view)
-                if speed_now and self._last_hud_speed and speed_now != self._last_hud_speed:
-                    self._last_hud_speed = speed_now
-                    self._feed_history.record("speed", speed_now, self._clock())
-                    if self._feed_verbosity.allows("speed"):
-                        self._speech.say(
-                            speed_now,
-                            priority=SpeechPriority.STATUS,
-                            interrupt=False,
-                            dedup_key=f"hud_speed:{speed_now}",
-                        )
-                elif speed_now:
-                    self._last_hud_speed = speed_now
-                new_alerts, new_msgs = self._feed_tracker.diff(hud_view)
-                self._last_hud_msg_ids = {
-                    i.item_id for i in hud_view.items if i.item_id.startswith("hud:msg:")
-                }
-                if new_alerts:
-                    alert_msg = tr(f"Nuovo avviso: {new_alerts[0].label}.", f"New alert: {new_alerts[0].label}.")
-                    self._feed_history.record("alert", alert_msg, self._clock())
-                    if self._feed_verbosity.allows("alert"):
-                        self._speech.say(
-                            alert_msg,
-                            priority=SpeechPriority.STATUS,
-                            interrupt=False,
-                            dedup_key=f"hud_alert:{new_alerts[0].item_id}:{new_alerts[0].label}",
-                        )
-                if new_msgs:
-                    msg_txt = tr(f"Nuova notifica: {new_msgs[0].label}.", f"New notification: {new_msgs[0].label}.")
-                    self._feed_history.record("message", msg_txt, self._clock())
-                    if self._feed_verbosity.allows("message"):
-                        self._speech.say(
-                            msg_txt,
-                            priority=SpeechPriority.STATUS,
-                            interrupt=False,
-                            dedup_key=f"hud_msg:{new_msgs[0].item_id}:{new_msgs[0].label}",
-                        )
+                self._last_hud_speed, self._last_hud_msg_ids = process_hud_feed_tick(
+                    hud_view=hud_view,
+                    last_hud_speed=self._last_hud_speed,
+                    extract_speed_fn=self._extract_speed_label,
+                    feed_tracker=self._feed_tracker,
+                    feed_history=self._feed_history,
+                    feed_verbosity=self._feed_verbosity,
+                    speech=self._speech,
+                    now_ts=self._clock(),
+                )
         # Proactive read-only player combat alert every 10 in-game polls
         if active is not None and active.name not in ("frontendgui", "settings_view", "game_setup", "loadgame_view"):
             self._combat_poll_counter += 1

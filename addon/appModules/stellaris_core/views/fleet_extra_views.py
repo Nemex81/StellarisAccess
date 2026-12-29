@@ -131,6 +131,7 @@ def build_home_base_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None 
         sec_body=tr("Basi Stellari Disponibili", "Available Starbases"),
         sec_act=tr("Azioni", "Actions"),
         prefix="home_base",
+        force_close_label=True,
     )
 
 

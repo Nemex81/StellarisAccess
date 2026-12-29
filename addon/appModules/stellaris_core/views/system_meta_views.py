@@ -186,6 +186,7 @@ def build_databank_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None =
         sec_act=tr("Azioni", "Actions"),
         exclude_extra=frozenset({"bg"}),
         prefix="databank",
+        edit_labels={"filter_edit": tr("Cerca nella Banca Dati", "Search Databank")},
     )
 
 

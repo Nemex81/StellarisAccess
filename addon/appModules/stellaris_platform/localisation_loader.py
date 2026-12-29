@@ -684,37 +684,6 @@ class StellarisLocalisationResolver:
                     return norm
         return ""
 
-    def _substitute_msg_vars(self, template: str, var_pairs: Iterable[tuple[str, str]]) -> str:
-        if ("$" not in template and "[" not in template) or not var_pairs:
-            return template
-        var_map: dict[str, str] = {}
-        for sa, sb in var_pairs:
-            a, b = str(sa or "").strip(), str(sb or "").strip()
-            if not (a and b):
-                continue
-            if a.startswith("[") and a in template:
-                template = template.replace(a, b)
-            elif b.startswith("[") and b in template:
-                template = template.replace(b, a)
-            elif f"${a}$" in template or f"${a}|" in template:
-                var_map[a] = b
-            elif f"${b}$" in template or f"${b}|" in template:
-                var_map[b] = a
-            else:
-                var_map.setdefault(a, b)
-        if not var_map or "$" not in template:
-            return template
-
-        def _repl(match: re.Match[str]) -> str:
-            tok = match.group(1)
-            val = var_map.get(tok)
-            if val is None:
-                return match.group(0)
-            resolved = self._entries.get(val)
-            return self._normalize_text(resolved) if resolved else val
-
-        return _VAR_PATTERN.sub(_repl, template)
-
     def format_hud_message(
         self,
         title_keys: Iterable[str] = (),
@@ -725,44 +694,19 @@ class StellarisLocalisationResolver:
     ) -> str:
         """Format a live CMessage notification into concise single-line NVDA speech text."""
         self._ensure_loaded()
-        pairs = tuple(var_pairs)
-        title = ""
-        for tk in title_keys:
-            cand = self._lookup_message_title_key(tk)
-            if cand:
-                title = cand
-                break
-        if not title and icon_sprite:
-            title = self.resolve_message_sprite(icon_sprite)
-        if not title:
-            for tk in title_keys:
-                upper = str(tk or "").strip().upper()
-                msg_map = _MESSAGE_FALLBACK_EN if _i18n.is_english() else _MESSAGE_FALLBACK_IT
-                if upper in msg_map:
-                    title = msg_map[upper]
-                    break
-        if title:
-            title = self._normalize_text(self._substitute_msg_vars(title, pairs))
+        from .message_reader import format_hud_message_text
 
-        desc = ""
-        dk = str(desc_key or "").strip()
-        if dk:
-            raw_desc = self._entries.get(dk)
-            if raw_desc is not None:
-                desc = self._normalize_text(self._substitute_msg_vars(raw_desc, pairs))
-            elif not (dk.upper() == dk and "_" in dk):
-                desc = self._normalize_text(self._substitute_msg_vars(dk, pairs))
-
-        extra = self._normalize_text(extra_text) if extra_text else ""
-        if extra and extra.lower() not in (title.lower(), desc.lower()):
-            desc = f"{desc} {extra}".strip() if desc else extra
-        if desc and title and desc.lower() == title.lower():
-            desc = ""
-        if len(desc) > 180:
-            cut = desc[:177].rsplit(" ", 1)[0].rstrip(",;:")
-            desc = (cut or desc[:177]) + "..."
-        out = f"{title}: {desc}" if (title and desc) else (title or desc)
-        return out[:-1] if (out.endswith(".") and not out.endswith("...")) else out
+        fallback_map = _MESSAGE_FALLBACK_EN if _i18n.is_english() else _MESSAGE_FALLBACK_IT
+        return format_hud_message_text(
+            loc=self,
+            title_keys=title_keys,
+            desc_key=desc_key,
+            var_pairs=var_pairs,
+            extra_text=extra_text,
+            icon_sprite=icon_sprite,
+            fallback_map=fallback_map,
+            var_pattern=_VAR_PATTERN,
+        )
 
     def resolve_template(self, key: str, variables: dict[str, str] | None = None) -> str:
         """Resolve a parameterized CLocalisationString template (e.g. PLANET_NAME_FORMAT)."""

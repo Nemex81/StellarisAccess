@@ -358,3 +358,95 @@ def read_hud_message_label(
     except ImportError:
         from stellaris_core.i18n import tr as _tr
     return _tr(f"Notifica {fallback_index}", f"Notification {fallback_index}")
+
+
+def substitute_message_vars(
+    template: str,
+    var_pairs: Iterable[tuple[str, str]],
+    entries: dict[str, str],
+    normalize_fn: Any,
+    var_pattern: re.Pattern[str],
+) -> str:
+    """Substitute Paradox $VAR$, $VAR|fmt$, and [Scope.GetX] tokens safely in notification templates."""
+    if ("$" not in template and "[" not in template) or not var_pairs:
+        return template
+    var_map: dict[str, str] = {}
+    for sa, sb in var_pairs:
+        a, b = str(sa or "").strip(), str(sb or "").strip()
+        if not (a and b):
+            continue
+        if a.startswith("[") and a in template:
+            template = template.replace(a, b)
+        elif b.startswith("[") and b in template:
+            template = template.replace(b, a)
+        elif f"${a}$" in template or f"${a}|" in template:
+            var_map[a] = b
+        elif f"${b}$" in template or f"${b}|" in template:
+            var_map[b] = a
+        else:
+            var_map.setdefault(a, b)
+    if not var_map or "$" not in template:
+        return template
+
+    def _repl(match: re.Match[str]) -> str:
+        tok = match.group(1)
+        val = var_map.get(tok)
+        if val is None:
+            return match.group(0)
+        resolved = entries.get(val)
+        return normalize_fn(resolved) if resolved else val
+
+    return var_pattern.sub(_repl, template)
+
+
+def format_hud_message_text(
+    *,
+    loc: Any,
+    title_keys: Iterable[str],
+    desc_key: str,
+    var_pairs: Iterable[tuple[str, str]],
+    extra_text: str,
+    icon_sprite: str,
+    fallback_map: dict[str, str],
+    var_pattern: re.Pattern[str],
+) -> str:
+    """Format a live CMessage notification into concise single-line NVDA speech text."""
+    pairs = tuple(var_pairs)
+    entries = loc._entries
+    norm = loc._normalize_text
+    title = ""
+    for tk in title_keys:
+        cand = loc._lookup_message_title_key(tk)
+        if cand:
+            title = cand
+            break
+    if not title and icon_sprite:
+        title = loc.resolve_message_sprite(icon_sprite)
+    if not title:
+        for tk in title_keys:
+            upper = str(tk or "").strip().upper()
+            if upper in fallback_map:
+                title = fallback_map[upper]
+                break
+    if title:
+        title = norm(substitute_message_vars(title, pairs, entries, norm, var_pattern))
+
+    desc = ""
+    dk = str(desc_key or "").strip()
+    if dk:
+        raw_desc = entries.get(dk)
+        if raw_desc is not None:
+            desc = norm(substitute_message_vars(raw_desc, pairs, entries, norm, var_pattern))
+        elif not (dk.upper() == dk and "_" in dk):
+            desc = norm(substitute_message_vars(dk, pairs, entries, norm, var_pattern))
+
+    extra = norm(extra_text) if extra_text else ""
+    if extra and extra.lower() not in (title.lower(), desc.lower()):
+        desc = f"{desc} {extra}".strip() if desc else extra
+    if desc and title and desc.lower() == title.lower():
+        desc = ""
+    if len(desc) > 180:
+        cut = desc[:177].rsplit(" ", 1)[0].rstrip(",;:")
+        desc = (cut or desc[:177]) + "..."
+    out = f"{title}: {desc}" if (title and desc) else (title or desc)
+    return out[:-1] if (out.endswith(".") and not out.endswith("...")) else out

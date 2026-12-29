@@ -1591,9 +1591,21 @@ class OldGuiMemoryProvider:
             vis_btns = [it for it in w.widgets if it.visible and it.kind == WidgetKind.BUTTON]
             return 0 < len(vis_btns) <= 1 and all("galactic_community_button" in (it.name or "").lower() for it in vis_btns)
 
+        # Ignore empty docked tutorial banner when it has no text and <= 1 visible button.
+        def _is_idle_tutorial_docked(w: WindowSnapshot) -> bool:
+            if w.source != "tutorial_mission_window_docked" and w.name != "tutorial_mission_window_docked":
+                return False
+            vis_w = [it for it in w.widgets if it.visible]
+            has_txt = any(it.kind == WidgetKind.TEXT and it.text.strip() for it in vis_w)
+            btns = [it for it in vis_w if it.kind == WidgetKind.BUTTON]
+            return (not has_txt) and len(btns) <= 1
+
         visible_windows = [
             w for w in windows
-            if w.visible and not _is_idle_advisor(w) and not _is_idle_galactic_community_btn(w)
+            if w.visible
+            and not _is_idle_advisor(w)
+            and not _is_idle_galactic_community_btn(w)
+            and not _is_idle_tutorial_docked(w)
         ]
         if not visible_windows:
             return ("", tuple(windows))

@@ -88,6 +88,11 @@ def _build_dip_view(
                 for c in vis
             )
         )
+        and not (
+            w.kind == WidgetKind.BUTTON
+            and (w.rect is None or w.rect.client_center is None)
+            and "flag" in (w.name or "").lower()
+        )
     ]
 
     items.extend(

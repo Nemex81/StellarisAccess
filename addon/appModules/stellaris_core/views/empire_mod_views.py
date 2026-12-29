@@ -46,6 +46,8 @@ def _build_spec_view(
     sec_act: str,
     exclude_extra: frozenset[str] = frozenset(),
     prefix: str = "",
+    force_close_label: bool = False,
+    edit_labels: dict[str, str] | None = None,
 ) -> VirtualView:
     win = window if window is not None else snapshot.active_window()
     if win is None:
@@ -65,10 +67,12 @@ def _build_spec_view(
         handled.update(n.lower() for n in names)
         b = _btn(vis, names)
         if b is not None:
+            raw_btn_lbl = clean_inline(b.text)
+            eff_lbl = fb_lbl if (not raw_btn_lbl or (fb_lbl and len(raw_btn_lbl) > 48)) else raw_btn_lbl
             items.append(
                 VirtualItem(
                     item_id=f"{pfx}:action:{iid}",
-                    label=clean_inline(b.text) or fb_lbl,
+                    label=eff_lbl,
                     value="",
                     kind=VirtualItemKind.BUTTON,
                     enabled=bool(b.enabled),
@@ -99,7 +103,7 @@ def _build_spec_view(
         items.append(
             VirtualItem(
                 item_id=f"{pfx}:action:close",
-                label=clean_inline(close_btn.text) or close_label,
+                label=close_label if force_close_label else (clean_inline(close_btn.text) or close_label),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(close_btn.enabled),
@@ -111,6 +115,21 @@ def _build_spec_view(
                 **clip_kwargs(close_btn),
             )
         )
+    if edit_labels:
+        updated_items: list[VirtualItem] = []
+        for it in items:
+            if it.kind == VirtualItemKind.EDITBOX:
+                raw_name = it.raw_path.rsplit("/", 1)[-1].lower() if it.raw_path else ""
+                override = next((v for k, v in edit_labels.items() if k.lower() in raw_name or k.lower() in it.item_id.lower()), "")
+                if override:
+                    it = VirtualItem(
+                        item_id=it.item_id, label=override, value=it.value, kind=it.kind,
+                        enabled=it.enabled, checked=it.checked, focused=it.focused, section=it.section,
+                        target_point=it.target_point, raw_path=it.raw_path, hint=it.hint,
+                        clipped=it.clipped, shortcut=it.shortcut, announce_value=it.announce_value,
+                    )
+            updated_items.append(it)
+        items = updated_items
     items = enrich_generic_items_hints(items)
     dd_sec_lbl = tr("Opzioni Menu a Tendina", "Dropdown Options")
     fk = f"{view_id}:dropdown" if any(i.section == dd_sec_lbl for i in items) else ""
@@ -139,7 +158,7 @@ def format_semantic_summary(view: VirtualView, max_stats: int = 4) -> str:
             continue
         if lbl and val.lower().startswith(lbl.lower()):
             stats.append(val)
-        elif lbl:
+        elif lbl and lbl.lower() != title_low:
             stats.append(f"{lbl}: {val}")
         else:
             stats.append(val)
