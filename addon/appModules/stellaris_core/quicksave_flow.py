@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from .controller import AccessibilityController
 
 _STEP_TIMEOUT_SEC = 5.0
-_SAVE_SETTLE_SEC = 1.1
+_SAVE_SETTLE_SEC = 1.6
 _ESCAPE_DEFER_SEC = 0.22
 _MIN_ACTION_GAP_SEC = 0.45
 
@@ -94,14 +94,16 @@ def _play_error_beep(ctrl: AccessibilityController) -> None:
     ctrl._speech.beep(260.0, 60, volume=vol)
 
 
-def _fail(ctrl: AccessibilityController, st: QuicksaveState, msg: str) -> None:
+def _fail(ctrl: AccessibilityController, st: QuicksaveState, msg: str, *, detail: str = "") -> None:
+    prev_stage = st.stage
     st.stage = ""
     st.silence_until = 0.0
     st.save_name = ""
     st.opened_pause = False
     st.opened_save = False
     _play_error_beep(ctrl)
-    ctrl._telemetry.record_event("quicksave_failed", msg)
+    log_msg = f"{msg} [stage={prev_stage}{(' ' + detail) if detail else ''}]" if (prev_stage or detail) else msg
+    ctrl._telemetry.record_event("quicksave_failed", log_msg)
     ctrl._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
 
@@ -297,6 +299,46 @@ def trigger_quicksave(ctrl: AccessibilityController) -> None:
     _enter_stage(st, "pending_open_pause", now)
 
 
+def _step_after_save(ctrl: AccessibilityController, st: QuicksaveState, view: VirtualView, now: float, *, allow_popup: bool) -> None:
+    vid = view.view_id
+    if allow_popup and vid == "popup_dialog":
+        agree = next((i for i in view.items if i.item_id.startswith("popup:agree") and i.enabled and i.target_point), None)
+        if agree is None:
+            _fail(ctrl, st, tr("Salvataggio rapido bloccato da una finestra di conferma.", "Quick save blocked by confirmation dialog."), detail=f"view={vid}")
+            return
+        if not _click_btn(ctrl, agree):
+            _fail(ctrl, st, tr("Impossibile confermare la sovrascrittura del salvataggio.", "Could not confirm save overwrite."), detail=f"view={vid}")
+            return
+        _enter_stage(st, "after_overwrite_click", now)
+        return
+    if vid == "pause_menu":
+        if (now - st.action_sent_at) < _MIN_ACTION_GAP_SEC:
+            return
+        if st.opened_pause:
+            res = _find_pause_resume_btn(view)
+            if res is not None and _click_btn(ctrl, res):
+                _enter_stage(st, "wait_resume", now)
+            else:
+                _send_hw_escape(ctrl)
+                _enter_stage(st, "wait_resume", now)
+        else:
+            _succeed(ctrl, st)
+        return
+    if vid == "maingui":
+        _succeed(ctrl, st)
+        return
+    if vid == "savegame_view" and (now - st.action_sent_at) >= _SAVE_SETTLE_SEC:
+        if st.opened_save:
+            close_b = _find_savegame_close_btn(view)
+            if close_b is not None and _click_btn(ctrl, close_b):
+                _enter_stage(st, "wait_close_save", now)
+            else:
+                _send_hw_escape(ctrl)
+                _enter_stage(st, "wait_close_save", now)
+        else:
+            _succeed(ctrl, st)
+
+
 def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> None:
     """Advance the Quick Save state machine on each controller poll snapshot."""
     st = getattr(ctrl, "_qs_state", None)
@@ -304,7 +346,8 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
         return
     now = float(ctrl._clock())
     if (now - st.stage_started_at) > _STEP_TIMEOUT_SEC:
-        _fail(ctrl, st, tr("Salvataggio rapido interrotto per timeout.", "Quick save timed out."))
+        cur_vid = view.view_id if view is not None else "none"
+        _fail(ctrl, st, tr("Salvataggio rapido interrotto per timeout.", "Quick save timed out."), detail=f"view={cur_vid}")
         return
     if view is None:
         return
@@ -324,7 +367,7 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
             except Exception:
                 pass
         if not _send_hw_escape(ctrl):
-            _fail(ctrl, st, tr("Salvataggio rapido non riuscito: impossibile aprire il menu di pausa.", "Quick save failed: could not open pause menu."))
+            _fail(ctrl, st, tr("Salvataggio rapido non riuscito: impossibile aprire il menu di pausa.", "Quick save failed: could not open pause menu."), detail=f"view={vid}")
             return
         _enter_stage(st, "wait_pause", now)
         return
@@ -342,81 +385,23 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
         return
 
     if st.stage == "after_save_click":
-        if vid == "popup_dialog":
-            agree = next((i for i in view.items if i.item_id.startswith("popup:agree") and i.enabled and i.target_point), None)
-            if agree is None:
-                _fail(ctrl, st, tr("Salvataggio rapido bloccato da una finestra di conferma.", "Quick save blocked by confirmation dialog."))
-                return
-            if not _click_btn(ctrl, agree):
-                _fail(ctrl, st, tr("Impossibile confermare la sovrascrittura del salvataggio.", "Could not confirm save overwrite."))
-                return
-            _enter_stage(st, "after_overwrite_click", now)
-            return
-        if vid == "pause_menu":
-            if (now - st.action_sent_at) < _MIN_ACTION_GAP_SEC:
-                return
-            if st.opened_pause:
-                res = _find_pause_resume_btn(view)
-                if res is not None and _click_btn(ctrl, res):
-                    _enter_stage(st, "wait_resume", now)
-                else:
-                    _send_hw_escape(ctrl)
-                    _enter_stage(st, "wait_resume", now)
-            else:
-                _succeed(ctrl, st)
-            return
-        if vid == "maingui":
-            _succeed(ctrl, st)
-            return
-        if vid == "savegame_view" and (now - st.action_sent_at) >= _SAVE_SETTLE_SEC:
-            if st.opened_save:
-                close_b = _find_savegame_close_btn(view)
-                if close_b is not None and _click_btn(ctrl, close_b):
-                    _enter_stage(st, "wait_close_save", now)
-                else:
-                    _send_hw_escape(ctrl)
-                    _enter_stage(st, "wait_close_save", now)
-            else:
-                _succeed(ctrl, st)
+        _step_after_save(ctrl, st, view, now, allow_popup=True)
         return
 
     if st.stage == "after_overwrite_click":
-        if vid == "pause_menu":
-            if (now - st.action_sent_at) < _MIN_ACTION_GAP_SEC:
-                return
-            if st.opened_pause:
-                res = _find_pause_resume_btn(view)
-                if res is not None and _click_btn(ctrl, res):
-                    _enter_stage(st, "wait_resume", now)
-                else:
-                    _send_hw_escape(ctrl)
-                    _enter_stage(st, "wait_resume", now)
-            else:
-                _succeed(ctrl, st)
-            return
-        if vid == "maingui":
-            _succeed(ctrl, st)
-            return
-        if vid == "savegame_view" and (now - st.action_sent_at) >= _SAVE_SETTLE_SEC:
-            if st.opened_save:
-                close_b = _find_savegame_close_btn(view)
-                if close_b is not None and _click_btn(ctrl, close_b):
-                    _enter_stage(st, "wait_close_save", now)
-                else:
-                    _send_hw_escape(ctrl)
-                    _enter_stage(st, "wait_close_save", now)
-            else:
-                _succeed(ctrl, st)
+        _step_after_save(ctrl, st, view, now, allow_popup=False)
         return
 
     if st.stage == "wait_close_save":
         if vid == "pause_menu":
+            if (now - st.action_sent_at) < _MIN_ACTION_GAP_SEC:
+                return
             if st.opened_pause:
                 res = _find_pause_resume_btn(view)
                 if res is not None and _click_btn(ctrl, res):
                     _enter_stage(st, "wait_resume", now)
                 else:
-                    ctrl._executor.send_escape()
+                    _send_hw_escape(ctrl)
                     _enter_stage(st, "wait_resume", now)
             else:
                 _succeed(ctrl, st)

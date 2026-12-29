@@ -155,7 +155,7 @@ class TestFase8Lotto6Quicksave(unittest.TestCase):
         self.assertEqual(ex.clicks[-1], (460, 214))
 
         # After settle, closes savegame_view
-        now[0] += 1.3
+        now[0] += 1.7
         ctrl.poll_once()
         self.assertEqual(ex.clicks[-1], (760, 114))
 
@@ -209,6 +209,36 @@ class TestFase8Lotto6Quicksave(unittest.TestCase):
         ctrl.poll_once()
         self.assertEqual(sink.tones, [])
         self.assertTrue(any("TestSave" in s for s in sink.spoken))
+
+    def test_timeout_logs_stage_and_view_and_prefers_hw_escape(self) -> None:
+        main_s = _snap("maingui", [_w(1, "date_text", WidgetKind.TEXT, "2220.01.01")])
+        ctrl, _prov, ex, sink, now = self._make_ctrl(main_s)
+        nvda_esc_called = [0]
+
+        def _broken_nvda_esc() -> tuple[bool, str]:
+            nvda_esc_called[0] += 1
+            return (True, "sent_nvda_gesture(escape)")
+
+        ex.send_escape = _broken_nvda_esc
+        ctrl.trigger_quicksave()
+        now[0] += 0.3
+        ctrl.poll_once()
+        # Must use hardware send_key_vk(0x1B), never NVDA gesture sender
+        self.assertEqual(ex.escapes, 1)
+        self.assertEqual(nvda_esc_called[0], 0)
+        # Advance past timeout -> logs stage & view
+        now[0] += 5.5
+        ctrl.poll_once()
+        self.assertTrue(any("timeout" in s.lower() for s in sink.spoken))
+        evts = list(ctrl._telemetry._events)
+        self.assertTrue(
+            any(
+                e.get("category") == "quicksave_failed"
+                and "stage=wait_pause" in str(e.get("message", ""))
+                and "view=maingui" in str(e.get("message", ""))
+                for e in evts
+            )
+        )
 
 
 if __name__ == "__main__":
