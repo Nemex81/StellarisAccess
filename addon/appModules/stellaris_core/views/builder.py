@@ -21,6 +21,19 @@ from .diplomacy_trade_views import (
     build_diplomacy_voting_view,
     build_trade_view,
 )
+from .dlc_expansion_views import (
+    build_astral_rift_view,
+    build_cosmic_storm_view,
+    build_country_select_view,
+    build_ideologies_view,
+    build_ideology_editor_view,
+    build_select_new_tenet_view,
+    build_ship_designer_creatures_view,
+    build_synaptic_lathe_view,
+    build_tempest_relic_view,
+    build_waystation_network_view,
+    build_waystation_view,
+)
 from .empire_mod_views import (
     build_category_policies_view,
     build_envoy_selection_view,
@@ -50,7 +63,6 @@ from .diplomacy_view import (
 )
 from .event_view import build_event_view
 from .expansion_planner_view import build_colonize_planet_view, build_expansion_planner_view
-from .exploration_views import build_exploration_view
 from .federation_war_view import (
     build_claims_view,
     build_federation_view,
@@ -94,7 +106,6 @@ from .models import VirtualItem, VirtualItemKind, VirtualView
 from ..shortcut_flow import enrich_view_shortcuts_and_hints
 from .outliner_view import build_outliner_view
 from .pause_menu_view import build_pause_menu_view
-from .politics_extra_views import build_politics_extra_view
 from .popup_dialog_view import build_popup_dialog_view
 from .planet_view import build_planet_view
 from .resettlement_economy_views import build_resettlement_economy_view
@@ -390,14 +401,28 @@ def _build_raw_virtual_view(
         return build_contract_selection_view(snapshot, active)
     if active.name == "contract_accept_view" or active.source == "contract_accept_view":
         return build_contract_accept_view(snapshot, active)
-    if active.name in (
-        "astral_rift_view",
-        "cosmic_storm_visible_view", "the_tempest_invocator_relic_view",
-    ) or active.source in (
-        "astral_rift_view",
-        "cosmic_storm_visible_view", "the_tempest_invocator_relic_view",
-    ):
-        return build_exploration_view(snapshot, active)
+    if active.name == "astral_rift_view" or active.source == "astral_rift_view":
+        return build_astral_rift_view(snapshot, active)
+    if active.name == "cosmic_storm_visible_view" or active.source == "cosmic_storm_visible_view":
+        return build_cosmic_storm_view(snapshot, active)
+    if active.name == "the_tempest_invocator_relic_view" or active.source == "the_tempest_invocator_relic_view":
+        return build_tempest_relic_view(snapshot, active)
+    if active.name == "synaptic_lathe_view" or active.source == "synaptic_lathe_view":
+        return build_synaptic_lathe_view(snapshot, active)
+    if active.name == "ship_designer_creatures" or active.source == "ship_designer_creatures":
+        return build_ship_designer_creatures_view(snapshot, active)
+    if active.name == "waystation_view" or active.source == "waystation_view":
+        return build_waystation_view(snapshot, active)
+    if active.name == "waystation_network_view" or active.source == "waystation_network_view":
+        return build_waystation_network_view(snapshot, active)
+    if active.name == "ideologies_view" or active.source == "ideologies_view":
+        return build_ideologies_view(snapshot, active)
+    if active.name == "ideology_editor_view" or active.source == "ideology_editor_view":
+        return build_ideology_editor_view(snapshot, active)
+    if active.name == "select_new_tenet_view" or active.source == "select_new_tenet_view":
+        return build_select_new_tenet_view(snapshot, active)
+    if active.name == "country_select_view" or active.source == "country_select_view":
+        return build_country_select_view(snapshot, active)
     if active.name == "manual_resettlement_view" or active.source == "manual_resettlement_view":
         return build_manual_resettlement_view(snapshot, active)
     if active.name == "sector_edit_view" or active.source == "sector_edit_view":
@@ -426,34 +451,18 @@ def _build_raw_virtual_view(
         return build_home_base_view(snapshot, active)
     if active.name == "fleet_action_view" or active.source == "fleet_action_view":
         return build_fleet_action_view(snapshot, active)
-    if active.name in (
-        "ship_designer_view", "ship_designer_creatures",
-    ) or active.source in (
-        "ship_designer_view", "ship_designer_creatures",
-    ):
+    if active.name == "ship_designer_view" or active.source == "ship_designer_view":
         return build_ship_subview(snapshot, active)
-    if active.name in (
-        "synaptic_lathe_view", "outliner_options",
-    ) or active.source in (
-        "synaptic_lathe_view", "outliner_options",
-    ):
+    if active.name == "outliner_options" or active.source == "outliner_options":
         return build_resettlement_economy_view(snapshot, active)
     if active.name in (
-        "ideologies_view", "ideology_editor_view", "select_new_tenet_view",
-    ) or active.source in (
-        "ideologies_view", "ideology_editor_view", "select_new_tenet_view",
-    ):
-        return build_politics_extra_view(snapshot, active)
-    if active.name in (
-        "waystation_view",
-        "waystation_network_view", "databank_window",
+        "databank_window",
         "endscreen", "endscreen_alt", "musicplayer", "advisor_window",
         "tutorial_mission_window", "tutorial_mission_window_docked",
         "additional_content", "credits", "startup_info_view",
         "focus_completed", "focus_progression", "bottombar_help_menu",
     ) or active.source in (
-        "waystation_view",
-        "waystation_network_view", "databank_window",
+        "databank_window",
         "endscreen", "endscreen_alt", "musicplayer", "advisor_window",
         "tutorial_mission_window", "tutorial_mission_window_docked",
         "additional_content", "credits", "startup_info_view",

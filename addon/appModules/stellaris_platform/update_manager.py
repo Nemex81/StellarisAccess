@@ -60,8 +60,17 @@ def _log_warn(app, msg: str) -> None:
 
 def _say(app, msg: str, *, priority=SpeechPriority.STATUS, interrupt: bool = False) -> None:
     sp = getattr(app, "_speech", None)
-    if sp is not None and hasattr(sp, "say"):
-        sp.say(msg, priority=priority, interrupt=interrupt)
+    if sp is None or not hasattr(sp, "say"):
+        return
+    try:
+        import wx
+
+        if hasattr(wx, "IsMainThread") and hasattr(wx, "CallAfter") and not wx.IsMainThread():
+            wx.CallAfter(sp.say, msg, priority=priority, interrupt=interrupt)
+            return
+    except Exception:
+        pass
+    sp.say(msg, priority=priority, interrupt=interrupt)
 
 
 def close_update_dialog() -> None:
@@ -275,22 +284,27 @@ class UpdateManager:
             parent = getattr(_gui, "mainFrame", None)
             if parent is None:
                 return
-            _say(
-                self._app,
-                _i18n.tr(
-                    f"Nuovo aggiornamento disponibile: StellarisAccess {release.version}.",
-                    f"New update available: StellarisAccess {release.version}.",
-                ),
-                priority=SpeechPriority.STATUS,
-                interrupt=False,
-            )
-            wx.CallAfter(
-                show_update_dialog,
-                parent,
-                self._current_version,
-                release,
-                lambda action: self._handle_decision(action, release),
-            )
+
+            def _present() -> None:
+                if not self._is_active():
+                    return
+                _say(
+                    self._app,
+                    _i18n.tr(
+                        f"Nuovo aggiornamento disponibile: StellarisAccess {release.version}.",
+                        f"New update available: StellarisAccess {release.version}.",
+                    ),
+                    priority=SpeechPriority.STATUS,
+                    interrupt=False,
+                )
+                show_update_dialog(
+                    parent,
+                    self._current_version,
+                    release,
+                    lambda action: self._handle_decision(action, release),
+                )
+
+            wx.CallAfter(_present)
         except Exception as exc:
             _log_warn(self._app, f"prompt_failed reason={exc}")
 

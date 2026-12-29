@@ -441,7 +441,6 @@ def format_view_summary(ctrl: AccessibilityController, view: VirtualView) -> str
         "starbase_view": format_starbase_summary,
         "fleet_manager_view": format_fleet_manager_summary,
         "ship_designer_view": format_ship_designer_summary,
-        "ship_designer_creatures": format_ship_designer_summary,
         "expansion_planner_view": format_expansion_planner_summary,
         "colonize_planet_view": format_colonize_summary,
         "combat_view": format_combat_summary,
@@ -523,6 +522,17 @@ def format_view_summary(ctrl: AccessibilityController, view: VirtualView) -> str
         "proxy_war_view": format_semantic_summary,
         "contract_selection_view": format_semantic_summary,
         "contract_accept_view": format_semantic_summary,
+        "astral_rift_view": format_semantic_summary,
+        "cosmic_storm_visible_view": format_semantic_summary,
+        "the_tempest_invocator_relic_view": format_semantic_summary,
+        "synaptic_lathe_view": format_semantic_summary,
+        "ship_designer_creatures": format_semantic_summary,
+        "waystation_view": format_semantic_summary,
+        "waystation_network_view": format_semantic_summary,
+        "ideologies_view": format_semantic_summary,
+        "ideology_editor_view": format_semantic_summary,
+        "select_new_tenet_view": format_semantic_summary,
+        "country_select_view": format_semantic_summary,
     }
     fmt = simple_formatters.get(view.view_id)
     if fmt is not None:

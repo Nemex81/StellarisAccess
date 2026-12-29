@@ -3,6 +3,11 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.9.5] — 2026-12-29 (Fase 8 Lotto 4: 11 Viste Semantiche DLC e Selezione Impero Fascia A)
+
+### Aggiunto
+- **Nuovo modulo semantico dedicato bilingue IT/EN (`dlc_expansion_views.py`)**: promosse da Fascia B a Fascia A con sezioni strategiche e riepiloghi `Ctrl+R`: `astral_rift_view`, `cosmic_storm_visible_view`, `the_tempest_invocator_relic_view`, `synaptic_lathe_view`, `ship_designer_creatures`, `waystation_view`, `waystation_network_view`, `ideologies_view`, `ideology_editor_view`, `select_new_tenet_view`, `country_select_view`.
+
 ## [1.9.4] — 2026-12-29 (Fase 8 Lotto 3: 13 Viste Semantiche Priorità 3 Fascia A)
 
 ### Aggiunto
