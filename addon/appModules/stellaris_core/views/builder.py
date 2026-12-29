@@ -12,6 +12,24 @@ from .diplomacy_trade_views import (
     build_diplomacy_voting_view,
     build_trade_view,
 )
+from .empire_mod_views import (
+    build_category_policies_view,
+    build_envoy_selection_view,
+    build_government_mod_view,
+    build_manual_resettlement_view,
+    build_sector_edit_view,
+    build_sector_transfer_view,
+    build_species_mod_apply_view,
+    build_species_mod_view,
+)
+from .fleet_extra_views import (
+    build_army_view,
+    build_fleet_action_view,
+    build_home_base_view,
+    build_ship_design_view,
+    build_ship_designer_role_view,
+    build_ship_view,
+)
 from .discoveries_view import build_discoveries_view
 from .empire_creation_view import build_empire_creation_view, is_empire_creation_window
 from .diplomacy_view import (
@@ -337,35 +355,55 @@ def _build_raw_virtual_view(
         "cosmic_storm_visible_view", "ambient_object_view", "the_tempest_invocator_relic_view",
     ):
         return build_exploration_view(snapshot, active)
+    if active.name == "manual_resettlement_view" or active.source == "manual_resettlement_view":
+        return build_manual_resettlement_view(snapshot, active)
+    if active.name == "sector_edit_view" or active.source == "sector_edit_view":
+        return build_sector_edit_view(snapshot, active)
+    if active.name == "sector_resources_transfer_view" or active.source == "sector_resources_transfer_view":
+        return build_sector_transfer_view(snapshot, active)
+    if active.name == "species_mod_window" or active.source == "species_mod_window":
+        return build_species_mod_view(snapshot, active)
+    if active.name == "species_mod_apply_window" or active.source == "species_mod_apply_window":
+        return build_species_mod_apply_view(snapshot, active)
+    if active.name == "government_mod_window" or active.source == "government_mod_window":
+        return build_government_mod_view(snapshot, active)
+    if active.name == "category_policies_view" or active.source == "category_policies_view":
+        return build_category_policies_view(snapshot, active)
+    if active.name == "envoy_selection_view" or active.source == "envoy_selection_view":
+        return build_envoy_selection_view(snapshot, active)
+    if active.name == "ship_designer_role_selection" or active.source == "ship_designer_role_selection":
+        return build_ship_designer_role_view(snapshot, active)
+    if active.name == "ship_view" or active.source == "ship_view":
+        return build_ship_view(snapshot, active)
+    if active.name == "ship_design_view" or active.source == "ship_design_view":
+        return build_ship_design_view(snapshot, active)
+    if active.name == "army_view" or active.source == "army_view":
+        return build_army_view(snapshot, active)
+    if active.name == "home_base_view" or active.source == "home_base_view":
+        return build_home_base_view(snapshot, active)
+    if active.name == "fleet_action_view" or active.source == "fleet_action_view":
+        return build_fleet_action_view(snapshot, active)
     if active.name in (
-        "ship_designer_view", "ship_designer_creatures", "ship_designer_role_selection",
-        "ship_view", "ship_design_view", "army_view", "home_base_view", "fleet_action_view",
+        "ship_designer_view", "ship_designer_creatures",
     ) or active.source in (
-        "ship_designer_view", "ship_designer_creatures", "ship_designer_role_selection",
-        "ship_view", "ship_design_view", "army_view", "home_base_view", "fleet_action_view",
+        "ship_designer_view", "ship_designer_creatures",
     ):
         return build_ship_subview(snapshot, active)
     if active.name in (
-        "manual_resettlement_view", "slave_pool_view", "sector_edit_view",
-        "sector_resources_transfer_view", "synaptic_lathe_view", "outliner_options",
+        "slave_pool_view", "synaptic_lathe_view", "outliner_options",
     ) or active.source in (
-        "manual_resettlement_view", "slave_pool_view", "sector_edit_view",
-        "sector_resources_transfer_view", "synaptic_lathe_view", "outliner_options",
+        "slave_pool_view", "synaptic_lathe_view", "outliner_options",
     ):
         return build_resettlement_economy_view(snapshot, active)
     if active.name in (
-        "category_policies_view",
         "ideologies_view", "ideology_editor_view", "select_new_tenet_view",
-        "government_mod_window", "species_mod_window", "species_mod_apply_window",
-        "envoy_selection_view", "diplomatic_favors_view",
+        "diplomatic_favors_view",
         "alliance_view", "proxy_war_view",
         "federation_creation_view", "federation_switch_type_view",
         "contract_selection_view", "contract_accept_view", "the_shroud",
     ) or active.source in (
-        "category_policies_view",
         "ideologies_view", "ideology_editor_view", "select_new_tenet_view",
-        "government_mod_window", "species_mod_window", "species_mod_apply_window",
-        "envoy_selection_view", "diplomatic_favors_view",
+        "diplomatic_favors_view",
         "alliance_view", "proxy_war_view",
         "federation_creation_view", "federation_switch_type_view",
         "contract_selection_view", "contract_accept_view", "the_shroud",

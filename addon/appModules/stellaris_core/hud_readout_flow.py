@@ -31,6 +31,7 @@ from .views.diplomacy_trade_views import (
 from .views.diplomacy_view import format_diplomacy_summary
 from .views.discoveries_view import format_discoveries_summary
 from .views.empire_creation_view import format_empire_creation_summary
+from .views.empire_mod_views import format_semantic_summary
 from .views.event_view import format_event_full_text
 from .views.expansion_planner_view import (
     format_colonize_summary,
@@ -485,7 +486,6 @@ def format_view_summary(ctrl: AccessibilityController, view: VirtualView) -> str
         "empire:menu": lambda v: _format_concise_list_view(v, max_items=6),
         "help:global": _format_help_summary,
         "help:context": _format_help_summary,
-        "ship_designer_role_selection": lambda v: _format_concise_list_view(v, max_items=5),
         "rename_dialog": lambda v: _format_concise_list_view(v, max_items=4),
         "anomaly_view": format_anomaly_summary,
         "archaeology_view": format_archaeology_summary,
@@ -496,6 +496,20 @@ def format_view_summary(ctrl: AccessibilityController, view: VirtualView) -> str
         "trade_view": format_trade_summary,
         "diplomacy_incoming_view": format_diplomacy_incoming_summary,
         "diplomacy_voting_view": format_diplomacy_voting_summary,
+        "manual_resettlement_view": format_semantic_summary,
+        "sector_edit_view": format_semantic_summary,
+        "sector_resources_transfer_view": format_semantic_summary,
+        "species_mod_window": format_semantic_summary,
+        "species_mod_apply_window": format_semantic_summary,
+        "government_mod_window": format_semantic_summary,
+        "category_policies_view": format_semantic_summary,
+        "envoy_selection_view": format_semantic_summary,
+        "ship_designer_role_selection": format_semantic_summary,
+        "ship_view": format_semantic_summary,
+        "ship_design_view": format_semantic_summary,
+        "army_view": format_semantic_summary,
+        "home_base_view": format_semantic_summary,
+        "fleet_action_view": format_semantic_summary,
     }
     fmt = simple_formatters.get(view.view_id)
     if fmt is not None:

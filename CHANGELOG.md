@@ -3,6 +3,11 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [1.9.3] — 2026-12-29 (Fase 8 Lotto 2: 15 Viste Semantiche Priorità 2 Fascia A)
+
+### Aggiunto
+- **Nuovi moduli semantici dedicati bilingue IT/EN (`empire_mod_views.py`, `fleet_extra_views.py`)**: promosse da Fascia B a Fascia A con sezioni strategiche e riepiloghi `Ctrl+R` dedicati: `manual_resettlement_view`, `sector_edit_view`, `sector_resources_transfer_view`, `species_mod_window`, `species_mod_apply_window`, `government_mod_window`, `category_policies_view`, `envoy_selection_view`, `ship_designer_role_selection`, `ship_view`, `ship_design_view`, `army_view`, `home_base_view`, `fleet_action_view` (con `ship_designer_view` già dedicato).
+
 ## [1.9.2] — 2026-12-29 (Fase 8 Lotto 1: 9 Viste Semantiche Priorità 1 Fascia A)
 
 ### Aggiunto
