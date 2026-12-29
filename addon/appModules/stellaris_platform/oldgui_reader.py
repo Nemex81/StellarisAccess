@@ -1579,7 +1579,22 @@ class OldGuiMemoryProvider:
             btns = [it for it in vis_w if it.kind == WidgetKind.BUTTON]
             return (not has_txt) and len(btns) <= 2
 
-        visible_windows = [w for w in windows if w.visible and not _is_idle_advisor(w)]
+        # Ignore persistent Galactic Community unread-proposals HUD button window
+        # (offset 0xD08 points to galactic_community_button_window when closed).
+        def _is_idle_galactic_community_btn(w: WindowSnapshot) -> bool:
+            src_low = (w.source or "").lower()
+            name_low = (w.name or "").lower()
+            if name_low == "galactic_community_button_window":
+                return True
+            if src_low not in ("galactic_community_view", "galactic_community_alt") and name_low not in ("galactic_community_view", "galactic_community_alt"):
+                return False
+            vis_btns = [it for it in w.widgets if it.visible and it.kind == WidgetKind.BUTTON]
+            return 0 < len(vis_btns) <= 1 and all("galactic_community_button" in (it.name or "").lower() for it in vis_btns)
+
+        visible_windows = [
+            w for w in windows
+            if w.visible and not _is_idle_advisor(w) and not _is_idle_galactic_community_btn(w)
+        ]
         if not visible_windows:
             return ("", tuple(windows))
 

@@ -22,6 +22,8 @@ from stellaris_platform.message_reader import (
     read_hud_message_label,
     read_sibling_message_icon_sprite,
 )
+from stellaris_core.models import GuiRect, RawWidgetNode, ScreenPoint, WidgetKind, WindowSnapshot
+from stellaris_platform.oldgui_reader import OldGuiMemoryProvider
 from stellaris_platform.oldgui_structures import load_oldgui_schema
 
 
@@ -252,6 +254,23 @@ class TestHudMessageReader(unittest.TestCase):
         new_alerts, new_msgs = tracker.diff(v2)
         self.assertEqual(new_alerts, [])
         self.assertEqual(new_msgs, [])
+
+    def test_idle_galactic_community_button_window_does_not_mask_maingui(self) -> None:
+        provider = OldGuiMemoryProvider(reader=_FakeMem(), localisation=StellarisLocalisationResolver(entries={}))
+        rect = GuiRect(10, 10, 40, 40, ScreenPoint(30, 30))
+        btn_only = RawWidgetNode(1, "galactic_community_button", WidgetKind.BUTTON, "20", True, True, False, None, False, False, 5, rect, "gc/btn")
+        btn_close = RawWidgetNode(2, "close", WidgetKind.BUTTON, "Chiudi", True, True, False, None, False, False, 5, rect, "gc/close")
+        main_txt = RawWidgetNode(3, "time", WidgetKind.TEXT, "2264.01.01", True, True, False, None, False, False, 1, rect, "maingui/time")
+        main_win = WindowSnapshot("maingui", "interface/main.gui", 0x100000, "maingui", True, True, False, 1, (main_txt,))
+        gc_stub = WindowSnapshot("galactic_community_view", "interface/galactic_community_view.gui", 0x200000, "galactic_community_view", True, True, False, 5, (btn_only,))
+
+        active_name, _updated = provider._apply_active_and_coverage([main_win, gc_stub])
+        self.assertEqual(active_name, "maingui")
+
+        # Real open Galactic Community window (with close / multiple buttons) must become active
+        gc_real = WindowSnapshot("galactic_community_view", "interface/galactic_community_view.gui", 0x200000, "galactic_community_view", True, True, False, 5, (btn_only, btn_close))
+        active_name2, _updated2 = provider._apply_active_and_coverage([main_win, gc_real])
+        self.assertEqual(active_name2, "galactic_community_view")
 
 
 if __name__ == "__main__":
