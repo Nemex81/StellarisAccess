@@ -181,6 +181,17 @@ def _click_btn(ctrl: AccessibilityController, btn: VirtualItem) -> bool:
     return bool(ok)
 
 
+def _send_hw_escape(ctrl: AccessibilityController) -> bool:
+    """Send hardware VK_ESCAPE via SendInput so Stellaris always opens pause_menu (never NVDA gesture loop)."""
+    ex = ctrl._executor
+    vk_fn = getattr(ex, "send_key_vk", None)
+    if callable(vk_fn):
+        ok, _reason = vk_fn(0x1B)
+        return bool(ok)
+    ok, _reason = ex.send_escape()
+    return bool(ok)
+
+
 def _enter_stage(st: QuicksaveState, stage: str, now: float) -> None:
     st.stage = stage
     st.stage_started_at = now
@@ -312,8 +323,7 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
                     return
             except Exception:
                 pass
-        ok, _reason = ctrl._executor.send_escape()
-        if not ok:
+        if not _send_hw_escape(ctrl):
             _fail(ctrl, st, tr("Salvataggio rapido non riuscito: impossibile aprire il menu di pausa.", "Quick save failed: could not open pause menu."))
             return
         _enter_stage(st, "wait_pause", now)
@@ -350,7 +360,7 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
                 if res is not None and _click_btn(ctrl, res):
                     _enter_stage(st, "wait_resume", now)
                 else:
-                    ctrl._executor.send_escape()
+                    _send_hw_escape(ctrl)
                     _enter_stage(st, "wait_resume", now)
             else:
                 _succeed(ctrl, st)
@@ -364,7 +374,7 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
                 if close_b is not None and _click_btn(ctrl, close_b):
                     _enter_stage(st, "wait_close_save", now)
                 else:
-                    ctrl._executor.send_escape()
+                    _send_hw_escape(ctrl)
                     _enter_stage(st, "wait_close_save", now)
             else:
                 _succeed(ctrl, st)
@@ -379,7 +389,7 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
                 if res is not None and _click_btn(ctrl, res):
                     _enter_stage(st, "wait_resume", now)
                 else:
-                    ctrl._executor.send_escape()
+                    _send_hw_escape(ctrl)
                     _enter_stage(st, "wait_resume", now)
             else:
                 _succeed(ctrl, st)
@@ -393,7 +403,7 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
                 if close_b is not None and _click_btn(ctrl, close_b):
                     _enter_stage(st, "wait_close_save", now)
                 else:
-                    ctrl._executor.send_escape()
+                    _send_hw_escape(ctrl)
                     _enter_stage(st, "wait_close_save", now)
             else:
                 _succeed(ctrl, st)

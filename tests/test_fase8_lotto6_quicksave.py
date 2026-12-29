@@ -58,6 +58,8 @@ class _FakeExecutor:
         return (True, "ok")
 
     def send_key_vk(self, vk: int) -> tuple[bool, str]:
+        if vk == 0x1B:
+            self.escapes += 1
         return (True, "ok")
 
 
