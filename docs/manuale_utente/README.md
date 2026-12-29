@@ -21,7 +21,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 ## 2. Aiuto e Guida Vocale in Gioco
 
 - `NVDA+H` o `Alt+H`: apre o chiude l'Aiuto Generale a due livelli (prima l'elenco delle categorie con il numero di comandi presenti). Usa `Su`/`Giù` per scegliere la categoria o scorrere i comandi, `Freccia Destra` o `Invio` per entrare nella categoria, `Freccia Sinistra` per uscire tornando alla categoria precedente, ed `Escape` o `Backspace` come Indietro (dall'elenco categorie chiudono l'aiuto). Dentro una categoria `Freccia Destra` resta sulla voce corrente segnalando che non ci sono sottomenù disponibili. `F1` resta nativo di Stellaris per aprire Governo.
-- `Alt+Shift+H` o `NVDA+Shift+H`: apre o chiude l'aiuto contestuale filtrato sulla schermata, pannello o finestra modale attiva (copertura 100%). Include dinamicamente la sezione **Scorciatoie Dirette Controlli** con le combinazioni attive della finestra corrente.
+- `Alt+Shift+H`, `NVDA+Shift+H` o `Control+Alt+Numpad /` (Bloc Num acceso): apre o chiude l'aiuto contestuale filtrato sulla schermata, pannello o finestra modale attiva (copertura 100%). Include dinamicamente la sezione **Scorciatoie Dirette Controlli** con le combinazioni attive della finestra corrente e il riepilogo del tastierino numerico.
 
 ---
 
@@ -29,9 +29,9 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 
 - **Tastierino Numerico tematico a 4 livelli (solo con Bloc Num acceso)**: con Bloc Num spento l'intero tastierino resta libero per il cursore di controllo di NVDA; nei campi di testo le cifre `0..9` e `.` passano al gioco per scrivere numeri.
   - **Livello 1 (nessun modificatore — navigazione e controllo immediato)**: `8`/`2` voce precedente/successiva, `4`/`6` valore/categoria, `7`/`9` sezione, `1`/`3` salto di `5` voci, `5` rilegge, `0` Pausa o attiva, `Invio` attiva, `/` riepilogo, `*` tooltip nativo, `.` silenzio, `+`/`-` velocità nativa di Stellaris.
-  - **Livello 2 (`Shift + Numpad` — azioni estese finestra)**: `Shift+7`/`Shift+1` prima/ultima voce, `Shift+4`/`Shift+6` regolazione di `5` passi, `Shift+8`/`Shift+2` scorri elenco, `Shift+9`/`Shift+3` scheda successiva/precedente, `Shift+5` dove sono, `Shift+0` indietro/chiudi, `Shift+Invio` clic destro, `Shift+/` aiuto contestuale, `Shift+*` Navigatore Rapido, `Shift+.` parcheggia cursore.
+  - **Livello 2 (`Control + Alt + Numpad` — azioni estese finestra e cronologia)**: `7`/`1` prima/ultima voce, `4`/`6` regolazione di `5` passi, `8`/`2` scorri elenco, `9`/`3` scheda successiva/precedente, `5` dove sono, `0` indietro/chiudi, `Invio` clic destro, `/` aiuto contestuale, `*` Navigatore Rapido, `-`/`+` cronologia annunci. `Control+Alt+Numpad .` è lasciato intenzionalmente vuoto per evitare `Ctrl+Alt+Canc` su Windows.
   - **Livello 3 (`Alt + Numpad` — schermate e letture HUD)**: `Alt+7` Outliner, `Alt+8` Atlante, `Alt+9` Corpi Celesti, `Alt+4` Ricerca, `Alt+5` Governo, `Alt+6` Mercato, `Alt+1` Gestore Flotte, `Alt+2` Espansione, `Alt+3` Menu Impero, `Alt+0` Ricerca Sistemi, `Alt+/` data, `Alt+*` risorse, `Alt+-` avvisi, `Alt++` ordini flotta, `Alt+Invio` menu ordini mappa, `Alt+.` bilancio.
-  - **Livello 4 (`Control + Numpad` — segnalibri, salvataggio e servizio)**: `Control+1..9` vai allo slot segnalibro, `Control+Shift+1..9` salva nello slot segnalibro, `Control+0` elenco segnalibri, `Control+Invio` conferma primaria, `Control+.` salvataggio rapido, `Control+/` aiuto generale, `Control+*` impostazioni addon, `Control+-`/`+` cronologia annunci.
+  - **Livello 4 (`Control + Numpad` e `NVDA + Numpad` — segnalibri, salvataggio e cursore)**: `Control+1..9` vai allo slot segnalibro, `Control+0` elenco segnalibri, `Control+.` salvataggio rapido, `NVDA+1..9` salva nello slot segnalibro, `NVDA+0` parcheggia cursore. Aiuto generale (`NVDA+H` / `Alt+H`), impostazioni (`Alt+Shift+S`) e conferma primaria (`Control+Invio`) restano solo sulle scorciatoie principali per evitare conflitti con `clipboardEnhancement`.
 
 - `Freccia Su` e `Freccia Giu'` (oppure `Numpad 8` e `Numpad 2`): sposta la selezione alla voce precedente o successiva con ciclo sicuro (`Safe Loop`).
 - `Tab` e `Shift+Tab` (oppure `Numpad 9` e `Numpad 7`): salta alla sezione o categoria successiva o precedente.
@@ -58,7 +58,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - `Alt+1` fino a `Alt+9` e `Alt+0`: attiva o raggiunge direttamente i controlli prioritari da `1` a `10` della finestra attiva (escludendo azioni distruttive come *Sciogli* o *Elimina* fuori dai menu).
 - `Ctrl+Tab` e `Ctrl+Shift+Tab`: passa alla scheda successiva o precedente da qualunque sezione della finestra.
 - `Alt+Shift+1` fino a `Alt+Shift+9`: apre direttamente la scheda corrispondente (`VirtualItemKind.TAB`).
-- `Ctrl+Invio` (oppure `Ctrl+Numpad Invio`): esegue la conferma primaria universale (*Conferma*, *Applica*, *Gioca*, *Salva*, *Carica*, *Colonizza*, primo risultato di *Ricerca Rapida Sistemi*).
+- `Ctrl+Invio`: esegue la conferma primaria universale (*Conferma*, *Applica*, *Gioca*, *Salva*, *Carica*, *Colonizza*, primo risultato di *Ricerca Rapida Sistemi*).
 - `Ctrl+F`: porta subito il fuoco sul campo di ricerca della finestra attiva oppure apre il **Navigatore Rapido**.
 - `Alt+Freccia Sinistra` e `Alt+Freccia Destra`: passa all'entita' omologa precedente o successiva (esempio: pianeta o base stellare precedente/successiva).
 - **Lettura automatica contestuale a `3` livelli**: all'apertura di dialoghi, eventi o menu compatti legge contenuto integrale e tasti rapidi (Livello 1); sulle finestre gestionali legge sintesi di stato, sezioni e tasti rapidi (Livello 2); sui cambi interni aggiorna solo il titolo o sottotitolo senza spam (Livello 3). Disattivabile dalle Impostazioni con **Leggi automaticamente contenuto e tasti rapidi all'apertura delle finestre**.
@@ -96,7 +96,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - `Alt+R` o `NVDA+Shift+R`: legge tutte le risorse principali con i saldi mensili.
 - `Alt+I` o `NVDA+Shift+I`: legge il Bilancio Imperiale evidenziando subito eventuali deficit.
 - `Alt+A` o `NVDA+Shift+A`: legge avvisi attivi (`Ricerca Fisica`, `Ricerca Sociologica`, `Ricerca Ingegneristica`, ecc.) e notifiche tradotte in italiano.
-- `Control+S`: esegue un **salvataggio rapido automatico** della partita corrente (apre il menu di pausa, clicca `Salva Partita`, conferma `Salva`, richiude i menu e conferma l'esito con un breve effetto sonoro e annuncio vocale; protetto su Ironman, menu principale, console ed eventi attivi).
+- `Control+S` (o `Control+Numpad punto` con Bloc Num acceso): esegue un **salvataggio rapido automatico** della partita corrente (apre il menu di pausa, clicca `Salva Partita`, conferma `Salva`, richiude i menu e conferma l'esito con un breve effetto sonoro e annuncio vocale; protetto su Ironman, menu principale, console ed eventi attivi).
 - `Piu'` e `Meno`: aumenta o riduce la velocita' di gioco.
 - `Spazio`: mette o toglie la pausa in partita.
 
@@ -109,7 +109,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - `Invio` su un sistema: apre il dettaglio con iperlinee, permessi di transito, confini chiusi e corpi celesti localizzati in italiano.
 - `Invio` su un'iperlinea conosciuta: si sposta direttamente al sistema collegato restando nell'Atlante.
 - `Alt+Shift+B` o `NVDA+Shift+B`: apre o chiude i Segnalibri Galattici persistenti della partita corrente.
-- `Control+Shift+Numpad` da `1` a `9`: salva il sistema attivo o selezionato nello slot corrispondente.
+- `NVDA+Numpad` da `1` a `9`: salva il sistema attivo o selezionato nello slot corrispondente.
 - `Control+Numpad` da `1` a `9`: apre direttamente nell'Atlante il sistema salvato nello slot.
 
 ---

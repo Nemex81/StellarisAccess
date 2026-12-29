@@ -469,7 +469,7 @@ def build_galaxy_atlas_view(
             VirtualItem(
                 item_id="atlas:bm:empty",
                 label=tr("Nessun segnalibro salvato", "No bookmarks saved"),
-                value=tr("Apri un sistema e premi Invio su Aggiungi segnalibro oppure Control Shift Numpad da 1 a 9.", "Open a system and press Enter on Add bookmark or Control Shift Numpad 1 to 9."),
+                value=tr("Apri un sistema e premi Invio su Aggiungi segnalibro oppure NVDA Numpad da 1 a 9.", "Open a system and press Enter on Add bookmark or NVDA Numpad 1 to 9."),
                 kind=VirtualItemKind.TEXT,
                 enabled=True,
                 checked=None,
@@ -624,7 +624,7 @@ def build_bookmarks_view(
             items.append(VirtualItem(item_id=f"atlas:bm:open:{slot}:{sid}", label=f"Slot {slot}: {sname}", value=f"{_format_route_prose(r)}, {transit_status_label(node.transit_status, node.owner_name)}", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None, announce_value=True, hint=tr("Invio apre i dettagli di questo sistema salvato.", "Enter opens details for this bookmarked system.")))
             items.append(VirtualItem(item_id=f"atlas:bm:remove:{slot}:{sid}", label=tr(f"Rimuovi slot {slot}: {sname}", f"Remove slot {slot}: {sname}"), value="", kind=VirtualItemKind.BUTTON, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None, hint=tr("Elimina questo segnalibro dalla partita corrente.", "Deletes this bookmark from the current campaign.")))
     else:
-        items.append(VirtualItem(item_id="atlas:bm:empty", label=tr("Nessun segnalibro salvato", "No bookmarks saved"), value=tr("Apri l'Atlante con Alt G, seleziona un sistema e salvalo con Aggiungi segnalibro o Control Shift Numpad da 1 a 9.", "Open the Atlas with Alt G, select a system, and save it with Add bookmark or Control Shift Numpad 1 to 9."), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None))
+        items.append(VirtualItem(item_id="atlas:bm:empty", label=tr("Nessun segnalibro salvato", "No bookmarks saved"), value=tr("Apri l'Atlante con Alt G, seleziona un sistema e salvalo con Aggiungi segnalibro o NVDA Numpad da 1 a 9.", "Open the Atlas with Alt G, select a system, and save it with Add bookmark or NVDA Numpad 1 to 9."), kind=VirtualItemKind.TEXT, enabled=True, checked=None, focused=False, section=sec_saved, target_point=None))
 
     items.extend(
         (

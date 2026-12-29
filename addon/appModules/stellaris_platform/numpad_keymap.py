@@ -46,47 +46,25 @@ NUMPAD_GESTURE_MAP: dict[str, str] = {
     "kb:numpadDecimal": "silence",
     # Note: kb:numpadPlus and kb:numpadMinus stay unbound for Stellaris speed +/-
 
-    # Level 2 — Shift + Numpad: Extended Navigation, Window & Control Actions
-    # Windows kbdclass clears NumLock/Shift temporarily on Shift+Numpad0..9/.,
-    # emitting shift+numLockNumpad*, shift+numpad*, or bare nav names while
-    # GetKeyState(VK_NUMLOCK) & 1 remains 1. All 3 forms are safe because
-    # getScript() passes them through natively whenever NumLock is OFF.
-    "kb:shift+numLockNumpad7": "navEdge",
-    "kb:shift+numpad7": "navEdge",
-    "kb:numpad7": "navEdge",
-    "kb:shift+numLockNumpad1": "navEdge",
-    "kb:shift+numpad1": "navEdge",
-    "kb:numpad1": "navEdge",
-    "kb:shift+numLockNumpad4": "adjustCoarsePrev",
-    "kb:shift+numpad4": "adjustCoarsePrev",
-    "kb:numpad4": "adjustCoarsePrev",
-    "kb:shift+numLockNumpad6": "adjustCoarseNext",
-    "kb:shift+numpad6": "adjustCoarseNext",
-    "kb:numpad6": "adjustCoarseNext",
-    "kb:shift+numLockNumpad8": "scrollList",
-    "kb:shift+numpad8": "scrollList",
-    "kb:numpad8": "scrollList",
-    "kb:shift+numLockNumpad2": "scrollList",
-    "kb:shift+numpad2": "scrollList",
-    "kb:numpad2": "scrollList",
-    "kb:shift+numLockNumpad9": "switchTab",
-    "kb:shift+numpad9": "switchTab",
-    "kb:numpad9": "switchTab",
-    "kb:shift+numLockNumpad3": "switchTab",
-    "kb:shift+numpad3": "switchTab",
-    "kb:numpad3": "switchTab",
-    "kb:shift+numLockNumpad5": "whereAmI",
-    "kb:shift+numpad5": "whereAmI",
-    "kb:numpad5": "whereAmI",
-    "kb:shift+numLockNumpad0": "goBack",
-    "kb:shift+numpadInsert": "goBack",
-    "kb:numpadInsert": "goBack",
-    "kb:shift+numpadEnter": "rightClickCurrent",
-    "kb:shift+numpadDivide": "contextHelp",
-    "kb:shift+numpadMultiply": "quickNavigator",
-    "kb:shift+numpadDecimal": "parkCursor",
-    "kb:shift+numpadDelete": "parkCursor",
-    "kb:numpadDelete": "parkCursor",
+    # Level 2 — Control + Alt + Numpad: Extended Navigation, Window Actions & History
+    # Replaces Shift + Numpad to avoid Windows kbdclass NumLock suppression.
+    # NOTE: kb:control+alt+numpadDecimal is intentionally unbound to avoid
+    # triggering Windows Ctrl+Alt+Del (SAS) on keyboards that map Numpad . to Del.
+    "kb:control+alt+numLockNumpad7": "navEdge",
+    "kb:control+alt+numLockNumpad1": "navEdge",
+    "kb:control+alt+numLockNumpad4": "adjustCoarsePrev",
+    "kb:control+alt+numLockNumpad6": "adjustCoarseNext",
+    "kb:control+alt+numLockNumpad8": "scrollList",
+    "kb:control+alt+numLockNumpad2": "scrollList",
+    "kb:control+alt+numLockNumpad9": "switchTab",
+    "kb:control+alt+numLockNumpad3": "switchTab",
+    "kb:control+alt+numLockNumpad5": "whereAmI",
+    "kb:control+alt+numLockNumpad0": "goBack",
+    "kb:control+alt+numpadEnter": "rightClickCurrent",
+    "kb:control+alt+numpadDivide": "contextHelp",
+    "kb:control+alt+numpadMultiply": "quickNavigator",
+    "kb:control+alt+numpadMinus": "historyNav",
+    "kb:control+alt+numpadPlus": "historyNav",
 
     # Level 3 — Alt + Numpad: Game Screens, Map & HUD Quick Readouts
     "kb:alt+numLockNumpad7": "toggleOutliner",
@@ -106,20 +84,18 @@ NUMPAD_GESTURE_MAP: dict[str, str] = {
     "kb:alt+numpadEnter": "mapCenterOrder",
     "kb:alt+numpadDecimal": "readBudget",
 
-    # Level 4 — Control + Numpad & Control + Shift + Numpad: Bookmarks, Quick Save & Service
+    # Level 4 — Control + Numpad & NVDA + Numpad: Bookmarks, Quick Save & Cursor Parking
+    # control+numpad{Divide,Multiply,Minus,Plus,Enter} are intentionally unbound
+    # to avoid conflicts with the clipboardEnhancement GlobalPlugin. General Help,
+    # Settings, and Primary Confirm stay on their main keyboard shortcuts.
     "kb:control+numLockNumpad0": "toggleBookmarks",
-    "kb:control+numpadEnter": "primaryConfirm",
     "kb:control+numpadDecimal": "quickSave",
-    "kb:control+numpadDivide": "help",
-    "kb:control+numpadMultiply": "openSettings",
-    "kb:control+numpadMinus": "historyNav",
-    "kb:control+numpadPlus": "historyNav",
+    "kb:nvda+numLockNumpad0": "parkCursor",
 }
 
 for _slot in range(1, 10):
     NUMPAD_GESTURE_MAP[f"kb:control+numLockNumpad{_slot}"] = "bookmarkJump"
-    NUMPAD_GESTURE_MAP[f"kb:control+shift+numLockNumpad{_slot}"] = "bookmarkSave"
-    NUMPAD_GESTURE_MAP[f"kb:control+shift+numpad{_slot}"] = "bookmarkSave"
+    NUMPAD_GESTURE_MAP[f"kb:nvda+numLockNumpad{_slot}"] = "bookmarkSave"
 
 # Keep kb:numpadDivide/numpadMultiply on @script decorators for regression tests,
 # while ensuring every gesture key is explicit here as the single source of truth.

@@ -13,9 +13,9 @@ sys.path.insert(0, str(_ROOT / "addon" / "appModules"))
 
 from stellaris_core import i18n
 from stellaris_core.controller import AccessibilityController
-from stellaris_core.help_catalog import build_global_help_categories
-from stellaris_core.locales.help_en import GLOBAL_CATEGORIES_EN
-from stellaris_core.locales.help_it import GLOBAL_CATEGORIES_IT
+from stellaris_core.help_catalog import build_context_help_view, build_global_help_categories
+from stellaris_core.locales.help_en import CONTEXT_HINTS_EN, GLOBAL_CATEGORIES_EN
+from stellaris_core.locales.help_it import CONTEXT_HINTS_IT, GLOBAL_CATEGORIES_IT
 from stellaris_core.models import (
     GuiRect,
     ProbeSnapshot,
@@ -135,7 +135,13 @@ class TestFase8LottoBNumpadKeymap(unittest.TestCase):
 
     def test_all_four_levels_defined_and_no_clipboard_enhancement_conflict(self) -> None:
         m = numpad_keymap.NUMPAD_GESTURE_MAP
-        # Level 1
+        self.assertEqual(len(m), 66)
+        # No Shift+Numpad bindings allowed (Windows kbdclass NumLock quirk)
+        for gesture in m:
+            self.assertNotIn("shift", gesture.lower(), f"Forbidden Shift binding: {gesture}")
+        # Windows Ctrl+Alt+Del (SAS) safety guard
+        self.assertNotIn("kb:control+alt+numpadDecimal", m)
+        # Level 1 (14 bindings)
         for k in ("numLockNumpad8", "numLockNumpad2", "numLockNumpad4", "numLockNumpad6", "numLockNumpad7", "numLockNumpad9", "numLockNumpad1", "numLockNumpad3", "numLockNumpad5", "numLockNumpad0"):
             self.assertIn(f"kb:{k}", m)
         self.assertEqual(m["kb:numLockNumpad1"], "adjustCoarsePrev")
@@ -144,22 +150,44 @@ class TestFase8LottoBNumpadKeymap(unittest.TestCase):
         # Speed +/- stay native to Stellaris
         self.assertNotIn("kb:numpadPlus", m)
         self.assertNotIn("kb:numpadMinus", m)
-        # Level 2
-        self.assertEqual(m["kb:shift+numLockNumpad7"], "navEdge")
-        self.assertEqual(m["kb:shift+numLockNumpad1"], "navEdge")
-        self.assertEqual(m["kb:shift+numLockNumpad5"], "whereAmI")
-        self.assertEqual(m["kb:shift+numLockNumpad0"], "goBack")
-        # Level 3
+        # Level 2 — Control + Alt + Numpad (15 bindings)
+        self.assertEqual(m["kb:control+alt+numLockNumpad7"], "navEdge")
+        self.assertEqual(m["kb:control+alt+numLockNumpad1"], "navEdge")
+        self.assertEqual(m["kb:control+alt+numLockNumpad4"], "adjustCoarsePrev")
+        self.assertEqual(m["kb:control+alt+numLockNumpad6"], "adjustCoarseNext")
+        self.assertEqual(m["kb:control+alt+numLockNumpad8"], "scrollList")
+        self.assertEqual(m["kb:control+alt+numLockNumpad2"], "scrollList")
+        self.assertEqual(m["kb:control+alt+numLockNumpad9"], "switchTab")
+        self.assertEqual(m["kb:control+alt+numLockNumpad3"], "switchTab")
+        self.assertEqual(m["kb:control+alt+numLockNumpad5"], "whereAmI")
+        self.assertEqual(m["kb:control+alt+numLockNumpad0"], "goBack")
+        self.assertEqual(m["kb:control+alt+numpadEnter"], "rightClickCurrent")
+        self.assertEqual(m["kb:control+alt+numpadDivide"], "contextHelp")
+        self.assertEqual(m["kb:control+alt+numpadMultiply"], "quickNavigator")
+        self.assertEqual(m["kb:control+alt+numpadMinus"], "historyNav")
+        self.assertEqual(m["kb:control+alt+numpadPlus"], "historyNav")
+        # Level 3 — Alt + Numpad (16 bindings)
         self.assertEqual(m["kb:alt+numLockNumpad7"], "toggleOutliner")
         self.assertEqual(m["kb:alt+numLockNumpad8"], "toggleAtlas")
         self.assertEqual(m["kb:alt+numLockNumpad0"], "openGotobox")
         self.assertEqual(m["kb:alt+numpadDecimal"], "readBudget")
-        # Level 4 — zero kb:control+numpad1..9 conflict with clipboardEnhancement!
+        # Level 4 — Control + Numpad & NVDA + Numpad (21 bindings)
+        # Zero conflicts with clipboardEnhancement GlobalPlugin!
         for slot in range(1, 10):
             self.assertEqual(m[f"kb:control+numLockNumpad{slot}"], "bookmarkJump")
-            self.assertEqual(m[f"kb:control+shift+numLockNumpad{slot}"], "bookmarkSave")
+            self.assertEqual(m[f"kb:nvda+numLockNumpad{slot}"], "bookmarkSave")
             self.assertNotIn(f"kb:control+numpad{slot}", m)
+        for blocked in (
+            "kb:control+numpadDivide",
+            "kb:control+numpadMultiply",
+            "kb:control+numpadMinus",
+            "kb:control+numpadPlus",
+            "kb:control+numpadEnter",
+        ):
+            self.assertNotIn(blocked, m, f"Conflicting clipboardEnhancement binding: {blocked}")
+        self.assertEqual(m["kb:control+numLockNumpad0"], "toggleBookmarks")
         self.assertEqual(m["kb:control+numpadDecimal"], "quickSave")
+        self.assertEqual(m["kb:nvda+numLockNumpad0"], "parkCursor")
 
     def test_all_mapped_scripts_exist_on_router(self) -> None:
         src = (_ROOT / "addon" / "appModules" / "stellaris.py").read_text(encoding="utf-8")
@@ -186,8 +214,28 @@ class TestFase8LottoBNumpadKeymap(unittest.TestCase):
         self.assertIn("numpad", [k for k, _, _ in GLOBAL_CATEGORIES_IT])
         i18n.set_language("it")
         self.assertEqual(len(build_global_help_categories()), len(GLOBAL_CATEGORIES_IT))
+        ctx_it = build_context_help_view(None)
+        self.assertTrue(any(it.item_id == "help:ctx:numpad" for it in ctx_it.items))
+        self.assertTrue(any("Control Alt Numpad" in it.value for it in ctx_it.items if it.item_id == "help:ctx:numpad"))
         i18n.set_language("en")
         self.assertEqual(len(build_global_help_categories()), len(GLOBAL_CATEGORIES_EN))
+        ctx_en = build_context_help_view(None)
+        self.assertTrue(any(it.item_id == "help:ctx:numpad" for it in ctx_en.items))
+        self.assertTrue(any("Control Alt Numpad" in it.value for it in ctx_en.items if it.item_id == "help:ctx:numpad"))
+
+    def test_help_and_atlas_texts_have_no_legacy_shift_numpad(self) -> None:
+        for path in (
+            _ROOT / "addon" / "appModules" / "stellaris_core" / "locales" / "help_it.py",
+            _ROOT / "addon" / "appModules" / "stellaris_core" / "locales" / "help_en.py",
+            _ROOT / "addon" / "appModules" / "stellaris_core" / "galaxy_atlas.py",
+        ):
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("Control Shift Numpad", text, f"Legacy text in {path.name}")
+            self.assertNotIn("Shift + Numpad", text, f"Legacy text in {path.name}")
+            if path.name.startswith("help_"):
+                self.assertIn("Control + Alt + Numpad", text, f"Missing new Level 2 in {path.name}")
+            self.assertIn("NVDA Numpad", text, f"Missing NVDA Numpad in {path.name}")
+        self.assertEqual(set(CONTEXT_HINTS_IT.keys()), set(CONTEXT_HINTS_EN.keys()))
 
 
 if __name__ == "__main__":

@@ -223,8 +223,8 @@ def build_context_help_view(active_view: VirtualView | None) -> VirtualView:
                 (
                     tr("Cursori presenti", "Sliders present"),
                     tr(
-                        "Usa Sinistra e Destra per passo singolo, Pagina Su e Pagina Giù o Shift con frecce per 5 passi.",
-                        "Use Left and Right for a single step, Page Up and Page Down or Shift with arrows for 5 steps.",
+                        "Usa Sinistra e Destra o Numpad 4 e 6 per passo singolo; Pagina Su e Pagina Giù, Shift con frecce, Numpad 1 e 3 oppure Control Alt Numpad 4 e 6 per 5 passi.",
+                        "Use Left and Right or Numpad 4 and 6 for a single step; Page Up and Page Down, Shift with arrows, Numpad 1 and 3, or Control Alt Numpad 4 and 6 for 5 steps.",
                     ),
                 )
             )
@@ -278,7 +278,7 @@ def build_context_help_view(active_view: VirtualView | None) -> VirtualView:
         direct_entries: list[tuple[str, str]] = []
         if any(i.kind == VirtualItemKind.TAB for i in active_view.items):
             direct_entries.append((
-                tr("Ctrl Tab e Ctrl Shift Tab / Alt Shift 1..9", "Ctrl Tab and Ctrl Shift Tab / Alt Shift 1..9"),
+                tr("Ctrl Tab, Ctrl Shift Tab, Alt Shift 1..9 o Control Alt Numpad 9 e 3", "Ctrl Tab, Ctrl Shift Tab, Alt Shift 1..9, or Control Alt Numpad 9 and 3"),
                 tr("Passa direttamente tra le schede della finestra attiva.", "Switches directly between tabs in the active window."),
             ))
         if not any("ctrl f" in (getattr(i, "shortcut", "") or "").lower() for i in active_view.items):
@@ -314,11 +314,28 @@ def build_context_help_view(active_view: VirtualView | None) -> VirtualView:
 
     items.append(
         VirtualItem(
-            item_id="help:ctx:close",
-            label=tr("NVDA H, Alt H o Alt Shift H", "NVDA H, Alt H, or Alt Shift H"),
+            item_id="help:ctx:numpad",
+            label=tr("Tastierino Numerico (Bloc Num Acceso)", "Numeric Keypad (NumLock On)"),
             value=tr(
-                "NVDA H o Alt H apre l'Aiuto Generale completo; Escape o Alt Shift H chiude questo aiuto.",
-                "NVDA H or Alt H opens full General Help; Escape or Alt Shift H closes this help.",
+                "Control Alt Numpad: 7 e 1 inizio o fine, 8 e 2 scorri, 9 e 3 schede, 5 dove sono, 0 indietro, Invio clic destro, / aiuto contestuale, * Navigatore Rapido, - e + cronologia annunci; NVDA Numpad 0 parcheggia cursore.",
+                "Control Alt Numpad: 7 and 1 first or last, 8 and 2 scroll, 9 and 3 tabs, 5 where am I, 0 back, Enter right-click, / context help, * Quick Navigator, - and + announcement history; NVDA Numpad 0 parks cursor.",
+            ),
+            kind=VirtualItemKind.TEXT,
+            enabled=True,
+            checked=None,
+            focused=False,
+            section=sec_help,
+            target_point=None,
+        )
+    )
+
+    items.append(
+        VirtualItem(
+            item_id="help:ctx:close",
+            label=tr("NVDA H, Alt H, Alt Shift H o Control Alt Numpad diviso", "NVDA H, Alt H, Alt Shift H, or Control Alt Numpad Slash"),
+            value=tr(
+                "NVDA H o Alt H apre l'Aiuto Generale completo; Escape, Alt Shift H o Control Alt Numpad diviso chiude questo aiuto.",
+                "NVDA H or Alt H opens full General Help; Escape, Alt Shift H, or Control Alt Numpad Slash closes this help.",
             ),
             kind=VirtualItemKind.TEXT,
             enabled=True,
