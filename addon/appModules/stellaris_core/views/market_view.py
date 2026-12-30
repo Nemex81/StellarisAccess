@@ -125,6 +125,15 @@ def _resource_label(key: str, fallback_idx: int) -> str:
     return _resource_names().get(key.lower(), tr(f"Risorsa {fallback_idx + 1}", f"Resource {fallback_idx + 1}"))
 
 
+def _format_trade_amt(amt_txt: str, res_label: str) -> str:
+    """Append selected resource name to buy/sell quantity unless already present."""
+    amt = (amt_txt or "").strip()
+    lbl = (res_label or "").strip()
+    if lbl and lbl.lower() not in amt.lower():
+        return f"{amt} {lbl}".strip()
+    return amt
+
+
 def _find_text(vis: list[RawWidgetNode], name_low: str, token: str = "") -> str:
     tok = token.lower()
     for w in vis:
@@ -260,6 +269,14 @@ def build_market_view(
             )
         )
 
+    if not selected_label:
+        for field_name in ("total_bought_text", "total_sold_text", "selected_resource", "resource_name"):
+            cand = _find_text(vis, field_name)
+            sel_key = _extract_resource_key(cand) if cand else ""
+            if sel_key:
+                selected_label = _resource_label(sel_key, 0)
+                break
+
     # 3. Buy
     buy_unit = _find_text(vis, "unit_price_buy")
     if buy_unit:
@@ -284,6 +301,7 @@ def build_market_view(
         price_txt = _clean(price_node.text) if price_node else ""
         if not amt_txt:
             continue
+        amt_disp = _format_trade_amt(amt_txt, selected_label)
         pt = (
             tile_node.rect.client_center
             if (tile_node is not None and tile_node.rect is not None and tile_node.rect.client_center is not None)
@@ -292,7 +310,7 @@ def build_market_view(
         items.append(
             VirtualItem(
                 item_id=f"market:buy:{ridx}",
-                label=tr(f"Acquista {amt_txt}, costo {price_txt}", f"Buy {amt_txt}, cost {price_txt}") if price_txt else tr(f"Acquista {amt_txt}", f"Buy {amt_txt}"),
+                label=tr(f"Acquista {amt_disp}, costo {price_txt}", f"Buy {amt_disp}, cost {price_txt}") if price_txt else tr(f"Acquista {amt_disp}", f"Buy {amt_disp}"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(pt is not None and (tile_node.enabled if tile_node is not None else True)),
@@ -344,6 +362,7 @@ def build_market_view(
         price_txt = _clean(price_node.text) if price_node else ""
         if not amt_txt:
             continue
+        amt_disp = _format_trade_amt(amt_txt, selected_label)
         pt = (
             tile_node.rect.client_center
             if (tile_node is not None and tile_node.rect is not None and tile_node.rect.client_center is not None)
@@ -352,7 +371,7 @@ def build_market_view(
         items.append(
             VirtualItem(
                 item_id=f"market:sell:{ridx}",
-                label=tr(f"Vendi {amt_txt}, ricavo {price_txt}", f"Sell {amt_txt}, gain {price_txt}") if price_txt else tr(f"Vendi {amt_txt}", f"Sell {amt_txt}"),
+                label=tr(f"Vendi {amt_disp}, ricavo {price_txt}", f"Sell {amt_disp}, gain {price_txt}") if price_txt else tr(f"Vendi {amt_disp}", f"Sell {amt_disp}"),
                 value="",
                 kind=VirtualItemKind.BUTTON,
                 enabled=bool(pt is not None and (tile_node.enabled if tile_node is not None else True)),

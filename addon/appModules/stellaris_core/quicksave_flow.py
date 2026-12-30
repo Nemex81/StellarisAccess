@@ -16,6 +16,8 @@ if TYPE_CHECKING:
 _STEP_TIMEOUT_SEC = 5.0
 _SAVE_SETTLE_SEC = 1.6
 _PAUSE_RETRY_SEC = 1.6
+_RESUME_RETRY_SEC = 1.6
+_RESUME_TIMEOUT_SEC = 8.0
 _ESCAPE_DEFER_SEC = 0.22
 _MIN_ACTION_GAP_SEC = 0.45
 
@@ -53,6 +55,8 @@ class QuicksaveState:
     opened_pause: bool = False
     opened_save: bool = False
     retried_pause: bool = False
+    retried_resume: bool = False
+    save_confirmed: bool = False
 
 
 def is_quicksave_silencing(ctrl: AccessibilityController) -> bool:
@@ -104,6 +108,8 @@ def _fail(ctrl: AccessibilityController, st: QuicksaveState, msg: str, *, detail
     st.opened_pause = False
     st.opened_save = False
     st.retried_pause = False
+    st.retried_resume = False
+    st.save_confirmed = False
     _play_error_beep(ctrl)
     log_msg = f"{msg} [stage={prev_stage}{(' ' + detail) if detail else ''}]" if (prev_stage or detail) else msg
     ctrl._telemetry.record_event("quicksave_failed", log_msg)
@@ -118,6 +124,8 @@ def _succeed(ctrl: AccessibilityController, st: QuicksaveState) -> None:
     st.opened_pause = False
     st.opened_save = False
     st.retried_pause = False
+    st.retried_resume = False
+    st.save_confirmed = False
     _play_success_chime(ctrl)
     msg = (
         tr(f"Salvataggio rapido completato: {name}.", f"Quick save completed: {name}.")
@@ -126,6 +134,35 @@ def _succeed(ctrl: AccessibilityController, st: QuicksaveState) -> None:
     )
     ctrl._telemetry.record_event("quicksave_ok", msg)
     ctrl._feed_history.record("system", msg, ctrl._clock())
+    ctrl._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+
+
+def _succeed_resume_pending(ctrl: AccessibilityController, st: QuicksaveState, view: VirtualView | None) -> None:
+    name = st.save_name.strip()
+    now = float(ctrl._clock())
+    st.stage = ""
+    st.silence_until = now + 1.0
+    st.save_name = ""
+    st.opened_pause = False
+    st.opened_save = False
+    st.retried_pause = False
+    st.retried_resume = False
+    st.save_confirmed = False
+    _play_success_chime(ctrl)
+    cur_vid = view.view_id if view is not None else "none"
+    msg = (
+        tr(
+            f"Salvataggio rapido eseguito: {name}, ma il menu di pausa è rimasto aperto.",
+            f"Quick save completed: {name}, but the pause menu remained open.",
+        )
+        if name
+        else tr(
+            "Salvataggio rapido eseguito, ma il menu di pausa è rimasto aperto.",
+            "Quick save completed, but the pause menu remained open.",
+        )
+    )
+    ctrl._telemetry.record_event("quicksave_partial", f"save_ok_resume_timeout view={cur_vid}")
+    ctrl._feed_history.record("system", msg, now)
     ctrl._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
 
 
@@ -239,6 +276,7 @@ def _step_click_save_confirm(ctrl: AccessibilityController, st: QuicksaveState, 
     if not _click_btn(ctrl, btn):
         _fail(ctrl, st, tr("Salvataggio rapido non riuscito: impossibile confermare il salvataggio.", "Quick save failed: could not confirm save."))
         return
+    st.save_confirmed = True
     _enter_stage(st, "after_save_click", now)
 
 
@@ -287,6 +325,8 @@ def trigger_quicksave(ctrl: AccessibilityController) -> None:
     st.opened_pause = False
     st.opened_save = False
     st.retried_pause = False
+    st.retried_resume = False
+    st.save_confirmed = False
     st.save_name = ""
 
     if vid == "savegame_view":
@@ -314,6 +354,7 @@ def _step_after_save(ctrl: AccessibilityController, st: QuicksaveState, view: Vi
         if not _click_btn(ctrl, agree):
             _fail(ctrl, st, tr("Impossibile confermare la sovrascrittura del salvataggio.", "Could not confirm save overwrite."), detail=f"view={vid}")
             return
+        st.save_confirmed = True
         _enter_stage(st, "after_overwrite_click", now)
         return
     if vid == "pause_menu":
@@ -350,7 +391,11 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
     if not isinstance(st, QuicksaveState) or not st.stage:
         return
     now = float(ctrl._clock())
-    if (now - st.stage_started_at) > _STEP_TIMEOUT_SEC:
+    timeout_sec = _RESUME_TIMEOUT_SEC if (st.stage == "wait_resume" and st.save_confirmed) else _STEP_TIMEOUT_SEC
+    if (now - st.stage_started_at) > timeout_sec:
+        if st.stage == "wait_resume" and st.save_confirmed:
+            _succeed_resume_pending(ctrl, st, view)
+            return
         cur_vid = view.view_id if view is not None else "none"
         _fail(ctrl, st, tr("Salvataggio rapido interrotto per timeout.", "Quick save timed out."), detail=f"view={cur_vid}")
         return
@@ -426,6 +471,15 @@ def tick_quicksave(ctrl: AccessibilityController, view: VirtualView | None) -> N
     if st.stage == "wait_resume":
         if vid != "pause_menu" and vid != "savegame_view":
             _succeed(ctrl, st)
+        elif not st.retried_resume and (now - st.action_sent_at) >= _RESUME_RETRY_SEC:
+            st.retried_resume = True
+            st.action_sent_at = now
+            if vid == "pause_menu":
+                res = _find_pause_resume_btn(view)
+                if res is None or not _click_btn(ctrl, res):
+                    _send_hw_escape(ctrl)
+            elif vid == "savegame_view":
+                _send_hw_escape(ctrl)
 
 
 __all__ = ["QuicksaveState", "is_quicksave_silencing", "tick_quicksave", "trigger_quicksave"]

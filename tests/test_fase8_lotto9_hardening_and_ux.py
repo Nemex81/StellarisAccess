@@ -31,6 +31,7 @@ from stellaris_core.views.diplomacy_view import build_contacts_view
 from stellaris_core.views.empire_mod_views import format_semantic_summary
 from stellaris_core.views.fleet_extra_views import build_home_base_view
 from stellaris_core.views.ingame_hud_view import format_alerts_summary
+from stellaris_core.views.market_view import build_market_view
 from stellaris_core.views.models import VirtualItem, VirtualItemKind, VirtualView
 from stellaris_core.views.system_meta_views import build_credits_view, build_databank_view
 from stellaris_platform.localisation_loader import _RELEVANT_SUFFIXES, StellarisLocalisationResolver
@@ -330,6 +331,178 @@ class TestLotto9HardeningAndUx(unittest.TestCase):
         quicksave_flow.tick_quicksave(ctrl, pause_v)
         self.assertEqual(clicks, [(500, 200)])
         self.assertEqual(ctrl._qs_state.stage, "wait_save_view")
+
+    def test_market_view_buy_sell_buttons_include_selected_resource_name(self) -> None:
+        rect = GuiRect(10, 10, 80, 30, ScreenPoint(50, 25))
+        # 1) Checked resource tile in resources_grid (IT)
+        win_checked = WindowSnapshot(
+            "market_view", "interface/market_view.gui", 0x5000, "market_view", True, True, True, 1,
+            (
+                RawWidgetNode(1, "resource_amount", WidgetKind.TEXT, "Leghe 2.4K", True, True, False, None, False, False, 1, rect, "market_view/market/resources_grid/row_4/resource_amount"),
+                RawWidgetNode(2, "tile", WidgetKind.BUTTON, "", True, True, False, True, False, False, 1, rect, "market_view/market/resources_grid/row_4/tile"),
+                RawWidgetNode(3, "resource_amount", WidgetKind.TEXT, "+100", True, True, False, None, False, False, 1, rect, "market_view/market/buy_resources_grid/row_0/resource_amount"),
+                RawWidgetNode(4, "price", WidgetKind.TEXT, "Commercio -101", True, True, False, None, False, False, 1, rect, "market_view/market/buy_resources_grid/row_0/price"),
+                RawWidgetNode(5, "tile", WidgetKind.BUTTON, "", True, True, False, None, False, False, 1, rect, "market_view/market/buy_resources_grid/row_0/tile"),
+                RawWidgetNode(6, "resource_amount", WidgetKind.TEXT, "-100", True, True, False, None, False, False, 1, rect, "market_view/market/sell_resources_grid/row_0/resource_amount"),
+                RawWidgetNode(7, "price", WidgetKind.TEXT, "Commercio +75", True, True, False, None, False, False, 1, rect, "market_view/market/sell_resources_grid/row_0/price"),
+                RawWidgetNode(8, "tile", WidgetKind.BUTTON, "", True, True, False, None, False, False, 1, rect, "market_view/market/sell_resources_grid/row_0/tile"),
+            ),
+        )
+        v_it = build_market_view(_snap(win_checked), win_checked)
+        by_id = {i.item_id: i for i in v_it.items}
+        self.assertEqual(by_id["market:buy:0"].label, "Acquista +100 Leghe, costo Commercio -101")
+        self.assertEqual(by_id["market:sell:0"].label, "Vendi -100 Leghe, ricavo Commercio +75")
+
+        # 2) EN + fallback from total_bought_text when no tile is checked + no duplication when already present
+        i18n.set_language("en")
+        win_fb = WindowSnapshot(
+            "market_view", "interface/market_view.gui", 0x5001, "market_view", True, True, True, 1,
+            (
+                RawWidgetNode(1, "total_bought_text", WidgetKind.TEXT, "Minerals - Total Bought: 0", True, True, False, None, False, False, 1, rect, "market_view/total_bought_text"),
+                RawWidgetNode(2, "resource_amount", WidgetKind.TEXT, "+100", True, True, False, None, False, False, 1, rect, "market_view/market/buy_resources_grid/row_0/resource_amount"),
+                RawWidgetNode(3, "price", WidgetKind.TEXT, "Trade -105", True, True, False, None, False, False, 1, rect, "market_view/market/buy_resources_grid/row_0/price"),
+                RawWidgetNode(4, "tile", WidgetKind.BUTTON, "", True, True, False, None, False, False, 1, rect, "market_view/market/buy_resources_grid/row_0/tile"),
+                RawWidgetNode(5, "resource_amount", WidgetKind.TEXT, "-50 Minerals", True, True, False, None, False, False, 1, rect, "market_view/market/sell_resources_grid/row_0/resource_amount"),
+                RawWidgetNode(6, "tile", WidgetKind.BUTTON, "", True, True, False, None, False, False, 1, rect, "market_view/market/sell_resources_grid/row_0/tile"),
+            ),
+        )
+        v_en = build_market_view(_snap(win_fb), win_fb)
+        by_en = {i.item_id: i for i in v_en.items}
+        self.assertEqual(by_en["market:buy:0"].label, "Buy +100 Minerals, cost Trade -105")
+        self.assertEqual(by_en["market:sell:0"].label, "Sell -50 Minerals")
+
+    def test_quicksave_wait_resume_retries_resume_once_and_succeeds(self) -> None:
+        now = [20.0]
+        clicks: list[tuple[int, int]] = []
+        spoken: list[str] = []
+        tones: list[float] = []
+        events: list[tuple[str, str]] = []
+        history: list[str] = []
+
+        class _Ex:
+            def click_client(self, x: int, y: int) -> tuple[bool, str]:
+                clicks.append((x, y))
+                return (True, "ok")
+
+            def send_key_vk(self, _vk: int) -> tuple[bool, str]:
+                return (True, "ok")
+
+        class _Sp:
+            def say(self, text: str, **_kw) -> None:
+                spoken.append(text)
+
+            def beep(self, freq: float, *_a, **_kw) -> None:
+                tones.append(freq)
+
+        class _Tel:
+            def record_event(self, cat: str, msg: str) -> None:
+                events.append((cat, msg))
+
+        class _Hist:
+            def record(self, _cat: str, msg: str, _ts: float) -> None:
+                history.append(msg)
+
+        class _Ctrl:
+            def __init__(self) -> None:
+                self._clock = lambda: now[0]
+                self._executor = _Ex()
+                self._speech = _Sp()
+                self._telemetry = _Tel()
+                self._feed_history = _Hist()
+                self._qs_state = quicksave_flow.QuicksaveState(
+                    stage="wait_resume",
+                    stage_started_at=20.0,
+                    action_sent_at=20.0,
+                    opened_pause=True,
+                    save_name="2324.01.01",
+                    save_confirmed=True,
+                )
+
+        ctrl = _Ctrl()
+        resume_it = VirtualItem("pause:resume", "Riprendi", "", VirtualItemKind.BUTTON, True, None, False, "Menu", ScreenPoint(600, 300))
+        pause_v = VirtualView("pause_menu", "Menu di Pausa", "", ("Menu",), (resume_it,), True)
+        # Too early: no retry
+        now[0] = 21.0
+        quicksave_flow.tick_quicksave(ctrl, pause_v)
+        self.assertEqual(clicks, [])
+        # After >= 1.6s: retry resume click exactly once
+        now[0] = 21.8
+        quicksave_flow.tick_quicksave(ctrl, pause_v)
+        self.assertEqual(clicks, [(600, 300)])
+        # Second delay: must NOT retry again
+        now[0] = 23.8
+        quicksave_flow.tick_quicksave(ctrl, pause_v)
+        self.assertEqual(clicks, [(600, 300)])
+        # Back on maingui -> completes cleanly
+        now[0] = 24.1
+        quicksave_flow.tick_quicksave(ctrl, _hud(()))
+        self.assertEqual(ctrl._qs_state.stage, "")
+        self.assertTrue(any("Salvataggio rapido completato: 2324.01.01" in s for s in spoken))
+        self.assertEqual(tones, [587.33, 880.0])
+        self.assertTrue(any(cat == "quicksave_ok" for cat, _ in events))
+        self.assertEqual(len(history), 1)
+
+    def test_quicksave_wait_resume_timeout_after_confirmed_save_reports_partial_success(self) -> None:
+        now = [30.0]
+        spoken: list[str] = []
+        tones: list[float] = []
+        events: list[tuple[str, str]] = []
+        history: list[str] = []
+
+        class _Ex:
+            def click_client(self, _x: int, _y: int) -> tuple[bool, str]:
+                return (True, "ok")
+
+            def send_key_vk(self, _vk: int) -> tuple[bool, str]:
+                return (True, "ok")
+
+        class _Sp:
+            def say(self, text: str, **_kw) -> None:
+                spoken.append(text)
+
+            def beep(self, freq: float, *_a, **_kw) -> None:
+                tones.append(freq)
+
+        class _Tel:
+            def record_event(self, cat: str, msg: str) -> None:
+                events.append((cat, msg))
+
+        class _Hist:
+            def record(self, _cat: str, msg: str, _ts: float) -> None:
+                history.append(msg)
+
+        class _Ctrl:
+            def __init__(self) -> None:
+                self._clock = lambda: now[0]
+                self._executor = _Ex()
+                self._speech = _Sp()
+                self._telemetry = _Tel()
+                self._feed_history = _Hist()
+                self._qs_state = quicksave_flow.QuicksaveState(
+                    stage="wait_resume",
+                    stage_started_at=30.0,
+                    action_sent_at=30.0,
+                    opened_pause=True,
+                    save_name="2324.01.01",
+                    save_confirmed=True,
+                )
+
+        ctrl = _Ctrl()
+        resume_it = VirtualItem("pause:resume", "Riprendi", "", VirtualItemKind.BUTTON, True, None, False, "Menu", ScreenPoint(600, 300))
+        pause_v = VirtualView("pause_menu", "Menu di Pausa", "", ("Menu",), (resume_it,), True)
+        # At 6.0s (> 5.0s default, < 8.0s resume timeout): must still wait
+        now[0] = 36.0
+        quicksave_flow.tick_quicksave(ctrl, pause_v)
+        self.assertEqual(ctrl._qs_state.stage, "wait_resume")
+        self.assertEqual(spoken, [])
+        # Past 8.0s: partial success (no error beep!)
+        now[0] = 38.5
+        quicksave_flow.tick_quicksave(ctrl, pause_v)
+        self.assertEqual(ctrl._qs_state.stage, "")
+        self.assertEqual(tones, [587.33, 880.0])
+        self.assertTrue(any(cat == "quicksave_partial" and "view=pause_menu" in msg for cat, msg in events))
+        self.assertTrue(any("Salvataggio rapido eseguito: 2324.01.01, ma il menu di pausa è rimasto aperto." in s for s in spoken))
+        self.assertEqual(len(history), 1)
 
 
 if __name__ == "__main__":
