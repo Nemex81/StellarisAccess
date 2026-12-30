@@ -10,7 +10,7 @@ import unittest
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_ROOT / "addon" / "appModules"))
 
-from stellaris_core import i18n
+from stellaris_core import i18n, quicksave_flow
 from stellaris_core.announcement_feed import (
     AnnouncementHistory,
     FeedDiffTracker,
@@ -33,7 +33,7 @@ from stellaris_core.views.fleet_extra_views import build_home_base_view
 from stellaris_core.views.ingame_hud_view import format_alerts_summary
 from stellaris_core.views.models import VirtualItem, VirtualItemKind, VirtualView
 from stellaris_core.views.system_meta_views import build_credits_view, build_databank_view
-from stellaris_platform.localisation_loader import StellarisLocalisationResolver
+from stellaris_platform.localisation_loader import _RELEVANT_SUFFIXES, StellarisLocalisationResolver
 from stellaris_platform.message_reader import format_hud_message_text
 from stellaris_platform.oldgui_reader import OldGuiMemoryProvider
 
@@ -252,6 +252,84 @@ class TestLotto9HardeningAndUx(unittest.TestCase):
         self.assertIn("Attesa risposta...", out)
         self.assertIn("Percorso disponibile!", out)
         self.assertTrue(out.endswith("servizio terminato."))
+
+    def test_resolve_alert_suppresses_unresolved_scope_in_instant(self) -> None:
+        loc = StellarisLocalisationResolver(
+            entries={
+                "alert_breach_title": "Violazione delle Leggi Galattiche",
+                "alert_breach_instant": "Al momento siamo in violazione delle Leggi Galattiche del Consiglio [global_event_country.GetGalCommunityOrGalImperium]!",
+            }
+        )
+        self.assertEqual(loc.resolve_alert("GFX_alert_breach"), "Violazione delle Leggi Galattiche")
+
+    def test_localisation_loader_loads_cap_suffix_keys(self) -> None:
+        self.assertIn("_cap", _RELEVANT_SUFFIXES)
+        loc = StellarisLocalisationResolver(
+            entries={
+                "spiritualism_cap": "Spiritualismo",
+                "MESSAGE_ETHIC_RISE_TITLE": "Ascesa dello $spiritualism_cap$",
+            }
+        )
+        self.assertEqual(loc.resolve("MESSAGE_ETHIC_RISE_TITLE"), "Ascesa dello Spiritualismo")
+
+    def test_quicksave_wait_pause_retries_escape_once_after_delay(self) -> None:
+        now = [10.0]
+        esc_calls: list[int] = []
+        clicks: list[tuple[int, int]] = []
+
+        class _Ex:
+            def send_key_vk(self, vk: int) -> tuple[bool, str]:
+                esc_calls.append(vk)
+                return (True, "ok")
+
+            def click_client(self, x: int, y: int) -> tuple[bool, str]:
+                clicks.append((x, y))
+                return (True, "ok")
+
+        class _Sp:
+            def say(self, *_a, **_kw) -> None:
+                pass
+
+            def beep(self, *_a, **_kw) -> None:
+                pass
+
+        class _Tel:
+            def record_event(self, *_a, **_kw) -> None:
+                pass
+
+        class _Ctrl:
+            def __init__(self) -> None:
+                self._clock = lambda: now[0]
+                self._executor = _Ex()
+                self._speech = _Sp()
+                self._telemetry = _Tel()
+                self._qs_state = quicksave_flow.QuicksaveState(
+                    stage="wait_pause",
+                    stage_started_at=10.0,
+                    action_sent_at=10.0,
+                    opened_pause=True,
+                )
+
+        ctrl = _Ctrl()
+        hud = _hud(())
+        # Too early: no retry
+        now[0] = 11.0
+        quicksave_flow.tick_quicksave(ctrl, hud)
+        self.assertEqual(esc_calls, [])
+        # After >= 1.6s: retry Escape exactly once
+        now[0] = 11.8
+        quicksave_flow.tick_quicksave(ctrl, hud)
+        self.assertEqual(esc_calls, [0x1B])
+        # Second delay: must NOT retry again
+        now[0] = 13.6
+        quicksave_flow.tick_quicksave(ctrl, hud)
+        self.assertEqual(esc_calls, [0x1B])
+        # Once pause_menu arrives, click Save Game normally
+        pause_save = VirtualItem("pause:save", "Salva Partita", "", VirtualItemKind.BUTTON, True, None, False, "Menu", ScreenPoint(500, 200))
+        pause_v = VirtualView("pause_menu", "Menu di Pausa", "", ("Menu",), (pause_save,), True)
+        quicksave_flow.tick_quicksave(ctrl, pause_v)
+        self.assertEqual(clicks, [(500, 200)])
+        self.assertEqual(ctrl._qs_state.stage, "wait_save_view")
 
 
 if __name__ == "__main__":

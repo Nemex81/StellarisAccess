@@ -32,9 +32,10 @@ _RELEVANT_PREFIXES = (
     "building_", "district_", "tech_", "edicts_", "policy_",
     "tradition_", "tr_", "ap_", "decision_", "ethic_", "civic_", "leader_trait_", "trait_",
 )
-_RELEVANT_SUFFIXES = (".title", "_title", "_instant", "_TITLE", "_MESSAGE", "_desc", "_DESC")
+_RELEVANT_SUFFIXES = (".title", "_title", "_instant", "_TITLE", "_MESSAGE", "_desc", "_DESC", "_cap")
 _WS_RE = re.compile(r"\s+")
 _VAR_PATTERN = re.compile(r"\$([A-Za-z0-9_.\-]+)(?:\|[^$]*)?\$")
+_UNRESOLVED_SCOPE_RE = re.compile(r"\[[A-Za-z_][A-Za-z0-9_.]*\]")
 _VDF_PATH_RE = re.compile(r'"path"\s+"([^"]+)"')
 _KNOWN_KEY_PREFIXES = ("NAME_", "pc_", "sc_", "r_", "relic_", "astral_action_", "specimen_", "tr_", "ethic_", "civic_", "leader_trait_", "trait_", "building_")
 _FLEET_FALLBACK_RE = re.compile(r"^[A-Z0-9]+_(?:SHIP|FLEET)_")
@@ -585,6 +586,10 @@ class StellarisLocalisationResolver:
         instant_raw = self._entries.get(f"{base}_instant") or ""
         title = self._normalize_text(title_raw) if title_raw else ""
         instant = self._normalize_text(instant_raw) if instant_raw else ""
+        if title and (_UNRESOLVED_SCOPE_RE.search(title) or _VAR_PATTERN.search(title)):
+            title = ""
+        if instant and (_UNRESOLVED_SCOPE_RE.search(instant) or _VAR_PATTERN.search(instant)):
+            instant = ""
         if title and instant and instant.lower() != title.lower():
             return f"{title}: {instant}"
         if title:
