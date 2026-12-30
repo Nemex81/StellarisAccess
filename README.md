@@ -4,7 +4,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 
 ## Novita' v2.0.0
 - **Tastierino Numerico tematico a 4 livelli (solo Bloc Num acceso)**: navigazione e controllo immediato senza modificatore (`1/3` salto di 5 voci, `0` Pausa/attiva, `+`/`-` velocità nativa), azioni estese e cronologia annunci su `Control+Alt+Numpad` (senza `Shift` e con `.` lasciato vuoto per sicurezza anti `Ctrl+Alt+Canc`), schermate e letture HUD su `Alt+Numpad`, segnalibri e salvataggio rapido su `Control+Numpad` (`1..9`, `0`, `.`) più salva segnalibro e parcheggia cursore su `NVDA+Numpad` (`1..9`, `0`) — zero conflitti con `clipboardEnhancement`. Aiuto generale, impostazioni e conferma primaria restano sulle scorciatoie principali. Con Bloc Num spento il tastierino resta libero per NVDA.
-- **Hardening notifiche e UX Fascia A (Lotto 9)**: anti-flicker e anti-downgrade sulle notifiche in chiusura (`OBS-F8-09`), storico completo per notifiche simultanee, guardia `tutorial_mission_window_docked` e rifiniture su `databank_window`, `home_base_view`, `credits` e `galaxy_view`.
+- **Hardening notifiche e UX Fascia A (Lotto 9)**: anti-flicker e anti-downgrade sulle notifiche in chiusura (`OBS-F8-09`), storico completo per notifiche simultanee, guardia `tutorial_mission_window_docked`, sanitizzazione di chiavi grezze/token click/scope non risolti su notifiche e avvisi (`AN-F8-11`/`12`, `OBS-F8-10`/`11`), nome risorsa nei pulsanti acquisto/vendita del Mercato (`OBS-F8-12`), resilienza `wait_pause`/`wait_resume` su `Control+S` (`AN-F8-13`, `OBS-F8-13`) e rifiniture su `databank_window`, `home_base_view`, `credits` e `galaxy_view`.
 - **Fix notifiche HUD reali (`message_reader.py`)**: lettura diretta e validata fail-closed di `CMessage*` (titolo, descrizione, variabili `$TOKEN$` ed extra), fallback automatico sull'icona `message_icon` tramite i `437` tipi in `common/message_types/*.txt`, e ID stabile anti-spam (`message_<addr>`) contro i falsi ri-annunci.
 - **Fix blocco Comunità Galattica (`oldgui_reader.py`)**: il pulsante HUD persistente `galactic_community_button_window` (`2264+`) non maschera più `maingui` quando la finestra Comunità Galattica è chiusa.
 - **Fix console di debug e fluidità NVDA**: `send_key_vk` asincrono con attesa rilascio modificatori, avvisi espliciti se la console di debug è aperta e backoff polling ammorbidito sulle viste pesanti (`planet_view`).
@@ -87,7 +87,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 - `addon/appModules/stellaris_core/`: logica pure-Python (AST-Pure, zero dipendenze da `ctypes`, `wx` o `api`), controller modularizzato con `atlas_flow.py`, `overlay_flow.py` e `hud_readout_flow.py`, viste virtualizzate, Atlante Galattico, Corpi Celesti, matrice DLC/checksum (`dlc_compat.py`), help catalog, pipeline vocale e telemetria.
 - `addon/appModules/stellaris_platform/`: lettore read-only `pdx_oldgui` (`oldgui_reader.py`), lettore galattico read-only (`galaxy_reader.py`), schema `oldgui_schema.json`, localizzazione lazy estesa (`localisation_loader.py`), action executor e archivio segnalibri JSON.
 - `docs/manuale_utente/README.md`: manuale giocatore completo con tutti i comandi in stile `CK3Access`.
-- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v1.8.6`.
+- `CHANGELOG.md`: cronologia completa delle versioni da `v0.1.0` a `v2.0.0`.
 - `addon/doc/it/readme.html` e `addon/doc/en/readme.html`: guide sintetiche accessibili direttamente da NVDA.
 
 ## Garanzia Checksum, DLC e Multiplayer
@@ -103,7 +103,7 @@ Addon NVDA nativo, **Zero Mouse**, **Zero OCR** e **100% in sola lettura esterna
 python -m unittest discover -s tests -q
 ```
 
-Stato verificato su `v1.8.6`: suite automatica `unittest` (`278/278` test superati, inclusa stabilità `event_window`), purezza AST e contratti di packaging.
+Stato verificato su `v2.0.0`: suite automatica `unittest` (`344/344` test superati, inclusa stabilità `event_window`, notifiche reali `CMessage*`, `Control+S` e tastierino 4 livelli), purezza AST, contratti di packaging e simulazione live oltre `100` anni (`2268` fino a `2324.01.01`).
 
 ## Autori
 
