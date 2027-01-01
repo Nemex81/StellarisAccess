@@ -38,6 +38,7 @@ except ImportError:
 
 from .localisation_loader import StellarisLocalisationResolver
 from .message_reader import read_hud_message_label
+from .multiplayer_reader import enrich_multiplayer_windows, is_mp_window_source
 from .oldgui_structures import (
     compute_widget_rect,
     is_in_rdata,
@@ -1623,6 +1624,10 @@ class OldGuiMemoryProvider:
                 "megastructure_selection", "destination_selection", "select_new_tenet_view",
                 "envoy_selection_view", "contract_accept_view", "ship_designer_role_selection",
                 "focus_completed", "traditions_alt",
+                "mp_host_window", "mp_connect_window", "mp_connecting_window",
+                "mp_country_settings_view", "mp_country_password_view",
+                "hotjoin_country_selection_view", "ingame_lobby_window",
+                "research_completed_view",
             )
             if win.source == "main_bottom":
                 tier = -1
@@ -2740,6 +2745,227 @@ class OldGuiMemoryProvider:
             widgets=tuple(items),
         )
 
+    def _read_envoy_selection_zorder_window(
+        self,
+        ordered_z_owners: list[int],
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+        owner_vtables: dict[int, int] | None = None,
+        raw_nodes: list[dict[str, Any]] | None = None,
+    ) -> WindowSnapshot | None:
+        """Detect live envoy_selection_view.gui spawned outside g_pIngameIdler+0xD20 via Z-order."""
+        if not ordered_z_owners:
+            return None
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        vt_chk = module_base + parse_int(vts.get("CCheckBox_gui_object", "0x278D420"))
+        vt_edit = module_base + parse_int(vts.get("CEditBox", "0x278D140"))
+        vt_slb_raw = vts.get("CSmoothListBox_gui_object", "0x278D748")
+        vt_slb = module_base + parse_int(vt_slb_raw) if vt_slb_raw else 0
+        target_vts = {vt_btn, vt_txt, vt_chk, vt_edit} | ({vt_slb} if vt_slb else set())
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+        type_cfg = self._schema.get("cgui_object_type", {})
+        tt_cfg = self._schema.get("tooltip", {})
+        name_off = parse_int(type_cfg.get("name_offset", self._schema["widgets"].get("button_type_name_std_string", "0x48")))
+        file_off = parse_int(type_cfg.get("file_offset", tt_cfg.get("type_file_offset", "0x78")))
+        chk_off = parse_int(self._schema["widgets"]["checkbox"]["gui_object_offset"])
+        slb_off = parse_int(self._schema["widgets"]["smooth_listbox"]["gui_object_offset"])
+        target_file = "interface/envoy_selection_view.gui"
+
+        entries: list[tuple[int, int, str]] = []
+        for owner in ordered_z_owners:
+            if not is_valid_user_ptr(owner):
+                continue
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt not in target_vts:
+                continue
+            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            tfile = (read_std_string(self._reader, tp + file_off, max_len=96) or "").strip().replace("\\", "/").lower()
+            if tfile != target_file:
+                continue
+            tname = (read_std_string(self._reader, tp + name_off, max_len=64) or "").strip()
+            entries.append((owner, vt, tname))
+
+        if not entries:
+            return None
+
+        widgets: list[RawWidgetNode] = []
+        row_addrs: set[int] = set()
+        if vt_slb:
+            for owner, vt, tname in entries:
+                if vt == vt_slb and tname.lower() == "envoys_list":
+                    slb_ptr = owner - slb_off
+                    if is_valid_user_ptr(slb_ptr):
+                        self._traverse_smooth_listbox_rows(
+                            list_ptr=slb_ptr,
+                            list_path="envoy_selection_view/envoys_list",
+                            gui_ptr=gui_ptr,
+                            module_base=module_base,
+                            viewport=viewport,
+                            ancestor_visible=True,
+                            focused_addr=focused_addr,
+                            zmap=zmap,
+                            visited=set(),
+                            depth=1,
+                            out_widgets=widgets,
+                            raw_nodes=raw_nodes,
+                            list_cfg_key="smooth_listbox",
+                        )
+                        for rw in widgets:
+                            row_addrs.add(rw.address)
+
+        for owner, vt, tname in entries:
+            if vt == vt_slb:
+                continue
+            kind: WidgetKind | None = None
+            wptr = owner
+            if vt == vt_btn:
+                kind = WidgetKind.BUTTON
+            elif vt == vt_txt:
+                kind = WidgetKind.TEXT
+            elif vt == vt_chk:
+                kind = WidgetKind.CHECKBOX
+                wptr = owner - chk_off
+            elif vt == vt_edit:
+                kind = WidgetKind.EDITBOX
+            if kind is None or not is_valid_user_ptr(wptr) or wptr in row_addrs:
+                continue
+            nd = self._read_widget_entry(
+                widget_ptr=wptr,
+                widget_name=tname or kind.value,
+                kind=kind,
+                gui_ptr=gui_ptr,
+                module_base=module_base,
+                viewport=viewport,
+                ancestor_visible=True,
+                focused_addr=focused_addr,
+                zmap=zmap,
+                container_path=f"envoy_selection_view/{tname or kind.value}",
+            )
+            if nd is not None and nd.visible and nd.address not in row_addrs:
+                widgets.append(nd)
+
+        if not widgets:
+            return None
+        deduped: list[RawWidgetNode] = []
+        seen_addrs: set[int] = set()
+        for w in widgets:
+            if w.address in seen_addrs:
+                continue
+            seen_addrs.add(w.address)
+            deduped.append(w)
+        max_z = max((w.z_index for w in deduped if w.z_index >= 0), default=0)
+        return WindowSnapshot(
+            name="envoy_selection_view",
+            template_name=target_file,
+            address=0x9F0200,
+            source="envoy_selection_view",
+            visible=True,
+            enabled=True,
+            active=False,
+            z_index=max_z,
+            widgets=tuple(deduped),
+        )
+
+    def _read_research_completed_zorder_window(
+        self,
+        ordered_z_owners: list[int],
+        gui_ptr: int,
+        module_base: int,
+        viewport: ViewportInfo | None,
+        focused_addr: int,
+        zmap: dict[int, int],
+        owner_vtables: dict[int, int] | None = None,
+    ) -> WindowSnapshot | None:
+        """Detect live 'Research Completed' popup spawned from interface/technology_view.gui via Z-order."""
+        if not ordered_z_owners:
+            return None
+        vts = self._schema["vtables_rva"]
+        vt_btn = module_base + parse_int(vts["CButton"])
+        vt_txt = module_base + parse_int(vts["CInstantTextBox"])
+        target_vts = (vt_btn, vt_txt)
+        go_type_off = parse_int(self._schema["cgui_object"]["type_ptr"])
+        go_vis_off = parse_int(self._schema["cgui_object"]["visible"])
+        type_cfg = self._schema.get("cgui_object_type", {})
+        tt_cfg = self._schema.get("tooltip", {})
+        name_off = parse_int(type_cfg.get("name_offset", self._schema["widgets"].get("button_type_name_std_string", "0x48")))
+        file_off = parse_int(type_cfg.get("file_offset", tt_cfg.get("type_file_offset", "0x78")))
+        target_file = "interface/technology_view.gui"
+        allowed_btns = {"new_research", "close_button", "close"}
+        allowed_txts = {"header", "name", "cost", "desc", "researched_desc"}
+
+        entries: list[tuple[int, int, str]] = []
+        has_anchor = False
+        for owner in ordered_z_owners:
+            if not is_valid_user_ptr(owner):
+                continue
+            vt = owner_vtables.get(owner) if owner_vtables is not None else read_u64(self._reader, owner)
+            if vt not in target_vts:
+                continue
+            if (read_u8(self._reader, owner + go_vis_off) or 0) == 0:
+                continue
+            tp = read_u64(self._reader, owner + go_type_off)
+            if tp is None or not is_valid_user_ptr(tp):
+                continue
+            tfile = (read_std_string(self._reader, tp + file_off, max_len=96) or "").strip().replace("\\", "/").lower()
+            if tfile != target_file:
+                continue
+            tname = (read_std_string(self._reader, tp + name_off, max_len=64) or "").strip()
+            tlow = tname.lower()
+            if (vt == vt_btn and tlow == "new_research") or (vt == vt_txt and tlow == "researched_desc"):
+                has_anchor = True
+            if (vt == vt_btn and tlow in allowed_btns) or (vt == vt_txt and tlow in allowed_txts):
+                entries.append((owner, vt, tname))
+
+        if not has_anchor or not entries:
+            return None
+
+        widgets: list[RawWidgetNode] = []
+        seen_addrs: set[int] = set()
+        for owner, vt, tname in entries:
+            if owner in seen_addrs:
+                continue
+            kind = WidgetKind.BUTTON if vt == vt_btn else WidgetKind.TEXT
+            nd = self._read_widget_entry(
+                widget_ptr=owner,
+                widget_name=tname or kind.value,
+                kind=kind,
+                gui_ptr=gui_ptr,
+                module_base=module_base,
+                viewport=viewport,
+                ancestor_visible=True,
+                focused_addr=focused_addr,
+                zmap=zmap,
+                container_path=f"research_completed_view/{tname or kind.value}",
+            )
+            if nd is not None and nd.visible and nd.address not in seen_addrs:
+                seen_addrs.add(nd.address)
+                widgets.append(nd)
+
+        if not widgets:
+            return None
+        max_z = max((w.z_index for w in widgets if w.z_index >= 0), default=0)
+        return WindowSnapshot(
+            name="research_completed_view",
+            template_name=target_file,
+            address=0x9F0201,
+            source="research_completed_view",
+            visible=True,
+            enabled=True,
+            active=False,
+            z_index=max_z,
+            widgets=tuple(widgets),
+        )
+
     def _read_popup_dialog_window(
         self,
         ordered_z_owners: list[int],
@@ -3431,6 +3657,33 @@ class OldGuiMemoryProvider:
                 if ol_opt_snap is not None and ol_opt_snap.visible:
                     seen_windows.add(ol_opt_snap.address)
                     windows.append(ol_opt_snap)
+                if not any((w.source == "envoy_selection_view" or w.name == "envoy_selection_view") and w.visible for w in windows):
+                    envoy_snap = self._read_envoy_selection_zorder_window(
+                        ordered_z_owners=ordered_z_owners,
+                        gui_ptr=gui_ptr,
+                        module_base=module_base,
+                        viewport=viewport,
+                        focused_addr=focused_addr,
+                        zmap=zmap,
+                        owner_vtables=owner_vtables,
+                        raw_nodes=raw_nodes,
+                    )
+                    if envoy_snap is not None and envoy_snap.visible:
+                        seen_windows.add(envoy_snap.address)
+                        windows.append(envoy_snap)
+                if not any((w.source == "research_completed_view" or w.name == "research_completed_view") and w.visible for w in windows):
+                    rc_snap = self._read_research_completed_zorder_window(
+                        ordered_z_owners=ordered_z_owners,
+                        gui_ptr=gui_ptr,
+                        module_base=module_base,
+                        viewport=viewport,
+                        focused_addr=focused_addr,
+                        zmap=zmap,
+                        owner_vtables=owner_vtables,
+                    )
+                    if rc_snap is not None and rc_snap.visible:
+                        seen_windows.add(rc_snap.address)
+                        windows.append(rc_snap)
 
         # Detect live modal confirmation popups in Z-order tail (both frontend and in-game).
         popup_snap = self._read_popup_dialog_window(
@@ -3524,7 +3777,7 @@ class OldGuiMemoryProvider:
         else:
             base_addrs.update(self._last_frontend_widget_addrs)
         for i, win in enumerate(windows):
-            if win.visible and not win.widgets and win.source not in ("frontendgui", "zorder"):
+            if win.visible and not win.widgets and win.source not in ("frontendgui", "zorder") and not is_mp_window_source(win.source):
                 z_widgets = self._collect_zorder_widgets(
                     window_name=win.name,
                     ordered_z_owners=ordered_z_owners,
@@ -3548,6 +3801,19 @@ class OldGuiMemoryProvider:
                         z_index=eff_z,
                         widgets=tuple(z_widgets),
                     )
+
+        windows = enrich_multiplayer_windows(
+            self,
+            windows=windows,
+            ordered_z_owners=ordered_z_owners,
+            owner_vtables=owner_vtables,
+            gui_ptr=gui_ptr,
+            module_base=module_base,
+            viewport=viewport,
+            focused_addr=focused_addr,
+            zmap=zmap,
+            raw_nodes=raw_nodes,
+        )
 
         active_name, final_windows = self._apply_active_and_coverage(windows)
         widgets_total = sum(len(w.widgets) for w in final_windows)

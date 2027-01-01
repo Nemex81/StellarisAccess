@@ -5,6 +5,17 @@
 Tutte le modifiche rilevanti di **StellarisAccess** sono documentate in questo file.
 Target verificato: **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`), NVDA `2023.1+` (testato su `2026.3.3`).
 
+## [2.1.0] — 2027-01-01 (Fase 9: Accessibilità Multiplayer/Cooperativa, Fix UI Live, Revisione Elezioni e Scorciatoia Sistema Capitale)
+
+### Aggiunto
+- **Accessibilità Multiplayer, Cooperativa, Browser Server e Lobby (`multiplayer_reader.py`, `multiplayer_views.py`, `multiplayer_lobby_views.py`, `oldgui_schema.json`, `oldgui_reader.py`)**: scoperta Z-order fail-closed per `multiplayer_view`, `multiplayer_coop_view`, `matchmaking.gui`, `matchmaking_coop.gui`, modali host/connessione/attesa, lobby pre-partita, hotjoin, impostazioni e password impero, e chat lobby/in-game (`16` viste semantiche bilingue IT/EN). Include traversal `CListBox` (`0x278CC58`) con deduplica, pairing `filter_*_title`, filtro controlli off-screen, mascheramento password in `Ctrl+R`, guardia azioni distruttive (`kick`, `ban`, `abandon`, `espelli`, `bandisci`, `abbandona`), `Ctrl+F` sulla ricerca server e `Ctrl+Invio` sulle conferme sicure.
+- **Scorciatoia rapida "Vai al sistema stellare capitale" (`atlas_flow.py`, `controller.py`, `stellaris.py`, `numpad_keymap.py`)**: `Alt+Home`, `Alt+Shift+C`, `NVDA+Shift+Home` e `NVDA+NumpadInvio` (Bloc Num acceso, portando `NUMPAD_GESTURE_MAP` a `67` binding) chiudono silenziosamente eventuali overlay virtuali attivi, cliccano `main_bottom/toolbar/home_button` (con fallback attivo `VK_HOME`), risolvono in modalità best-effort il nome reale del sistema capitale da `GalaxyMemoryProvider`, emettono un feedback sonoro e pronunciano conferma bilingue. Fuori partita bloccano l'azione con annuncio esplicito. Aggiornati Aiuto Generale (`help_it.py`, `help_en.py`) e gettext (`nvda.po`/`.mo`).
+
+### Corretto
+- **Fallback Z-order live per `envoy_selection_view` (`oldgui_schema.json`, `oldgui_reader.py`, `empire_mod_views.py`)**: aggiunto traversal `CSmoothListBox` (`0x278D748`) quando `g_pIngameIdler+0xD20` è nascosto (`vis=0`), preservando nelle righe emissario incarico, disponibilità e cooldown.
+- **Vista dedicata `research_completed_view` (`oldgui_reader.py`, `technology_view.py`, `builder.py`, `hud_readout_flow.py`, `quicksave_flow.py`, `shortcut_flow.py`)**: fallback Z-order fail-closed (`tier 3`) quando il popup *Ricerca Completata!* appare dietro gli eventi, vista e riepilogo `Ctrl+R` bilingue IT/EN, e `Ctrl+Invio` su `Nuova Ricerca`.
+- **Ottimizzazione leggibilità elezioni (`savegame_election_views.py`, `shortcut_flow.py`)**: righe candidato aggregate in `democratic_election_view` / `election_view` con nome, carica, punteggio supporto, conteggio voti, stato selezionato e tratti da `traits_overlapping_box`; rimozione prefissi duplicati; indicazione del candidato in testa in `Ctrl+R`; `Ctrl+Invio` su `election:action:elect`.
+
 ## [2.0.0] — 2026-12-30 (Fase 8 Lotto 5: 13 Viste Semantiche Sistema/Meta Fascia A, Hardening Live 100+ Anni e Completamento Promozione Fascia B a A)
 
 ### Aggiunto

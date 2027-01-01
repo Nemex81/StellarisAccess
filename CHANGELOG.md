@@ -5,6 +5,17 @@
 All notable changes to **StellarisAccess** are documented in this file.
 Verified target: **Stellaris `4.6.2 (9281) Corona Borealis`** (Steam Build `27144646`), NVDA `2023.1+` (tested on `2026.3.3`).
 
+## [2.1.0] — 2027-01-01 (Phase 9: Multiplayer/Co-op Accessibility, Live UI Fixes, Election Polish, and Focus Capital Shortcut)
+
+### Added
+- **Multiplayer, Co-op, Server Browser, and Lobby Accessibility (`multiplayer_reader.py`, `multiplayer_views.py`, `multiplayer_lobby_views.py`, `oldgui_schema.json`, `oldgui_reader.py`)**: Z-order fail-closed discovery for `multiplayer_view`, `multiplayer_coop_view`, `matchmaking.gui`, `matchmaking_coop.gui`, host/connect/connecting modals, pre-game lobbies, hotjoin, empire settings/password prompts, and lobby/in-game chat (`16` bilingual IT/EN semantic views). Includes `CListBox` (`0x278CC58`) row deduplication, `filter_*_title` pairing, off-screen widget filtering, password masking in `Ctrl+R`, destructive token warnings (`kick`, `ban`, `abandon`), `Ctrl+F` targeting server search, and `Ctrl+Enter` on safe confirms.
+- **Quick "Focus Capital Star System" Shortcut (`atlas_flow.py`, `controller.py`, `stellaris.py`, `numpad_keymap.py`)**: `Alt+Home`, `Alt+Shift+C`, `NVDA+Shift+Home`, and `NVDA+NumpadEnter` (NumLock on, bringing `NUMPAD_GESTURE_MAP` to `67` bindings) safely close active virtual overlays, click `main_bottom/toolbar/home_button` (with active `VK_HOME` fallback), resolve the capital system name best-effort from `GalaxyMemoryProvider`, play an earcon, and speak bilingual confirmation. Explicitly blocks outside active gameplay. Updated General Help (`help_it.py`, `help_en.py`) and gettext (`nvda.po`/`.mo`).
+
+### Fixed
+- **Live Z-Order Fallback for `envoy_selection_view` (`oldgui_schema.json`, `oldgui_reader.py`, `empire_mod_views.py`)**: added `CSmoothListBox` (`0x278D748`) traversal when `g_pIngameIdler+0xD20` reports hidden (`vis=0`), keeping envoy rows complete with current assignment, availability, and cooldown.
+- **Dedicated `research_completed_view` (`oldgui_reader.py`, `technology_view.py`, `builder.py`, `hud_readout_flow.py`, `quicksave_flow.py`, `shortcut_flow.py`)**: fail-closed Z-order fallback (`tier 3`) when *Research Completed!* pops up behind events, bilingual IT/EN view and `Ctrl+R` summary, and `Ctrl+Enter` bound to `New Research`.
+- **Election View Readability (`savegame_election_views.py`, `shortcut_flow.py`)**: aggregated `democratic_election_view` / `election_view` candidate rows showing name, role, support score, vote count, selected state, and traits from `traits_overlapping_box`; stripped duplicated prefixes; added leading candidate readout in `Ctrl+R`; bound `Ctrl+Enter` to `election:action:elect`.
+
 ## [2.0.0] — 2026-12-30 (Phase 8 Lot 5: 13 System/Meta Tier A Semantic Views, 100+ Year Live Hardening, and Full Tier B to A Promotion)
 
 ### Added

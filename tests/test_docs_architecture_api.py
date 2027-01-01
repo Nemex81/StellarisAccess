@@ -84,6 +84,9 @@ _DOCUMENTED_SYMBOLS: tuple[tuple[str, str], ...] = (
     ("stellaris_platform.message_reader", "format_hud_message_text"),
     ("stellaris_platform.numpad_keymap", "is_numlock_on"),
     ("stellaris_platform.numpad_keymap", "is_numpad_gesture"),
+    ("stellaris_platform.multiplayer_reader", "enrich_multiplayer_windows"),
+    ("stellaris_core.views.multiplayer_views", "build_multiplayer_browser_view"),
+    ("stellaris_core.views.multiplayer_views", "format_multiplayer_summary"),
 )
 
 

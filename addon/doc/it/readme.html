@@ -2,10 +2,10 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>StellarisAccess 2.0.0</title>
+<title>StellarisAccess 2.1.0</title>
 </head>
 <body>
-<h1>StellarisAccess 2.0.0</h1>
+<h1>StellarisAccess 2.1.0</h1>
 <p>Componente aggiuntivo per NVDA che rende accessibile da tastiera e tastierino numerico Stellaris (versione 4.6.2 Corona Borealis, build 9281, Steam 27144646) in sola lettura esterna, senza OCR e senza modificare i file di gioco.</p>
 
 <h2>Requisiti</h2>
@@ -18,11 +18,17 @@
 
 <h2>Installazione</h2>
 <ul>
-<li>Apri il pacchetto stellaris-2.0.0.nvda-addon con NVDA e conferma l'installazione.</li>
+<li>Apri il pacchetto stellaris-2.1.0.nvda-addon con NVDA e conferma l'installazione.</li>
 <li>Riavvia NVDA.</li>
 <li>Avvia Stellaris: il componente si attiva automaticamente nel processo del gioco.</li>
 </ul>
 
+<h2>Novità v2.1.0</h2>
+<ul>
+<li><strong>Accessibilità Multiplayer, Cooperativa, Browser Server e Lobby</strong>: 16 viste semantiche bilingue IT/EN per browser server Multiplayer e Cooperativa, modali Ospita/Connessione Diretta/Attesa, lobby pre-partita, hotjoin, impostazioni e password impero e chat lobby/in-game, con mascheramento password in Ctrl+R, guardia azioni distruttive, Ctrl+F su ricerca server e Ctrl+Invio sulle conferme sicure.</li>
+<li><strong>Scorciatoia sistema stellare capitale</strong>: Alt+Home, Alt+Shift+C, NVDA+Shift+Home e NVDA+NumpadInvio (Bloc Num acceso, 67 binding Numpad totali) chiudono gli overlay virtuali attivi e centrano la telecamera sul sistema capitale con feedback sonoro e nome del sistema.</li>
+<li><strong>Fix UI live</strong>: fallback Z-order per envoy_selection_view (righe emissario complete di incarico/stato/cooldown), vista dedicata research_completed_view con riepilogo Ctrl+R e Ctrl+Invio su Nuova Ricerca, e righe candidato aggregate in democratic_election_view / election_view con nome, carica, supporto, stato selezionato, tratti e candidato in testa nel riepilogo.</li>
+</ul>
 <h2>Novità v2.0.0</h2>
 <ul>
 <li><strong>Tastierino numerico tematico a 4 livelli (solo con Bloc Num acceso)</strong>: senza modificatore per navigazione e pausa (1/3 salto di 5 voci, + e - velocità di gioco), Control+Alt per azioni estese di finestra e cronologia annunci (con . vuoto per evitare Ctrl+Alt+Canc su Windows), Alt per schermate e letture HUD, Control per segnalibri (1..9, 0) e salvataggio rapido (Control+.), NVDA per salvare segnalibri (1..9) e parcheggiare il cursore (0). Aiuto generale, impostazioni e conferma primaria restano sulle scorciatoie principali per evitare conflitti con clipboardEnhancement; con Bloc Num spento il tastierino resta libero per NVDA.</li>

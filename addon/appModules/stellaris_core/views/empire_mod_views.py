@@ -344,9 +344,9 @@ def build_envoy_selection_view(snapshot: ProbeSnapshot, window: WindowSnapshot |
         view_id="envoy_selection_view",
         title=tr("Selezione Inviati", "Envoy Selection"),
         stat_specs=(
-            ("title", tr("Incarico", "Assignment"), ("ui_title", "title")),
-            ("current", tr("Incarico attuale", "Current assignment"), ("current_assignment", "current_available_assignment")),
-            ("cooldown", tr("Tempo di ricarica", "Cooldown"), ("cooldown_timer",)),
+            ("title", tr("Schermata", "Screen"), ("ui_title",)),
+            ("assignment", tr("Incarico", "Assignment"), ("title",)),
+            ("current", tr("Incarico attuale", "Current assignment"), ("current_assignment",)),
             ("desc", tr("Dettagli", "Details"), ("desc",)),
         ),
         primary_btns=(

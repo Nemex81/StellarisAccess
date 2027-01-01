@@ -44,6 +44,7 @@ GLOBAL_CATEGORIES_IT: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
         (
             ("Alt O o NVDA Shift O", "Passa tra HUD di partita e Outliner virtualizzato (apre l'Outliner se chiuso)."),
             ("Alt G o NVDA Shift G", "Apre o chiude l'Atlante Galattico Dinamico (sistemi conosciuti, iperlinee, confini e corpi)."),
+            ("Alt Home, Alt Shift C, NVDA Shift Home o NVDA Numpad Invio", "Porta in primo piano il sistema stellare capitale dell'impero chiudendo eventuali pannelli virtuali aperti."),
             ("Alt B o NVDA Alt B", "Apre o chiude la vista Corpi Celesti del sistema attivo per selezionare o dare ordini a un singolo pianeta, stella o asteroide."),
             ("Alt Shift B o NVDA Shift B", "Apre o chiude i Segnalibri Galattici persistenti della partita corrente."),
             ("NVDA Numpad da 1 a 9", "Salva il sistema attivo o selezionato nell'Atlante nello slot segnalibro."),
@@ -89,7 +90,7 @@ GLOBAL_CATEGORIES_IT: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
             ("Livello 1 (senza modificatore) — Navigazione e controllo", "8 e 2 voce precedente o successiva; 4 e 6 valore o categoria; 7 e 9 sezione; 1 e 3 salto di 5 voci; 5 rilegge; 0 Pausa o attiva; Invio attiva; / riepilogo; * tooltip nativo; . silenzio; + e - velocità nativa di gioco."),
             ("Livello 2 (Control + Alt + Numpad) — Azioni estese finestra e cronologia", "7 e 1 prima e ultima voce; 4 e 6 regolazione rapida di 5 passi; 8 e 2 scorri elenco; 9 e 3 scheda successiva o precedente; 5 dove sono; 0 indietro; Invio clic destro; / aiuto contestuale; * Navigatore Rapido; - e + cronologia annunci. Punto lasciato vuoto per evitare Ctrl+Alt+Canc su Windows."),
             ("Livello 3 (Alt + Numpad) — Schermate e letture HUD", "Alt 7 Outliner; Alt 8 Atlante; Alt 9 Corpi Celesti; Alt 4 Ricerca; Alt 5 Governo; Alt 6 Mercato; Alt 1 Gestore Flotte; Alt 2 Espansione; Alt 3 Menu Impero; Alt 0 Ricerca Sistemi; Alt / data; Alt * risorse; Alt - avvisi; Alt + ordini flotta; Alt Invio ordini mappa; Alt . bilancio."),
-            ("Livello 4 (Control + Numpad e NVDA + Numpad) — Segnalibri, salvataggio e cursore", "Control 1..9 vai allo slot segnalibro; Control 0 elenco segnalibri; Control . salvataggio rapido; NVDA 1..9 salva nello slot segnalibro; NVDA 0 parcheggia cursore. Aiuto generale, impostazioni e conferma primaria restano sulle scorciatoie principali."),
+            ("Livello 4 (Control + Numpad e NVDA + Numpad) — Segnalibri, salvataggio e cursore", "Control 1..9 vai allo slot segnalibro; Control 0 elenco segnalibri; Control . salvataggio rapido; NVDA 1..9 salva nello slot segnalibro; NVDA 0 parcheggia cursore; NVDA Invio sistema capitale. Aiuto generale, impostazioni e conferma primaria restano sulle scorciatoie principali."),
         ),
     ),
 )
@@ -673,6 +674,57 @@ CONTEXT_HINTS_IT: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Escape o Alt B", "Chiude la vista Corpi Celesti e torna all'HUD."),
         ),
     ),
+    "multiplayer_view": (
+        "Cerca Partite Multiplayer",
+        (
+            ("Tab e Shift Tab", "Salta tra Profilo e Ricerca, Azioni Principali, Server Disponibili, Filtri e Ordinamento."),
+            ("Ctrl F", "Porta subito il focus sul campo di ricerca per nome server."),
+            ("Invio", "Scansiona i server, apre Ospita Partita, Partecipa o attiva un filtro."),
+            ("Escape", "Torna al menu principale."),
+        ),
+    ),
+    "multiplayer_coop_view": (
+        "Cerca Partite Cooperativa",
+        (
+            ("Tab e Shift Tab", "Salta tra Profilo e Ricerca, Azioni Principali, Server Disponibili, Filtri e Ordinamento."),
+            ("Ctrl F", "Porta subito il focus sul campo di ricerca per nome server."),
+            ("Invio", "Scansiona i server, apre Ospita Partita, Partecipa o attiva un filtro."),
+            ("Escape", "Torna al menu principale."),
+        ),
+    ),
+    "mp_host_window": (
+        "Ospita Partita",
+        (
+            ("Tab e Shift Tab", "Salta tra Configurazione Server e Azioni."),
+            ("Sinistra e Destra", "Cambia la visibilità del server."),
+            ("Ctrl Invio", "Conferma e avvia l'hosting della partita."),
+            ("Escape", "Annulla e torna al browser server."),
+        ),
+    ),
+    "mp_connect_window": (
+        "Connessione Diretta al Server",
+        (
+            ("Su e Giù", "Scorre indirizzo o ID server, password e azioni."),
+            ("Ctrl Invio", "Si connette al server indicato."),
+            ("Escape", "Annulla e torna al browser server."),
+        ),
+    ),
+    "mp_game_setup": (
+        "Lobby Multiplayer",
+        (
+            ("Tab e Shift Tab", "Salta tra Schede, Giocatori, Chat Lobby, Impostazioni Galassia e Azioni."),
+            ("Invio", "Seleziona impero, invia messaggi o copia l'ID del server."),
+            ("Escape", "Torna al menu precedente."),
+        ),
+    ),
+    "ingame_mp_lobby": (
+        "Lobby di Partita",
+        (
+            ("Tab e Shift Tab", "Salta tra Schede, Chat, Giocatori e Azioni."),
+            ("Invio", "Apre l'input chat o attiva i comandi della lobby."),
+            ("Escape", "Chiude la lobby in partita."),
+        ),
+    ),
 }
 
 GLOBAL_HELP_SUMMARY_IT = (
@@ -683,7 +735,7 @@ GLOBAL_HELP_SUMMARY_IT = (
     "Tab e Shift Tab o Numpad 7 e 9 per cambiare sezione. "
     "Invio per attivare. Spazio mette in pausa in partita. "
     "Escape per chiudere aiuto, Outliner, Menu Ordini o finestre. "
-    "Alt O per Outliner, Alt U menu impero, Alt J governo e consiglio, Alt W diplomazia e guerre, Alt G atlante galattico, Alt B corpi celesti del sistema, Alt Shift B segnalibri, Alt V gestore flotte, Alt P pianificatore espansione, Alt C stato combattimenti, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Alt Shift Invio menu ordini su corpo o centro mappa. "
+    "Alt O per Outliner, Alt U menu impero, Alt J governo e consiglio, Alt W diplomazia e guerre, Alt G atlante galattico, Alt Home o Alt Shift C sistema capitale, Alt B corpi celesti del sistema, Alt Shift B segnalibri, Alt V gestore flotte, Alt P pianificatore espansione, Alt C stato combattimenti, Alt M mercato, Alt I bilancio, Alt K tecnologia, Alt F ricerca sistemi, Alt Q ordini flotta, Alt Shift Invio menu ordini su corpo o centro mappa. "
     "Alt T tempo e pausa, Alt R risorse, Alt A avvisi e notifiche. "
     "Numpad 5 per rileggere. NVDA D, Alt Shift D o Numpad asterisco legge il tooltip. Alt Shift P o NVDA Alt P sposta il cursore fuori area e chiude i tooltip. NVDA Tab per dove sono. Ctrl R o Numpad diviso per il riepilogo. "
     "Home e Fine prima e ultima voce. Alt Shift N Navigatore Rapido. "

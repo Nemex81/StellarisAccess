@@ -1,8 +1,8 @@
-# StellarisAccess — Internal API and Contracts (`v2.0.0`)
+# StellarisAccess — Internal API and Contracts (`v2.1.0`)
 
 [Versione italiana](API_ita.md)
 
-This reference documents the stable internal Python contracts, immutable data models, view extension points, and external configuration/data schemas of **StellarisAccess `v2.0.0`**.
+This reference documents the stable internal Python contracts, immutable data models, view extension points, and external configuration/data schemas of **StellarisAccess `v2.1.0`**.
 
 Note: StellarisAccess is a local read-only NVDA add-on and exposes **no HTTP or REST API**. For high-level structure and flows, see [docs/ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -39,6 +39,7 @@ Note: StellarisAccess is a local read-only NVDA add-on and exposes **no HTTP or 
 ## 2. Core-to-Platform Adapter Contracts (`stellaris_platform`)
 
 - `OldGuiMemoryProvider` (`addon/appModules/stellaris_platform/oldgui_reader.py`): `read_snapshot()`, `read_active_tooltip()`, `read_system_map_bodies()`, `last_viewport_size()`.
+- `multiplayer_reader` (`addon/appModules/stellaris_platform/multiplayer_reader.py`): `enrich_multiplayer_windows()`, `is_mp_window_source()`.
 - `GalaxyMemoryProvider` (`addon/appModules/stellaris_platform/galaxy_reader.py`): `read_galaxy_snapshot()`, `read_player_fleets_status()`, `read_diplomacy_status()`.
 - `Win32ActionExecutor` (`addon/appModules/stellaris_platform/action_executor.py`): `click_client()`, `hover_and_click_client()`, `hover_client()`, `right_click_client()`, `scroll_client()`, `send_escape()`, `send_key_vk()`, `are_modifiers_down()`, `open_gotobox_and_type()`, `park_cursor()`, `park_if_on_edge()`, `is_cursor_on_client_edge()`, `compute_inclient_park_point()`, `compute_offscreen_park_screen_point()`, `set_auto_park_enabled()`, `close()`.
 - `NvdaSpeechSink` (`addon/appModules/stellaris_platform/nvda_speech.py`): `speak()`, `tone()`, `cancel()`, `configure()`, `schedule_delayed()`, `cancel_delayed()`, `close()`.
@@ -58,9 +59,12 @@ Public methods grouped by functional domain:
 - **Polling and Lifecycle**: `poll_once`, `ensure_view_ready`, `on_async_action_done`, `toggle_enabled`, `get_status_text`, `silence`.
 - **Navigation and Editing**: `navigate_next`, `navigate_prev`, `navigate_first`, `navigate_last`, `next_section`, `prev_section`, `jump_to_item_index`, `scroll_current_list`, `adjust_next`, `adjust_prev`, `adjust_coarse_next`, `adjust_coarse_prev`, `activate_current`, `right_click_current`, `go_back`, `handle_backspace`, `is_editing_text`, `should_passthrough_space`.
 - **Readouts and History**: `read_current`, `read_where_am_i`, `read_summary`, `read_current_tooltip`, `read_help`, `read_hud_time`, `read_hud_resources`, `read_hud_alerts`, `read_empire_budget`, `read_fleet_orders`, `read_combat_status`, `read_diplomacy_war_status`, `navigate_history`, `cycle_feed_verbosity`, `cancel_pending_hint`.
-- **Overlays and Side Panels**: `toggle_global_help`, `toggle_context_help`, `toggle_outliner_mode`, `toggle_galaxy_atlas`, `toggle_bookmarks_view`, `handle_bookmark_slot`, `toggle_empire_menu`, `toggle_system_bodies_view`, `open_market_view`, `open_fleet_manager_view`, `open_expansion_planner_view`, `open_government_view`, `open_technology_view`, `open_gotobox`, `issue_map_center_order`.
+- **Overlays and Side Panels**: `toggle_global_help`, `toggle_context_help`, `toggle_outliner_mode`, `toggle_galaxy_atlas`, `focus_capital_system`, `toggle_bookmarks_view`, `handle_bookmark_slot`, `toggle_empire_menu`, `toggle_system_bodies_view`, `open_market_view`, `open_fleet_manager_view`, `open_expansion_planner_view`, `open_government_view`, `open_technology_view`, `open_gotobox`, `issue_map_center_order`.
 - **Quick Save, Shortcuts, and Cursor**: `trigger_quicksave`, `activate_direct_slot`, `activate_primary_confirm`, `switch_window_tab`, `cycle_sibling_entity`, `trigger_in_window_search`, `park_cursor`, `park_cursor_if_on_edge`.
 - **Settings and Diagnostics**: `apply_settings`, `toggle_log_level`, `save_diagnostic_snapshot`.
+
+- `addon/appModules/stellaris_core/views/multiplayer_views.py`: `build_multiplayer_browser_view`, `build_mp_host_window_view`, `build_mp_connect_window_view`, `build_mp_connecting_view`, `format_multiplayer_summary` (with password masking).
+- `addon/appModules/stellaris_core/views/multiplayer_lobby_views.py`: `build_mp_game_setup_view`, `build_coop_sp_gamesetup_view`, `build_hotjoin_country_selection_view`, `build_mp_country_settings_view`, `build_mp_country_password_view`, `build_ingame_mp_lobby_view`, `build_mp_chat_view`.
 
 Flow helper modules called internally by the controller: `overlay_flow.py`, `atlas_flow.py`, `hud_readout_flow.py`, `interaction_flow.py`, `shortcut_flow.py`, `quicksave_flow.py`, `window_readout.py`.
 

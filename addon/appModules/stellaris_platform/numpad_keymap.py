@@ -91,6 +91,7 @@ NUMPAD_GESTURE_MAP: dict[str, str] = {
     "kb:control+numLockNumpad0": "toggleBookmarks",
     "kb:control+numpadDecimal": "quickSave",
     "kb:nvda+numLockNumpad0": "parkCursor",
+    "kb:nvda+numpadEnter": "focusCapitalSystem",
 }
 
 for _slot in range(1, 10):

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from ..i18n import tr
 from ..models import ProbeSnapshot, RawWidgetNode, WidgetKind, WindowSnapshot
 from .generic_view_builder import build_structured_items, clean_inline, clip_kwargs, enrich_generic_items_hints
@@ -145,6 +147,128 @@ def format_savegame_summary(view: VirtualView) -> str:
     return " ".join(parts)
 
 
+_CAND_ROW_RE = re.compile(r"/candidate_entries/(row_\d+)(?:/|$)", re.I)
+
+
+def _strip_redundant_prefix(text: str, prefixes: tuple[str, ...]) -> str:
+    val = clean_inline(text)
+    low = val.lower()
+    for pfx in prefixes:
+        p_low = pfx.lower()
+        if low.startswith(p_low):
+            stripped = val[len(pfx) :].lstrip(" :-–—").strip()
+            if stripped:
+                return stripped
+    return val
+
+
+def _build_election_candidate_items(
+    vis: list[RawWidgetNode],
+    sec_cand: str,
+) -> tuple[list[VirtualItem], set[int]]:
+    """Aggregate nested candidate_entries/row_<N> widgets into readable NVDA candidate items."""
+    rows: dict[str, list[RawWidgetNode]] = {}
+    consumed: set[int] = set()
+    for w in vis:
+        m = _CAND_ROW_RE.search(w.container_path or "")
+        if m:
+            rows.setdefault(m.group(1).lower(), []).append(w)
+            consumed.add(w.address)
+    if not rows:
+        return ([], set())
+
+    ordered_keys = sorted(rows.keys(), key=lambda k: int(k.split("_", 1)[1]))
+    items: list[VirtualItem] = []
+    for idx, rkey in enumerate(ordered_keys, start=1):
+        rws = rows[rkey]
+        by_name: dict[str, RawWidgetNode] = {rw.name.lower(): rw for rw in rws}
+        sel_btn: RawWidgetNode | None = None
+        is_selected = False
+        if "selected" in by_name and by_name["selected"].kind == WidgetKind.BUTTON:
+            sel_btn = by_name["selected"]
+            is_selected = True
+        elif "not_selected" in by_name and by_name["not_selected"].kind == WidgetKind.BUTTON:
+            sel_btn = by_name["not_selected"]
+            is_selected = False
+        else:
+            sel_btn = next(
+                (
+                    rw
+                    for rw in rws
+                    if rw.kind == WidgetKind.BUTTON
+                    and rw.name.lower() not in ("rename_leader", "assign_character_button")
+                ),
+                None,
+            )
+
+        name_txt = (
+            clean_inline(by_name["name_without_title_text"].text)
+            if "name_without_title_text" in by_name and by_name["name_without_title_text"].text.strip()
+            else (
+                clean_inline(by_name["rename_leader"].text)
+                if "rename_leader" in by_name and by_name["rename_leader"].text.strip()
+                else (
+                    clean_inline(by_name["leader_name"].text)
+                    if "leader_name" in by_name and by_name["leader_name"].text.strip()
+                    else (clean_inline(by_name["name"].text) if "name" in by_name else "")
+                )
+            )
+        )
+        role_txt = (
+            clean_inline(by_name["councilor_title"].text)
+            if "councilor_title" in by_name and by_name["councilor_title"].text.strip()
+            else (clean_inline(by_name["leader_title"].text) if "leader_title" in by_name else "")
+        )
+        support_txt = (
+            clean_inline(by_name["vote_share_label"].text)
+            if "vote_share_label" in by_name and by_name["vote_share_label"].text.strip()
+            else ""
+        )
+        sup_cnt_txt = (
+            clean_inline(by_name["support_count"].text)
+            if "support_count" in by_name and by_name["support_count"].text.strip()
+            else ""
+        )
+        traits: list[str] = []
+        seen_traits: set[str] = set()
+        for rw in rws:
+            if rw.kind == WidgetKind.TEXT and "/traits_overlapping_box/" in (rw.container_path or "").lower():
+                tval = clean_inline(rw.text)
+                if tval and tval.lower() not in seen_traits:
+                    seen_traits.add(tval.lower())
+                    traits.append(tval)
+
+        parts: list[str] = [name_txt or tr(f"Candidato {idx}", f"Candidate {idx}")]
+        if role_txt:
+            parts.append(role_txt)
+        if support_txt:
+            parts.append(tr(f"Supporto {support_txt}", f"Support {support_txt}"))
+        if sup_cnt_txt:
+            parts.append(tr(f"voti {sup_cnt_txt}", f"votes {sup_cnt_txt}"))
+        if is_selected:
+            parts.append(tr("selezionato", "selected"))
+        if traits:
+            parts.append(tr("tratti: ", "traits: ") + ", ".join(traits))
+
+        items.append(
+            VirtualItem(
+                item_id=f"election:candidate:{idx}",
+                label=", ".join(parts),
+                value=support_txt,
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(sel_btn.enabled) if sel_btn is not None else False,
+                checked=True if is_selected else None,
+                focused=bool(sel_btn.focused) if sel_btn is not None else False,
+                section=sec_cand,
+                target_point=sel_btn.rect.client_center if (sel_btn is not None and sel_btn.rect is not None) else None,
+                raw_path=sel_btn.container_path if sel_btn is not None else f"candidate_entries/{rkey}",
+                announce_value=False,
+                **clip_kwargs(sel_btn),
+            )
+        )
+    return (items, consumed)
+
+
 def build_election_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None = None) -> VirtualView:
     """Build semantic NVDA view for election_view.gui and democratic_election_view.gui."""
     win = window if window is not None else snapshot.active_window()
@@ -162,8 +286,14 @@ def build_election_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None =
 
     el_title = _txt(vis, ("title",))
     el_desc = _txt(vis, ("description",))
-    nxt = _txt(vis, ("next_election",))
-    cost = _txt(vis, ("election_cost",))
+    nxt = _strip_redundant_prefix(
+        _txt(vis, ("next_election",)),
+        ("Prossima Elezione:", "Prossima elezione:", "Next Election:", "Next election:"),
+    )
+    cost = _strip_redundant_prefix(
+        _txt(vis, ("election_cost",)),
+        ("Costo:", "Cost:"),
+    )
 
     if el_title:
         items.append(VirtualItem("election:title", tr("Titolo", "Title"), el_title, VirtualItemKind.TEXT, True, None, False, sec_info, None))
@@ -175,19 +305,41 @@ def build_election_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None =
         items.append(VirtualItem("election:desc", tr("Descrizione", "Description"), el_desc, VirtualItemKind.TEXT, True, None, False, sec_info, None))
 
     handled = {"title", "description", "next_election", "election_cost", "elect", "abstain", "close", "candidate_entries_background"}
-    items.extend(
-        build_structured_items(
-            vis,
-            prefix="election",
-            exclude_names=handled,
-            section_ctrl=sec_act,
-            section_rows=sec_cand,
-            section_text=sec_cand,
-            max_items=160,
+    cand_items, consumed_addrs = _build_election_candidate_items(vis, sec_cand)
+    if cand_items:
+        items.extend(cand_items)
+        rem_vis = [w for w in vis if w.address not in consumed_addrs and w.name.lower() != "candidate_entries"]
+        if rem_vis:
+            items.extend(
+                build_structured_items(
+                    rem_vis,
+                    prefix="election",
+                    exclude_names=handled,
+                    section_ctrl=sec_act,
+                    section_rows=sec_cand,
+                    section_text=sec_cand,
+                    max_items=160,
+                )
+            )
+    else:
+        items.extend(
+            build_structured_items(
+                vis,
+                prefix="election",
+                exclude_names=handled,
+                section_ctrl=sec_act,
+                section_rows=sec_cand,
+                section_text=sec_cand,
+                max_items=160,
+            )
         )
-    )
     elect_btn = _btn(vis, ("elect",))
     if elect_btn is not None:
+        elect_hint = (
+            tr("Conferma il supporto per il candidato selezionato.", "Confirm support for the selected candidate.")
+            if elect_btn.enabled
+            else tr("Seleziona prima un candidato nella sezione Candidati.", "Select a candidate in the Candidates section first.")
+        )
         items.append(
             VirtualItem(
                 item_id="election:action:elect",
@@ -200,6 +352,7 @@ def build_election_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None =
                 section=sec_act,
                 target_point=elect_btn.rect.client_center if elect_btn.rect else None,
                 raw_path=elect_btn.container_path,
+                hint=elect_hint,
                 **clip_kwargs(elect_btn),
             )
         )
@@ -252,9 +405,19 @@ def build_election_view(snapshot: ProbeSnapshot, window: WindowSnapshot | None =
 def format_election_summary(view: VirtualView) -> str:
     """Concise semantic summary for Ctrl+R on election views."""
     parts = [f"{i.label}: {i.value}" for i in view.items if i.item_id in ("election:title", "election:next", "election:cost") and i.value]
-    cands = sum(1 for i in view.items if i.section == tr("Candidati", "Candidates") and i.kind == VirtualItemKind.BUTTON)
+    cands = [i for i in view.items if i.item_id.startswith("election:candidate:") or (i.section == tr("Candidati", "Candidates") and i.kind == VirtualItemKind.BUTTON)]
     if cands:
-        parts.append(tr(f"{cands} opzioni candidato", f"{cands} candidate options"))
+        parts.append(tr(f"{len(cands)} candidati", f"{len(cands)} candidates"))
+        best: tuple[int, VirtualItem] | None = None
+        for c in cands:
+            m = re.search(r"-?\d+", c.value or "")
+            if m:
+                score = int(m.group(0))
+                if best is None or score > best[0]:
+                    best = (score, c)
+        if best is not None:
+            leader_name = best[1].label.split(",", 1)[0].strip()
+            parts.append(tr(f"In testa: {leader_name}, supporto {best[0]}", f"Leading: {leader_name}, support {best[0]}"))
     return f"{view.title}. " + ". ".join(parts) + "." if parts else view.title
 
 

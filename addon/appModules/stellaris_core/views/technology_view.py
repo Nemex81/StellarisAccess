@@ -481,3 +481,168 @@ def format_technology_summary(view: VirtualView) -> str:
             parts.append(tr(f"{sec}: nessuna ricerca attiva", f"{sec}: no active research"))
     head = tr("Ricerca Scientifica: ", "Scientific Research: ")
     return head + "; ".join(parts) + "." if parts else tr("Stato ricerca non disponibile.", "Research status unavailable.")
+
+
+def build_research_completed_view(
+    snapshot: ProbeSnapshot,
+    window: WindowSnapshot | None = None,
+) -> VirtualView:
+    """Build accessible view for the 'Research Completed' popup from technology_view.gui."""
+    win = window if window is not None else snapshot.active_window()
+    vis = [w for w in (win.widgets if win is not None else ()) if w.visible]
+
+    def _first_txt(name: str) -> str:
+        low = name.lower()
+        for w in vis:
+            if w.kind == WidgetKind.TEXT and w.name.lower() == low and w.text.strip():
+                return w.text.strip()
+        return ""
+
+    def _first_btn(names: tuple[str, ...]) -> RawWidgetNode | None:
+        lows = {n.lower() for n in names}
+        for n in names:
+            for w in vis:
+                if w.kind == WidgetKind.BUTTON and w.name.lower() == n.lower():
+                    return w
+        return next((w for w in vis if w.kind == WidgetKind.BUTTON and w.name.lower() in lows), None)
+
+    header = _first_txt("header")
+    title = header or tr("Ricerca Completata", "Research Completed")
+    tech_name = _first_txt("name")
+    cost = _first_txt("cost")
+    res_desc = _first_txt("researched_desc")
+    effects = [
+        w.text.strip()
+        for w in vis
+        if w.kind == WidgetKind.TEXT and w.name.lower() == "desc" and w.text.strip()
+    ]
+
+    sec_info = tr("Tecnologia Completata", "Completed Technology")
+    sec_act = tr("Azioni", "Actions")
+    items: list[VirtualItem] = []
+
+    if tech_name:
+        items.append(
+            VirtualItem(
+                item_id="tech_done:info:name",
+                label=tr("Tecnologia", "Technology"),
+                value=tech_name,
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_info,
+                target_point=None,
+                announce_value=True,
+            )
+        )
+    if cost:
+        items.append(
+            VirtualItem(
+                item_id="tech_done:info:cost",
+                label=tr("Costo", "Cost"),
+                value=cost,
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_info,
+                target_point=None,
+                announce_value=True,
+            )
+        )
+    for idx, eff in enumerate(effects, start=1):
+        items.append(
+            VirtualItem(
+                item_id=f"tech_done:info:effect_{idx}",
+                label=tr("Effetto", "Effect"),
+                value=eff,
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_info,
+                target_point=None,
+                announce_value=True,
+            )
+        )
+    if res_desc:
+        items.append(
+            VirtualItem(
+                item_id="tech_done:info:desc",
+                label=tr("Descrizione", "Description"),
+                value=res_desc,
+                kind=VirtualItemKind.TEXT,
+                enabled=True,
+                checked=None,
+                focused=False,
+                section=sec_info,
+                target_point=None,
+                announce_value=True,
+            )
+        )
+
+    new_btn = _first_btn(("new_research",))
+    if new_btn is not None:
+        items.append(
+            VirtualItem(
+                item_id="tech_done:action:new_research",
+                label=(new_btn.text or "").strip() or tr("Nuova Ricerca", "New Research"),
+                value="",
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(new_btn.enabled),
+                checked=None,
+                focused=bool(new_btn.focused),
+                section=sec_act,
+                target_point=new_btn.rect.client_center if new_btn.rect else None,
+                raw_path=new_btn.container_path,
+                announce_value=False,
+            )
+        )
+    close_btn = _first_btn(("close_button", "close"))
+    if close_btn is not None:
+        items.append(
+            VirtualItem(
+                item_id="tech_done:action:close",
+                label=(close_btn.text or "").strip() or tr("Chiudi", "Close"),
+                value="",
+                kind=VirtualItemKind.BUTTON,
+                enabled=bool(close_btn.enabled),
+                checked=None,
+                focused=bool(close_btn.focused),
+                section=sec_act,
+                target_point=close_btn.rect.client_center if close_btn.rect else None,
+                raw_path=close_btn.container_path,
+                announce_value=False,
+            )
+        )
+
+    sections = tuple(dict.fromkeys(it.section for it in items if it.section))
+    return VirtualView(
+        view_id="research_completed_view",
+        title=title,
+        subtitle=tech_name,
+        sections=sections,
+        items=tuple(items),
+        escape_closes=True,
+        focus_key="research_completed_view",
+    )
+
+
+def format_research_completed_summary(view: VirtualView) -> str:
+    """Return a clean linear Ctrl+R summary for the Research Completed popup."""
+    parts: list[str] = [view.title.strip()]
+    for it in view.items:
+        if it.kind == VirtualItemKind.TEXT and it.value.strip():
+            parts.append(f"{it.label}: {it.value.strip()}")
+    actions = [it.label for it in view.items if it.kind == VirtualItemKind.BUTTON and it.enabled]
+    if actions:
+        parts.append(tr("Azioni: ", "Actions: ") + ", ".join(actions))
+    cleaned = [p.strip() for p in parts if p and p.strip()]
+    if not cleaned:
+        return view.title
+    out = cleaned[0]
+    for seg in cleaned[1:]:
+        sep = " " if out[-1] in ".!?" else ". "
+        out = f"{out}{sep}{seg}"
+    return out if out[-1] in ".!?" else f"{out}."

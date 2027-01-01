@@ -33,6 +33,19 @@ _BLOCKED_NON_GAME_VIEWS = frozenset({
     "additional_content",
     "endscreen",
     "endscreen_alt",
+    "multiplayer_view",
+    "multiplayer_coop_view",
+    "mp_host_window",
+    "mp_connect_window",
+    "mp_connecting_window",
+    "coop_sp_gamesetup",
+    "mp_game_setup",
+    "mp_game_setup_coop",
+    "hotjoin_view",
+    "hotjoin_country_selection_view",
+    "mp_country_settings_view",
+    "mp_country_password_view",
+    "matchmaking_chat_window",
 })
 
 _BLOCKED_MODAL_VIEWS = frozenset({
@@ -42,6 +55,10 @@ _BLOCKED_MODAL_VIEWS = frozenset({
     "diplomacy_incoming_view",
     "diplomacy_voting_view",
     "rename_dialog",
+    "ingame_mp_lobby",
+    "ingame_lobby_window",
+    "chat_window",
+    "research_completed_view",
 })
 
 

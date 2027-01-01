@@ -335,7 +335,7 @@ class AccessibilityController:
                 self._feed_history.record("console", c_msg, self._clock())
                 self._speech.say(c_msg, priority=SpeechPriority.STATUS, interrupt=True, dedup_key="console:close")
         active = snap.active_window()
-        if active is not None and active.name in ("frontendgui", "settings_view", "game_setup", "loadgame_view"):
+        if active is not None and active.name in _overlay_flow.FRONTEND_RESET_VIEWS:
             self._outliner_mode = False
             self._reset_atlas_state()
             self._empire_menu_mode = False
@@ -400,7 +400,7 @@ class AccessibilityController:
                     now_ts=self._clock(),
                 )
         # Proactive read-only player combat alert every 10 in-game polls
-        if active is not None and active.name not in ("frontendgui", "settings_view", "game_setup", "loadgame_view"):
+        if active is not None and active.name not in _overlay_flow.FRONTEND_RESET_VIEWS:
             self._combat_poll_counter += 1
             if self._combat_poll_counter >= 10:
                 self._combat_poll_counter = 0
@@ -479,6 +479,10 @@ class AccessibilityController:
     def toggle_galaxy_atlas(self) -> None:
         """Open or close the dynamic fog-of-war-safe Galaxy Atlas (Alt+G)."""
         _atlas_flow.toggle_galaxy_atlas(self)
+
+    def focus_capital_system(self) -> None:
+        """Center the camera on the empire's capital star system (Alt+Home)."""
+        _atlas_flow.focus_capital_system(self)
 
     def toggle_bookmarks_view(self) -> None:
         """Open or close persistent campaign Bookmarks (Alt+Shift+B)."""

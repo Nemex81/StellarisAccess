@@ -1,8 +1,8 @@
-# StellarisAccess — Architettura (`v2.0.0`)
+# StellarisAccess — Architettura (`v2.1.0`)
 
 [English version](ARCHITECTURE.md)
 
-Questo documento descrive la struttura a strati, i confini architetturali, la mappa dei sottosistemi, i flussi lineari end-to-end e gli invarianti di **StellarisAccess `v2.0.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`) su NVDA `2023.1+` (testato su `2026.3.3`).
+Questo documento descrive la struttura a strati, i confini architetturali, la mappa dei sottosistemi, i flussi lineari end-to-end e gli invarianti di **StellarisAccess `v2.1.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`) su NVDA `2023.1+` (testato su `2026.3.3`).
 
 Per i contratti Python, i modelli dati immutabili e le regole di estensione delle viste, consulta [docs/API_ita.md](API_ita.md). Per comandi e guida giocatore, consulta [docs/manuale_utente/README.md](manuale_utente/README.md).
 
@@ -20,7 +20,7 @@ Per i contratti Python, i modelli dati immutabili e le regole di estensione dell
 
 ## 2. Architettura a 3 Strati e Regole di Dipendenza
 
-StellarisAccess comprende `93` moduli Python suddivisi in tre strati netti:
+StellarisAccess comprende `96` moduli Python suddivisi in tre strati netti:
 
 1. **Strato 1 — Router AppModule NVDA (`addon/appModules/stellaris.py`)**:
    - Punto d'ingresso sottile con limite `<= 250` righe (attualmente `247`).
@@ -29,11 +29,11 @@ StellarisAccess comprende `93` moduli Python suddivisi in tre strati netti:
 
 2. **Strato 2 — Core AST-Pure (`addon/appModules/stellaris_core/`)**:
    - Zero import da `ctypes`, `wx`, `api`, `gui`, `win32` o `stellaris_platform` (garantito da test AST automatici).
-   - Composto da `25` moduli core, `7` cataloghi bilingue in `addon/appModules/stellaris_core/locales/` e `44` moduli di vista in `addon/appModules/stellaris_core/views/`.
+   - Composto da `25` moduli core, `7` cataloghi bilingue in `addon/appModules/stellaris_core/locales/` e `46` moduli di vista in `addon/appModules/stellaris_core/views/`.
    - Contiene modelli immutabili, builder semantici, stato navigazione, pipeline vocale, feed proattivo, motore scorciatoie dirette, validazione impostazioni, finestra di grazia avvio, parsing release GitHub e flussi modulari.
 
 3. **Strato 3 — Adattatore Platform (`addon/appModules/stellaris_platform/`)**:
-   - `16` moduli più `addon/appModules/stellaris_platform/oldgui_schema.json`.
+   - `17` moduli più `addon/appModules/stellaris_platform/oldgui_schema.json`.
    - Incapsula accesso Win32 `PROCESS_VM_READ`, scansione `pdx_oldgui`, lettura galassia/flotte/diplomazia, lettura notifiche `CMessage*`, input hardware asincrono (`SendInput`), voce/Braille/`wx.Timer` di NVDA, persistenza `config.conf`, dialoghi `wx.Dialog` (Impostazioni, Navigatore Rapido, Aggiornamento), caricamento localizzazioni da Steam e `dlc_load.json`, segnalibri JSON, logging runtime e rete GitHub Releases.
 
 Regola delle dipendenze: lo Strato 1 dipende dagli Strati 2 e 3; lo Strato 3 dipende dallo Strato 2; lo Strato 2 dipende solo dalla libreria standard Python e da se stesso.
@@ -51,9 +51,10 @@ Regola delle dipendenze: lo Strato 1 dipende dagli Strati 2 e 3; lo Strato 3 dip
 - `addon/appModules/stellaris_core/shortcut_flow.py`: scorciatoie dirette in-finestra (`Alt+1..0`, `Ctrl+Tab`, `Alt+Shift+1..9`, `Ctrl+Invio`, `Ctrl+F`, `Alt+Sinistra`/`Alt+Destra`) e suggerimenti ritardati non interrompenti.
 - `addon/appModules/stellaris_core/quicksave_flow.py`: state machine AST-pure per salvataggio rapido (`Control+S` / `Control+Numpad .`) con effetto sonoro, retry singoli su `wait_pause` e `wait_resume`, e segnalazione onesta `quicksave_partial`.
 
-### Motore Viste e Builder Semantici (`44` Moduli in `addon/appModules/stellaris_core/views/`)
+### Motore Viste e Builder Semantici (`46` Moduli in `addon/appModules/stellaris_core/views/`)
 - Infrastruttura: `models.py`, `builder.py`, `generic_view_builder.py`.
 - Frontend, menu, setup e dialoghi: `frontend_view.py`, `game_setup_view.py`, `empire_creation_view.py`, `loadgame_view.py`, `settings_view.py`, `pause_menu_view.py`, `popup_dialog_view.py`.
+- Multiplayer, cooperativa, lobby e chat: `multiplayer_views.py`, `multiplayer_lobby_views.py`.
 - HUD, Outliner e navigazione spaziale: `ingame_hud_view.py`, `outliner_view.py`, `gotobox_view.py`, `system_bodies_view.py`.
 - Economia, pianeti e ricerca: `planet_view.py`, `market_view.py`, `expansion_planner_view.py`, `resettlement_economy_views.py`, `technology_view.py`.
 - Flotte, basi stellari e combattimento: `fleet_view.py`, `fleet_manager_view.py`, `fleet_extra_views.py`, `ship_designer_view.py`, `starbase_view.py`, `combat_view.py`.
@@ -70,7 +71,7 @@ Regola delle dipendenze: lo Strato 1 dipende dagli Strati 2 e 3; lo Strato 3 dip
 
 ### Atlante Galattico, Localizzazione e Notifiche Reali `CMessage*`
 - `addon/appModules/stellaris_platform/win32_memory_backend.py`: handle processo Win32 in sola lettura e `get_exe_path()`.
-- `addon/appModules/stellaris_platform/oldgui_structures.py`, `addon/appModules/stellaris_platform/oldgui_reader.py`, `addon/appModules/stellaris_platform/oldgui_schema.json`: decodifica widget Clausewitz, livelli di priorità Z-order, clipping (`CSmoothListBox`), `CCorneredTileSprite`, guardie pulsanti HUD inattivi (`galactic_community_button_window`, `tutorial_mission_window_docked`), lettura tooltip (`interface/core.gui`) e icone corpi celesti.
+- `addon/appModules/stellaris_platform/oldgui_structures.py`, `addon/appModules/stellaris_platform/oldgui_reader.py`, `addon/appModules/stellaris_platform/multiplayer_reader.py`, `addon/appModules/stellaris_platform/oldgui_schema.json`: decodifica widget Clausewitz, livelli di priorità Z-order, clipping (`CSmoothListBox`), `CCorneredTileSprite`, guardie pulsanti HUD inattivi (`galactic_community_button_window`, `tutorial_mission_window_docked`), scoperta Z-order multiplayer/cooperativa/lobby/chat e scansione `CListBox` server, lettura tooltip (`interface/core.gui`) e icone corpi celesti.
 - `addon/appModules/stellaris_platform/galaxy_reader.py` e `addon/appModules/stellaris_core/galaxy_atlas.py`: stelle, iperlinee, confini, BFS, monitor flotte e diplomazia nel rispetto della nebbia di guerra.
 - `addon/appModules/stellaris_platform/bookmark_store.py`: segnalibri JSON persistenti per campagna.
 - `addon/appModules/stellaris_platform/localisation_loader.py` e `addon/appModules/stellaris_platform/message_reader.py`: risolutore localizzazioni dinamico da Steam/`dlc_load.json` (incluso suffisso `_cap`), lettore `CMessage*` fail-closed via lista observer `CButton+0xd8`, fallback Tier 2 su `message_icon` e `common/message_types/*.txt`, sanitizzazione chiavi grezze/token click/scope.

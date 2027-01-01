@@ -30,6 +30,9 @@ _DESTRUCTIVE_ID_TOKENS: tuple[str, ...] = (
     "dismiss",
     "surrender",
     "cancel_button",
+    "kick",
+    "ban",
+    "abandon",
 )
 
 _DESTRUCTIVE_LABEL_TOKENS: tuple[str, ...] = (
@@ -38,12 +41,18 @@ _DESTRUCTIVE_LABEL_TOKENS: tuple[str, ...] = (
     "arrenditi",
     "demolisci",
     "congeda",
+    "espelli",
+    "bandisci",
+    "abbandona",
     "disband",
     "delete",
     "resign",
     "surrender",
     "demolish",
     "dismiss",
+    "kick",
+    "ban",
+    "abandon",
 )
 
 _PRIMARY_CONFIRM_IDS: frozenset[str] = frozenset({
@@ -54,6 +63,12 @@ _PRIMARY_CONFIRM_IDS: frozenset[str] = frozenset({
     "start_screen:close",
     "monthly_trade:add",
     "col:action:confirm",
+    "mp_host:action:ok_host",
+    "mp_connect:action:ok_join",
+    "mp_country_settings:action:ok",
+    "mp_country_password:action:join",
+    "tech_done:action:new_research",
+    "election:action:elect",
 })
 
 _MENU_VIEWS: frozenset[str] = frozenset({"frontendgui", "pause_menu"})
@@ -559,9 +574,20 @@ def trigger_in_window_search(
         ctrl._announce_unavailable()
         return
     edit_idx = next(
-        (idx for idx, it in enumerate(view.items) if it.kind == VirtualItemKind.EDITBOX and it.enabled),
+        (
+            idx
+            for idx, it in enumerate(view.items)
+            if it.kind == VirtualItemKind.EDITBOX
+            and it.enabled
+            and any(tok in (it.item_id or "").lower() or tok in (it.label or "").lower() for tok in ("filter", "search", "cerca"))
+        ),
         None,
     )
+    if edit_idx is None:
+        edit_idx = next(
+            (idx for idx, it in enumerate(view.items) if it.kind == VirtualItemKind.EDITBOX and it.enabled),
+            None,
+        )
     if edit_idx is not None:
         ctrl._nav.jump_to_index(edit_idx)
         ctrl._telemetry.record_command("focus_search_edit", view_id=view.view_id)

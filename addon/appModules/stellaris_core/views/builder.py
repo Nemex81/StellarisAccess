@@ -93,6 +93,21 @@ from .leaders_traditions_view import (
 )
 from .loadgame_view import build_loadgame_view
 from .market_view import build_market_view, build_monthly_trade_view
+from .multiplayer_lobby_views import (
+    build_coop_sp_gamesetup_view,
+    build_hotjoin_country_selection_view,
+    build_ingame_mp_lobby_view,
+    build_mp_chat_view,
+    build_mp_country_password_view,
+    build_mp_country_settings_view,
+    build_mp_game_setup_view,
+)
+from .multiplayer_views import (
+    build_mp_connect_window_view,
+    build_mp_connecting_view,
+    build_mp_host_window_view,
+    build_multiplayer_browser_view,
+)
 from .megastructure_shroud_views import (
     build_ambient_object_view,
     build_destination_selection_view,
@@ -130,7 +145,7 @@ from .system_meta_views import (
     build_tutorial_docked_view,
     build_tutorial_mission_view,
 )
-from .technology_view import build_technology_view
+from .technology_view import build_research_completed_view, build_technology_view
 
 _WINDOW_TITLES_IT: dict[str, str] = {
     "planet_view": "Scheda Pianeta",
@@ -242,6 +257,23 @@ _WINDOW_TITLES_IT: dict[str, str] = {
     "endscreen_alt": "Fine Partita",
     "traditions_alt": "Tradizioni e Ascensione",
     "galactic_community_alt": "Comunità Galattica",
+    "multiplayer_view": "Cerca Partite Multiplayer",
+    "multiplayer_coop_view": "Cerca Partite Cooperativa",
+    "mp_host_window": "Ospita Partita",
+    "mp_connect_window": "Connessione Diretta al Server",
+    "mp_connecting_window": "Connessione Multiplayer",
+    "mp_game_setup": "Lobby Multiplayer",
+    "mp_game_setup_coop": "Lobby Cooperativa",
+    "coop_sp_gamesetup": "Configurazione Cooperativa",
+    "hotjoin_view": "Hotjoin",
+    "hotjoin_country_selection_view": "Selezione Impero Hotjoin",
+    "mp_country_settings_view": "Impostazioni Impero Multiplayer",
+    "mp_country_password_view": "Password Impero Cooperativa",
+    "ingame_mp_lobby": "Lobby di Partita",
+    "ingame_lobby_window": "Attesa Giocatori",
+    "matchmaking_chat_window": "Chat Matchmaking",
+    "chat_window": "Chat",
+    "research_completed_view": "Ricerca Completata",
 }
 
 
@@ -492,4 +524,31 @@ def _build_raw_virtual_view(
         return build_additional_content_view(snapshot, active)
     if active.name == "credits" or active.source == "credits":
         return build_credits_view(snapshot, active)
+    if active.name in ("multiplayer_view", "multiplayer_coop_view") or active.source in ("multiplayer_view", "multiplayer_coop_view"):
+        return build_multiplayer_browser_view(snapshot, active)
+    if active.name == "mp_host_window" or active.source == "mp_host_window":
+        return build_mp_host_window_view(snapshot, active)
+    if active.name == "mp_connect_window" or active.source == "mp_connect_window":
+        return build_mp_connect_window_view(snapshot, active)
+    if active.name == "mp_connecting_window" or active.source == "mp_connecting_window":
+        return build_mp_connecting_view(snapshot, active)
+    if active.name in ("mp_game_setup", "mp_game_setup_coop") or active.source in ("mp_game_setup", "mp_game_setup_coop"):
+        return build_mp_game_setup_view(snapshot, active)
+    if active.name == "coop_sp_gamesetup" or active.source == "coop_sp_gamesetup":
+        return build_coop_sp_gamesetup_view(snapshot, active)
+    if active.name in ("hotjoin_view", "hotjoin_country_selection_view") or active.source in ("hotjoin_view", "hotjoin_country_selection_view"):
+        return build_hotjoin_country_selection_view(snapshot, active)
+    if active.name == "mp_country_settings_view" or active.source == "mp_country_settings_view":
+        return build_mp_country_settings_view(snapshot, active)
+    if active.name == "mp_country_password_view" or active.source == "mp_country_password_view":
+        return build_mp_country_password_view(snapshot, active)
+    if active.name in ("ingame_mp_lobby", "ingame_lobby_window") or active.source in ("ingame_mp_lobby", "ingame_lobby_window"):
+        return build_ingame_mp_lobby_view(snapshot, active)
+    if active.name in ("matchmaking_chat_window", "chat_window") or active.source in ("matchmaking_chat_window", "chat_window"):
+        return build_mp_chat_view(snapshot, active)
+    if active.name == "research_completed_view" or active.source == "research_completed_view":
+        return build_research_completed_view(snapshot, active)
+    tpl_low = (active.template_name or "").lower()
+    if any(k in tpl_low for k in ("matchmaking_coop.gui", "matchmaking.gui", "multiplayer_view.gui")):
+        return build_multiplayer_browser_view(snapshot, active)
     return _build_generic_view(active)

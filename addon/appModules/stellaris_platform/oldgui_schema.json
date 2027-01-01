@@ -31,7 +31,9 @@
     "CCheckBox_gui_object": "0x278D420",
     "CEditBox": "0x278D140",
     "CCorneredTileSprite": "0x27925E8",
-    "COverlappingElementsBox": "0x2792228"
+    "COverlappingElementsBox": "0x2792228",
+    "CListBox_gui_object": "0x278CC58",
+    "CSmoothListBox_gui_object": "0x278D748"
   },
   "clausewitz": {
     "carray_size": "0x18",
@@ -256,7 +258,16 @@
     "view_container_window": "0x78",
     "known_view_indices": {
       "0": "frontendgui",
+      "1": "multiplayer_view",
+      "2": "multiplayer_coop_view",
+      "3": "coop_sp_gamesetup",
       "4": "game_setup",
+      "5": "mp_game_setup",
+      "6": "mp_game_setup_coop",
+      "7": "hotjoin_view",
+      "8": "mp_country_settings_view",
+      "9": "mp_country_password_view",
+      "10": "hotjoin_country_selection_view",
       "11": "loadgame_view",
       "12": "settings_view",
       "13": "credits",

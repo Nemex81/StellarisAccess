@@ -135,7 +135,7 @@ class TestFase8LottoBNumpadKeymap(unittest.TestCase):
 
     def test_all_four_levels_defined_and_no_clipboard_enhancement_conflict(self) -> None:
         m = numpad_keymap.NUMPAD_GESTURE_MAP
-        self.assertEqual(len(m), 66)
+        self.assertEqual(len(m), 67)
         # No Shift+Numpad bindings allowed (Windows kbdclass NumLock quirk)
         for gesture in m:
             self.assertNotIn("shift", gesture.lower(), f"Forbidden Shift binding: {gesture}")
@@ -188,6 +188,7 @@ class TestFase8LottoBNumpadKeymap(unittest.TestCase):
         self.assertEqual(m["kb:control+numLockNumpad0"], "toggleBookmarks")
         self.assertEqual(m["kb:control+numpadDecimal"], "quickSave")
         self.assertEqual(m["kb:nvda+numLockNumpad0"], "parkCursor")
+        self.assertEqual(m["kb:nvda+numpadEnter"], "focusCapitalSystem")
 
     def test_all_mapped_scripts_exist_on_router(self) -> None:
         src = (_ROOT / "addon" / "appModules" / "stellaris.py").read_text(encoding="utf-8")

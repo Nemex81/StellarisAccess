@@ -1,6 +1,6 @@
-# Manuale Giocatore — StellarisAccess v2.0.0
+# Manuale Giocatore — StellarisAccess v2.1.0
 
-Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v2.0.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
+Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera completa e tastierino numerico tutte le funzioni e i comandi di **StellarisAccess `v2.1.0`** per **Stellaris `4.6.2 (9281) Corona Borealis`** (Build Steam `27144646`).
 
 ---
 
@@ -10,8 +10,8 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 - **Gioco**: Stellaris `4.6.2 (9281)` in esecuzione.
 - **Lingua dell'addon e del gioco**: StellarisAccess rileva automaticamente la lingua di NVDA (Italiano o Inglese) e consente di cambiarla in qualsiasi momento dalla finestra **Impostazioni StellarisAccess** (`Alt+Shift+S` o `NVDA+Alt+Shift+S`). Le stringhe del gioco restano gestite esclusivamente da Stellaris e dalle mod abilitate in `dlc_load.json`.
 - **Mod consigliata**: *Stellaris Traduzione Italiana* (Steam Workshop ID `2611194666`). La vecchia mod *Screen reader friendly UI* (`2184749828`) non e' necessaria ed e' sostituita dalle viste virtualizzate native.
-- **Installazione**: apri `dist\stellaris-2.0.0.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
-- **Avvio pulito e controllo aggiornamenti (`v2.0.0`)**: durante lo splash screen iniziale StellarisAccess sopprime per `60` secondi i falsi avvisi di memoria non disponibile, annuncia in automatico nome e versione dell'addon (`"StellarisAccess versione 2.0.0."`) e verifica in background se è disponibile una nuova release pubblica su `Nemex81/StellarisAccess`. Se presente, propone una finestra accessibile `Sì, aggiorna ora` / `No, più tardi` / `Ignora questa versione` (verifica HTTPS, manifest e SHA-256 prima di installare e riavviare solo NVDA). Puoi disattivare il controllo automatico nelle Impostazioni (`Alt+Shift+S`).
+- **Installazione**: apri `dist\stellaris-2.1.0.nvda-addon` con NVDA, conferma l'installazione e riavvia NVDA.
+- **Avvio pulito e controllo aggiornamenti (`v2.1.0`)**: durante lo splash screen iniziale StellarisAccess sopprime per `60` secondi i falsi avvisi di memoria non disponibile, annuncia in automatico nome e versione dell'addon (`"StellarisAccess versione 2.1.0."`) e verifica in background se è disponibile una nuova release pubblica su `Nemex81/StellarisAccess`. Se presente, propone una finestra accessibile `Sì, aggiorna ora` / `No, più tardi` / `Ignora questa versione` (verifica HTTPS, manifest e SHA-256 prima di installare e riavviare solo NVDA). Puoi disattivare il controllo automatico nelle Impostazioni (`Alt+Shift+S`).
 - **Copertura semantica completa Fascia A (`v2.0.0`)**: tutte le viste di gioco principali, secondarie, DLC e di sistema (anomalie, archeologia, salvataggi, elezioni, leader, scambi, diplomazia avanzata, economia, specie, governo, flotta, megastrutture, Sudario, Banca Dati, Lettore Musicale, Consigliere, Tutorial, Fine Partita, Crediti, Contenuti Aggiuntivi) sono virtualizzate in italiano e inglese con riepilogo `Ctrl+R`.
 - **Sicurezza memoria e checksum**: StellarisAccess legge solo tramite `PROCESS_VM_READ`, non scrive mai nella memoria del gioco, non modifica alcun file nella cartella di installazione di Stellaris (`checksum_manifest.txt` intatto) ed e' pienamente compatibile con **Ironman**, **Obiettivi Steam** e **Multiplayer**.
 - **Nebbia di guerra rigorosa**: Atlante Galattico, segnalibri e monitor diplomatico espongono soltanto sistemi, iperlinee, corpi celesti e imperi legalmente conosciuti dal giocatore.
@@ -31,7 +31,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
   - **Livello 1 (nessun modificatore — navigazione e controllo immediato)**: `8`/`2` voce precedente/successiva, `4`/`6` valore/categoria, `7`/`9` sezione, `1`/`3` salto di `5` voci, `5` rilegge, `0` Pausa o attiva, `Invio` attiva, `/` riepilogo, `*` tooltip nativo, `.` silenzio, `+`/`-` velocità nativa di Stellaris.
   - **Livello 2 (`Control + Alt + Numpad` — azioni estese finestra e cronologia)**: `7`/`1` prima/ultima voce, `4`/`6` regolazione di `5` passi, `8`/`2` scorri elenco, `9`/`3` scheda successiva/precedente, `5` dove sono, `0` indietro/chiudi, `Invio` clic destro, `/` aiuto contestuale, `*` Navigatore Rapido, `-`/`+` cronologia annunci. `Control+Alt+Numpad .` è lasciato intenzionalmente vuoto per evitare `Ctrl+Alt+Canc` su Windows.
   - **Livello 3 (`Alt + Numpad` — schermate e letture HUD)**: `Alt+7` Outliner, `Alt+8` Atlante, `Alt+9` Corpi Celesti, `Alt+4` Ricerca, `Alt+5` Governo, `Alt+6` Mercato, `Alt+1` Gestore Flotte, `Alt+2` Espansione, `Alt+3` Menu Impero, `Alt+0` Ricerca Sistemi, `Alt+/` data, `Alt+*` risorse, `Alt+-` avvisi, `Alt++` ordini flotta, `Alt+Invio` menu ordini mappa, `Alt+.` bilancio.
-  - **Livello 4 (`Control + Numpad` e `NVDA + Numpad` — segnalibri, salvataggio e cursore)**: `Control+1..9` vai allo slot segnalibro, `Control+0` elenco segnalibri, `Control+.` salvataggio rapido, `NVDA+1..9` salva nello slot segnalibro, `NVDA+0` parcheggia cursore. Aiuto generale (`NVDA+H` / `Alt+H`), impostazioni (`Alt+Shift+S`) e conferma primaria (`Control+Invio`) restano solo sulle scorciatoie principali per evitare conflitti con `clipboardEnhancement`.
+  - **Livello 4 (`Control + Numpad` e `NVDA + Numpad` — segnalibri, salvataggio, cursore e capitale)**: `Control+1..9` vai allo slot segnalibro, `Control+0` elenco segnalibri, `Control+.` salvataggio rapido, `NVDA+1..9` salva nello slot segnalibro, `NVDA+0` parcheggia cursore, `NVDA+Invio` sistema capitale. Aiuto generale (`NVDA+H` / `Alt+H`), impostazioni (`Alt+Shift+S`) e conferma primaria (`Control+Invio`) restano solo sulle scorciatoie principali per evitare conflitti con `clipboardEnhancement`.
 
 - `Freccia Su` e `Freccia Giu'` (oppure `Numpad 8` e `Numpad 2`): sposta la selezione alla voce precedente o successiva con ciclo sicuro (`Safe Loop`).
 - `Tab` e `Shift+Tab` (oppure `Numpad 9` e `Numpad 7`): salta alla sezione o categoria successiva o precedente.
@@ -105,6 +105,7 @@ Questo manuale descrive in formato lineare ottimizzato per **NVDA**, tastiera co
 ## 6. Atlante Galattico Dinamico e Segnalibri
 
 - `Alt+G` o `NVDA+Shift+G`: apre o chiude l'Atlante Galattico Dinamico con i sistemi conosciuti ordinati per distanza in salti.
+- `Alt+Home`, `Alt+Shift+C`, `NVDA+Shift+Home` o `NVDA+NumpadInvio` (Bloc Num acceso): porta subito in primo piano il sistema stellare capitale chiudendo eventuali pannelli virtuali aperti (con feedback sonoro e nome del sistema).
 - `Alt+B` o `NVDA+Alt+B`: apre o chiude **Corpi Celesti del Sistema** nella vista sistema attiva. Mostra corpi inquadrati con depositi `(sfruttato)` o `(non sfruttato)`, anomalie, siti archeologici e progetti speciali: `Invio` seleziona direttamente il singolo corpo celeste, `Alt+Shift+Invio` (alias `Control+Shift+Invio`) apre il Menu Ordini direttamente su quel corpo (richiede una flotta selezionata).
 - `Invio` su un sistema: apre il dettaglio con iperlinee, permessi di transito, confini chiusi e corpi celesti localizzati in italiano.
 - `Invio` su un'iperlinea conosciuta: si sposta direttamente al sistema collegato restando nell'Atlante.

@@ -296,8 +296,23 @@ _FRONTEND_ONLY_SOURCES = frozenset(
         "additional_content",
         "customize_species_view",
         "gamesetup_customization",
+        "multiplayer_view",
+        "multiplayer_coop_view",
+        "mp_host_window",
+        "mp_connect_window",
+        "mp_connecting_window",
+        "coop_sp_gamesetup",
+        "mp_game_setup",
+        "mp_game_setup_coop",
+        "hotjoin_view",
+        "hotjoin_country_selection_view",
+        "mp_country_settings_view",
+        "mp_country_password_view",
+        "matchmaking_chat_window",
     }
 )
+
+FRONTEND_RESET_VIEWS = _FRONTEND_ONLY_SOURCES | frozenset({"loadgame_view"})
 
 
 def is_in_game_snapshot(snap: ProbeSnapshot | None) -> bool:

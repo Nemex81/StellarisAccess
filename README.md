@@ -1,8 +1,13 @@
-# StellarisAccess v2.0.0 (Phase 8: Clean Startup, GitHub Auto-Updater, and Full Tier A Coverage)
+# StellarisAccess v2.1.0 (Phase 9: Multiplayer/Co-op, Live UI Fixes, Election Polish, and Capital Shortcut)
 
 [Versione italiana](README_ita.md)
 
 Native NVDA add-on, **Zero Mouse**, **Zero OCR**, and **100% external read-only** (`PROCESS_VM_READ`) to make *Stellaris* (`4.6.2 (9281) Corona Borealis`, Steam Build `27144646`) accessible via speech, full keyboard, and Numpad.
+
+## What's New in v2.1.0
+- **Multiplayer, Co-op, Server Browser, and Lobby (`multiplayer_reader.py`, `multiplayer_views.py`, `multiplayer_lobby_views.py`)**: `16` bilingual IT/EN semantic views covering standard Multiplayer and Co-op server browsers, Host/Direct Join/Connecting modals, pre-game lobbies, hotjoin, empire settings/password prompts, and lobby/in-game chat, with password masking in `Ctrl+R`, destructive action warnings, `Ctrl+F` search focus, and `Ctrl+Enter` safe confirms.
+- **Focus Capital Star System Shortcut**: `Alt+Home`, `Alt+Shift+C`, `NVDA+Shift+Home`, and `NVDA+NumpadEnter` (NumLock on, `67` total Numpad bindings) close active virtual overlays and center the camera on your empire's capital system (`main_bottom/toolbar/home_button` with `VK_HOME` fallback) with earcon and spoken system name.
+- **Live UI Fixes**: Z-order fallback for `envoy_selection_view` (`CSmoothListBox`, full envoy assignment/cooldown rows), dedicated `research_completed_view` with `Ctrl+R` summary and `Ctrl+Enter` on `New Research`, and aggregated `democratic_election_view` / `election_view` candidate rows (name, role, support, selected state, traits) with leading candidate summary.
 
 ## What's New in v2.0.0
 - **4-Level Thematic Numpad (NumLock on only)**: immediate navigation and game control with no modifier (`1/3` jump 5 items, `0` Pause/activate, `+`/`-` native speed), extended window actions and announcement history on `Control+Alt+Numpad` (no `Shift`, and `.` intentionally left unbound to avoid Windows `Ctrl+Alt+Del`), screens and HUD readouts on `Alt+Numpad`, bookmarks and quick save on `Control+Numpad` (`1..9`, `0`, `.`), plus bookmark save and cursor park on `NVDA+Numpad` (`1..9`, `0`) with zero `clipboardEnhancement` conflicts. General help, settings, and primary confirm remain on main keyboard shortcuts. With NumLock off the Numpad stays fully native to NVDA.
@@ -64,13 +69,13 @@ Native NVDA add-on, **Zero Mouse**, **Zero OCR**, and **100% external read-only*
 - Dynamic Steam library and localization discovery, `reason_labels.py`, extended `text_cleaner.py` and `widget_labels.py`, `dropDownBoxType.expanded_window`, `CGridBox`, `popup_dialog_view.py`, `14` diplomatic/enclave/leader/crisis event variants, `generic_view_builder.py`, Main Menu, Settings, Load/Save Game, Custom Empire Creation, HUD, Outliner, Galaxy Atlas (`Alt+G`), System Bodies (`Alt+B`), Discoveries and Relics, Fleets, Starbases, Combat (`Alt+C`), Government and Council (`Alt+J`), Diplomacy and War (`Alt+W`), native Smart Hover tooltips (`NVDA+D`), Safe Cursor Parking (`Alt+Shift+P`), right click (`Shift+F10`), list scrolling (`Alt+PageUp`/`Alt+PageDown`), and safe `EDITBOX` exit (`Escape`).
 
 ## Architecture and Documentation
-- `addon/appModules/stellaris.py`: thin NVDA AppModule router (`247` lines, cap `<= 250`).
-- `addon/appModules/stellaris_core/`: AST-pure Python logic (zero `ctypes`, `wx`, `api`, `gui`, `win32` imports), `25` core modules, `7` `locales/` catalogs, and `44` `views/` modules.
-- `addon/appModules/stellaris_platform/`: `16` Windows/NVDA/wx/GitHub adapter modules, read-only `pdx_oldgui` reader, and `oldgui_schema.json` (`93` Python modules total).
+- `addon/appModules/stellaris.py`: thin NVDA AppModule router (`249` lines, cap `<= 250`).
+- `addon/appModules/stellaris_core/`: AST-pure Python logic (zero `ctypes`, `wx`, `api`, `gui`, `win32` imports), `25` core modules, `7` `locales/` catalogs, and `46` `views/` modules.
+- `addon/appModules/stellaris_platform/`: `17` Windows/NVDA/wx/GitHub adapter modules, read-only `pdx_oldgui` reader, and `oldgui_schema.json` (`96` Python modules total).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): three-layer architecture, subsystem map, linear end-to-end flows, and invariants.
 - [docs/API.md](docs/API.md): internal Python contracts, immutable data models, view extension API, and configuration/data schemas.
 - [docs/manuale_utente/README.md](docs/manuale_utente/README.md): complete player manual in Italian optimized for NVDA.
-- [CHANGELOG.md](CHANGELOG.md): full version history from `v0.1.0` to `v2.0.0` (English).
+- [CHANGELOG.md](CHANGELOG.md): full version history from `v0.1.0` to `v2.1.0` (English).
 - [CHANGELOG_ita.md](CHANGELOG_ita.md): full version history in Italian.
 - `addon/doc/en/readme.html` and `addon/doc/it/readme.html`: concise guides accessible directly from NVDA.
 
@@ -85,7 +90,7 @@ Native NVDA add-on, **Zero Mouse**, **Zero OCR**, and **100% external read-only*
 python -m unittest discover -s tests -q
 ```
 
-Verified on `v2.0.0`: `unittest` suite (`344/344` tests passing plus anti-drift documentation guard `tests/test_docs_architecture_api.py`), AST purity, packaging contracts, and `100+` year live simulation (`2268` to `2324.01.01`).
+Verified on `v2.1.0`: `unittest` suite (`363/363` tests passing including anti-drift documentation guard `tests/test_docs_architecture_api.py`), AST purity, packaging contracts, and live read-only probes on `Stellaris 4.6.2 (9281)`.
 
 ## Authors
 Developed by Luca and Antigravity (reviewed by Codex) under Astralis 3 governance.

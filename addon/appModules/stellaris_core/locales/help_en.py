@@ -44,6 +44,7 @@ GLOBAL_CATEGORIES_EN: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
         (
             ("Alt O or NVDA Shift O", "Toggles between in-game HUD and virtualized Outliner (opens Outliner if closed)."),
             ("Alt G or NVDA Shift G", "Opens or closes the Dynamic Galaxy Atlas (known systems, hyperlanes, borders, and bodies)."),
+            ("Alt Home, Alt Shift C, NVDA Shift Home, or NVDA Numpad Enter", "Centers the camera on the empire's capital star system, closing any open virtual overlays."),
             ("Alt B or NVDA Alt B", "Opens or closes System Bodies view for the active system to target or order a single planet, star, or asteroid."),
             ("Alt Shift B or NVDA Shift B", "Opens or closes persistent Galaxy Bookmarks for the current game."),
             ("NVDA Numpad 1 to 9", "Saves the active or selected Atlas system into a bookmark slot."),
@@ -89,7 +90,7 @@ GLOBAL_CATEGORIES_EN: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] =
             ("Level 1 (no modifier) — Navigation and immediate control", "8 and 2 previous or next item; 4 and 6 value or category; 7 and 9 section; 1 and 3 jump 5 items; 5 repeat; 0 Pause or activate; Enter activate; / summary; * native tooltip; . silence; + and - native game speed."),
             ("Level 2 (Control + Alt + Numpad) — Extended window actions and history", "7 and 1 first and last item; 4 and 6 5-step adjust; 8 and 2 scroll list; 9 and 3 next or previous tab; 5 where am I; 0 back; Enter right-click; / context help; * Quick Navigator; - and + announcement history. Dot left unbound to avoid Windows Ctrl+Alt+Del."),
             ("Level 3 (Alt + Numpad) — Screens and HUD readouts", "Alt 7 Outliner; Alt 8 Atlas; Alt 9 System Bodies; Alt 4 Research; Alt 5 Government; Alt 6 Market; Alt 1 Fleet Manager; Alt 2 Expansion; Alt 3 Empire Menu; Alt 0 System Search; Alt / date; Alt * resources; Alt - alerts; Alt + fleet orders; Alt Enter map orders; Alt . budget."),
-            ("Level 4 (Control + Numpad and NVDA + Numpad) — Bookmarks, quick save, and cursor", "Control 1..9 jump to bookmark slot; Control 0 bookmarks list; Control . quick save; NVDA 1..9 save bookmark slot; NVDA 0 park cursor. General help, settings, and primary confirm remain on their main keyboard shortcuts."),
+            ("Level 4 (Control + Numpad and NVDA + Numpad) — Bookmarks, quick save, and cursor", "Control 1..9 jump to bookmark slot; Control 0 bookmarks list; Control . quick save; NVDA 1..9 save bookmark slot; NVDA 0 park cursor; NVDA Enter capital system. General help, settings, and primary confirm remain on their main keyboard shortcuts."),
         ),
     ),
 )
@@ -673,6 +674,57 @@ CONTEXT_HINTS_EN: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("Escape or Alt B", "Closes System Bodies view and returns to the HUD."),
         ),
     ),
+    "multiplayer_view": (
+        "Multiplayer Server Browser",
+        (
+            ("Tab and Shift Tab", "Jumps between Profile and Search, Main Actions, Available Servers, Filters, and Sorting."),
+            ("Ctrl F", "Focuses the server name search field immediately."),
+            ("Enter", "Refreshes servers, opens Host Game, Direct Join, or toggles a filter."),
+            ("Escape", "Returns to the main menu."),
+        ),
+    ),
+    "multiplayer_coop_view": (
+        "Co-op Server Browser",
+        (
+            ("Tab and Shift Tab", "Jumps between Profile and Search, Main Actions, Available Servers, Filters, and Sorting."),
+            ("Ctrl F", "Focuses the server name search field immediately."),
+            ("Enter", "Refreshes servers, opens Host Game, Direct Join, or toggles a filter."),
+            ("Escape", "Returns to the main menu."),
+        ),
+    ),
+    "mp_host_window": (
+        "Host Game",
+        (
+            ("Tab and Shift Tab", "Jumps between Server Configuration and Actions."),
+            ("Left and Right", "Changes server visibility."),
+            ("Ctrl Enter", "Confirms and starts hosting the game."),
+            ("Escape", "Cancels and returns to the server browser."),
+        ),
+    ),
+    "mp_connect_window": (
+        "Direct Join Server",
+        (
+            ("Up and Down", "Moves through server address or ID, password, and actions."),
+            ("Ctrl Enter", "Joins the entered server."),
+            ("Escape", "Cancels and returns to the server browser."),
+        ),
+    ),
+    "mp_game_setup": (
+        "Multiplayer Lobby",
+        (
+            ("Tab and Shift Tab", "Jumps between Tabs, Players, Lobby Chat, Galaxy Settings, and Actions."),
+            ("Enter", "Selects an empire, sends messages, or copies the server ID."),
+            ("Escape", "Returns to the previous menu."),
+        ),
+    ),
+    "ingame_mp_lobby": (
+        "In-Game Lobby",
+        (
+            ("Tab and Shift Tab", "Jumps between Tabs, Chat, Players, and Actions."),
+            ("Enter", "Opens chat input or activates lobby controls."),
+            ("Escape", "Closes the in-game lobby."),
+        ),
+    ),
 }
 
 GLOBAL_HELP_SUMMARY_EN = (
@@ -683,7 +735,7 @@ GLOBAL_HELP_SUMMARY_EN = (
     "Tab and Shift Tab or Numpad 7 and 9 to switch sections. "
     "Enter to activate. Space pauses in game. "
     "Escape closes help, Outliner, Orders Menu, or windows. "
-    "Alt O for Outliner, Alt U empire menu, Alt J government and council, Alt W diplomacy and wars, Alt G galaxy atlas, Alt B system bodies, Alt Shift B bookmarks, Alt V fleet manager, Alt P expansion planner, Alt C combat status, Alt M market, Alt I budget, Alt K technology, Alt F system search, Alt Q fleet orders, Alt Shift Enter orders menu on body or map center. "
+    "Alt O for Outliner, Alt U empire menu, Alt J government and council, Alt W diplomacy and wars, Alt G galaxy atlas, Alt Home or Alt Shift C capital system, Alt B system bodies, Alt Shift B bookmarks, Alt V fleet manager, Alt P expansion planner, Alt C combat status, Alt M market, Alt I budget, Alt K technology, Alt F system search, Alt Q fleet orders, Alt Shift Enter orders menu on body or map center. "
     "Alt T time and pause, Alt R resources, Alt A alerts and notifications. "
     "Numpad 5 to reread. NVDA D, Alt Shift D, or Numpad Multiply reads tooltip. Alt Shift P or NVDA Alt P parks cursor and dismisses tooltips. NVDA Tab for where am I. Ctrl R or Numpad Slash for summary. "
     "Home and End first and last item. Alt Shift N Quick Navigator. "

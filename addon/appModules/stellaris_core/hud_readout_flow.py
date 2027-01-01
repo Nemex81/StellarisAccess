@@ -50,6 +50,7 @@ from .views.ingame_hud_view import (
 )
 from .views.leaders_traditions_view import format_leaders_traditions_summary
 from .views.market_view import format_market_summary, format_monthly_trade_summary
+from .views.multiplayer_views import format_multiplayer_summary
 from .views.models import VirtualView
 from .views.planet_view import format_planet_summary
 from .views.popup_dialog_view import format_popup_dialog_summary
@@ -61,7 +62,7 @@ from .views.savegame_election_views import (
 from .views.ship_designer_view import format_ship_designer_summary
 from .views.starbase_view import format_starbase_summary
 from .views.system_bodies_view import format_system_bodies_summary
-from .views.technology_view import format_technology_summary
+from .views.technology_view import format_research_completed_summary, format_technology_summary
 
 if TYPE_CHECKING:
     from .controller import AccessibilityController
@@ -546,6 +547,23 @@ def format_view_summary(ctrl: AccessibilityController, view: VirtualView) -> str
         "startup_info_view": format_semantic_summary,
         "additional_content": format_semantic_summary,
         "credits": format_semantic_summary,
+        "multiplayer_view": format_multiplayer_summary,
+        "multiplayer_coop_view": format_multiplayer_summary,
+        "mp_host_window": format_multiplayer_summary,
+        "mp_connect_window": format_multiplayer_summary,
+        "mp_connecting_window": format_multiplayer_summary,
+        "mp_game_setup": format_multiplayer_summary,
+        "mp_game_setup_coop": format_multiplayer_summary,
+        "coop_sp_gamesetup": format_multiplayer_summary,
+        "hotjoin_view": format_multiplayer_summary,
+        "hotjoin_country_selection_view": format_multiplayer_summary,
+        "mp_country_settings_view": format_multiplayer_summary,
+        "mp_country_password_view": format_multiplayer_summary,
+        "ingame_mp_lobby": format_multiplayer_summary,
+        "ingame_lobby_window": format_multiplayer_summary,
+        "matchmaking_chat_window": format_multiplayer_summary,
+        "chat_window": format_multiplayer_summary,
+        "research_completed_view": format_research_completed_summary,
     }
     fmt = simple_formatters.get(view.view_id)
     if fmt is not None:

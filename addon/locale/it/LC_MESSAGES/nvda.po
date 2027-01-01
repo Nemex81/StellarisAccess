@@ -57,6 +57,9 @@ msgstr "Apre o chiude Segnalibri Galattici"
 msgid "Open or close Celestial Bodies in active system"
 msgstr "Apre o chiude Corpi Celesti nel sistema attivo"
 
+msgid "Focus capital star system"
+msgstr "Porta in primo piano il sistema stellare capitale"
+
 msgid "Jump to bookmarked system slot"
 msgstr "Apre sistema dello slot segnalibro"
 

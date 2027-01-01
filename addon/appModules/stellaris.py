@@ -154,6 +154,8 @@ class AppModule(appModuleHandler.AppModule):
     def script_toggleBookmarks(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_bookmarks_view, respect_edit=False)
     @script(gestures=["kb:alt+b", "kb:NVDA+alt+b"], description=_("Open or close Celestial Bodies in active system"))
     def script_toggleSystemBodies(self, g) -> None: self._handle_or_pass(g, self._controller.toggle_system_bodies_view, respect_edit=False)
+    @script(gestures=["kb:alt+home", "kb:alt+shift+c", "kb:NVDA+shift+home"], description=_("Focus capital star system"))
+    def script_focusCapitalSystem(self, g) -> None: self._handle_or_pass(g, self._controller.focus_capital_system, respect_edit=False)
     @script(description=_("Jump to bookmarked system slot"))
     def script_bookmarkJump(self, g) -> None: self._handle_slot(g, save=False)
     @script(description=_("Save system to bookmark slot"))

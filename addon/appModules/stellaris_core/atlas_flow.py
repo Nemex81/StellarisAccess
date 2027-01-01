@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from .controller import AccessibilityController
 
 VK_F = 0x46
+VK_HOME = 0x24
 
 
 def reset_atlas_state(ctrl: AccessibilityController) -> None:
@@ -189,6 +190,103 @@ def toggle_galaxy_atlas(ctrl: AccessibilityController) -> None:
         return
     ctrl._telemetry.record_command("toggle_galaxy_atlas", detail=f"known={len(snap.systems)}")
     show_atlas_overview(ctrl, snap, announce=True)
+
+
+def focus_capital_system(ctrl: AccessibilityController) -> None:
+    """Center the camera on the empire's capital star system (Alt+Home, Alt+Shift+C, NVDA+Shift+Home, NVDA+NumpadEnter)."""
+    from .overlay_flow import close_help_overlay, is_in_game_snapshot
+
+    if ctrl._last_snapshot is None or ctrl._last_snapshot.status != ProviderStatus.READY:
+        ctrl.poll_once()
+    snap = ctrl._last_snapshot
+    if snap is None or not is_in_game_snapshot(snap):
+        ctrl._speech.beep(260.0, 40, volume=26)
+        ctrl._speech.say(
+            tr(
+                "Il salto al sistema capitale è disponibile solo in partita.",
+                "Jumping to the capital system is available only in game.",
+            ),
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
+        return
+
+    close_help_overlay(ctrl, announce=False)
+    close_atlas_overlay(ctrl, announce=False)
+    ctrl._outliner_mode = False
+    ctrl._system_bodies_mode = False
+    ctrl._system_bodies_return_view = None
+    ctrl._empire_menu_mode = False
+    ctrl._empire_menu_return_view = None
+
+    home_btn = None
+    for win in snap.windows:
+        if win.name != "main_bottom":
+            continue
+        for w in win.widgets:
+            if (
+                w.visible
+                and w.enabled
+                and (w.name == "home_button" or w.container_path.endswith("/home_button"))
+                and w.rect is not None
+                and w.rect.client_center is not None
+            ):
+                home_btn = w
+                break
+        if home_btn is not None:
+            break
+
+    if home_btn is not None and home_btn.rect is not None and home_btn.rect.client_center is not None:
+        pt = home_btn.rect.client_center
+        ok, reason = ctrl._executor.click_client(pt.x, pt.y)
+        via = "home_button"
+    else:
+        ok, reason = ctrl._executor.send_key_vk(VK_HOME)
+        via = "vk_home"
+
+    cap_name = ""
+    gsnap = ctrl._atlas_snapshot
+    if (gsnap is None or gsnap.status != GalaxyStatus.READY) and ctrl._galaxy_provider is not None:
+        try:
+            gsnap = ctrl._galaxy_provider.read_galaxy_snapshot()
+        except Exception:
+            gsnap = None
+    if gsnap is not None and gsnap.status == GalaxyStatus.READY and gsnap.capital_system_id is not None:
+        node = gsnap.system_map().get(gsnap.capital_system_id)
+        if node is not None and node.name:
+            cap_name = node.name.strip()
+
+    ctrl._telemetry.record_command(
+        "focus_capital_system",
+        detail=f"via={via} cap={cap_name!r} ok={ok} reason={reason}",
+    )
+    if ok:
+        ctrl._speech.beep(680.0, 22, volume=24)
+        if reason != "dispatched_async":
+            ctrl.poll_once()
+        msg = (
+            tr(
+                f"Sistema capitale in primo piano: {cap_name}.",
+                f"Capital system focused: {cap_name}.",
+            )
+            if cap_name
+            else tr(
+                "Sistema capitale in primo piano.",
+                "Capital system focused.",
+            )
+        )
+        ctrl._speech.say(msg, priority=SpeechPriority.USER_ACTION, interrupt=True)
+    else:
+        ctrl._speech.beep(260.0, 40, volume=26)
+        err_txt = translate_reason_it(reason) or tr("operazione non riuscita", "operation failed")
+        ctrl._speech.say(
+            tr(
+                f"Impossibile centrare il sistema capitale: {err_txt}.",
+                f"Cannot focus capital system: {err_txt}.",
+            ),
+            priority=SpeechPriority.USER_ACTION,
+            interrupt=True,
+        )
 
 
 def toggle_bookmarks_view(ctrl: AccessibilityController) -> None:
